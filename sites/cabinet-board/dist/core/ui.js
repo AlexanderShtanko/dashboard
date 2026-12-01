@@ -78,16 +78,18 @@ export function moreButton(label,getMenu){
 }
 
 /** Right click with a mouse, long press on a touch screen. */
-export function contextMenu(target,anchor,getMenu){
-  let press=null;
+export function contextMenu(target,anchor,getMenu,{touch=true}={}){
+  let press=null,lastPointer='';
   const cancel=()=>{if(press){clearTimeout(press.timer);press=null;}};
+  target.addEventListener('pointerdown',event=>{lastPointer=event.pointerType;},true);
   target.addEventListener('contextmenu',event=>{
     if(event.target.closest('input,textarea'))return;
+    if(!touch&&lastPointer==='touch')return; // the long press belongs to someone else (e.g. sortable)
     event.preventDefault();event.stopPropagation();
     if(active?.anchor!==anchor)openMenu(anchor,getMenu());
   });
   target.addEventListener('pointerdown',event=>{
-    if(event.pointerType!=='touch'||!event.isPrimary)return;
+    if(!touch||event.pointerType!=='touch'||!event.isPrimary)return;
     cancel();
     press={x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
       press=null;
@@ -172,34 +174,73 @@ export function addRow({label,placeholder,maxlength=200,onAdd,className=''}){
 }
 
 /**
- * Mouse/pen drag to reorder the children of a vertical list.
+ * Drag to reorder the children of a vertical list.
  * Items carry data-index; onDrop receives the new order of original indexes.
+ * Mouse and pen: just drag. Touch only with `touch` set: hold the row, then drag
+ * (a swipe still scrolls); a hold without moving calls touch.onMenu(item).
  */
-export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]'}){
-  let drag=null,suppressUntil=0;
+export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]',touch=null}){
+  const HOLD_MS=touch?.hold??320,TOUCH_SLOP=8,EDGE=48;
+  let drag=null,suppressUntil=0,frame=0;
   const items=()=>[...list.querySelectorAll(itemSelector)];
   function listen(on){
     const method=on?'addEventListener':'removeEventListener';
     document[method]('pointermove',move,true);document[method]('pointerup',up,true);
     document[method]('pointercancel',cancel,true);document[method]('keydown',key,true);
+    document[method]('touchmove',blockScroll,{capture:true,passive:false});
   }
-  function stop(){if(drag){drag.node.classList.remove('dragging');list.classList.remove('reordering');}drag=null;listen(false);}
+  // Once a row is lifted the finger carries it: the page must not scroll under it.
+  function blockScroll(event){if(drag?.active&&drag.touch)event.preventDefault();}
+  function stop(){
+    if(drag){clearTimeout(drag.timer);drag.node.classList.remove('dragging');list.classList.remove('reordering');}
+    drag=null;cancelAnimationFrame(frame);listen(false);
+  }
+  function lift(){
+    drag.active=true;drag.node.classList.add('dragging');list.classList.add('reordering');closeMenu();
+    document.activeElement?.blur?.();
+    if(drag.touch){navigator.vibrate?.(12);frame=requestAnimationFrame(autoScroll);}
+  }
   function move(event){
     if(!drag||event.pointerId!==drag.pointerId)return;
+    const distance=Math.hypot(event.clientX-drag.x,event.clientY-drag.y);
     if(!drag.active){
-      if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5)return;
-      drag.active=true;drag.node.classList.add('dragging');list.classList.add('reordering');closeMenu();
-      document.activeElement?.blur?.();
+      if(drag.touch){if(distance>TOUCH_SLOP)stop();return;} // a swipe: let the page scroll
+      if(distance<5)return;
+      lift();
     }
-    const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-index]');
+    event.preventDefault();
+    drag.lastX=event.clientX;drag.lastY=event.clientY;
+    if(distance>6)drag.moved=true;
+    place();
+  }
+  function place(){
+    const target=document.elementFromPoint(drag.lastX,drag.lastY)?.closest('[data-index]');
     if(!target||target===drag.node||target.parentNode!==list)return;
     const all=items(),before=all.indexOf(target)<all.indexOf(drag.node);
     animate(()=>list.insertBefore(drag.node,before?target:target.nextSibling));
   }
+  // Near the top or bottom edge the list's scroller (or the page) scrolls by itself.
+  function scroller(){
+    for(let node=list.parentElement;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+      if(/(auto|scroll)/.test(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight+1)return node;
+    }
+    return document.scrollingElement;
+  }
+  function autoScroll(){
+    if(!drag?.active)return;
+    const box=scroller(),page=box===document.scrollingElement;
+    const r=page?{top:0,bottom:innerHeight}:box.getBoundingClientRect();
+    const top=Math.max(r.top,0),bottom=Math.min(r.bottom,innerHeight),y=drag.lastY;
+    const step=distance=>Math.ceil((EDGE-Math.max(distance,0))/EDGE*10);
+    if(y<top+EDGE&&box.scrollTop>0){box.scrollTop-=step(y-top);place();}
+    else if(y>bottom-EDGE&&box.scrollTop<box.scrollHeight-box.clientHeight){box.scrollTop+=step(bottom-y);place();}
+    frame=requestAnimationFrame(autoScroll);
+  }
   function up(event){
     if(!drag||event.pointerId!==drag.pointerId)return;
-    const active=drag.active;stop();if(!active)return;
+    const {active,moved,touch:byTouch,node}=drag;stop();if(!active)return;
     suppressUntil=performance.now()+400;
+    if(byTouch&&!moved){onCancel?.();touch.onMenu?.(node);return;}
     const order=items().map(item=>Number(item.dataset.index));
     if(order.every((value,i)=>value===i)){onCancel?.();return;}
     onDrop(order);
@@ -213,16 +254,21 @@ export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]
     if(reducedMotion()){change();return;}
     const all=items(),before=new Map(all.map(item=>[item,item.offsetTop]));
     change();
-    for(const item of all){const dy=before.get(item)-item.offsetTop;if(dy)item.animate?.([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:150,easing:'cubic-bezier(.2,.7,.3,1)'});}
+    for(const item of all){if(item===drag.node)continue;const dy=before.get(item)-item.offsetTop;if(dy)item.animate?.([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:150,easing:'cubic-bezier(.2,.7,.3,1)'});}
   }
   list.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary||event.button!==0||event.pointerType==='touch')return;
+    if(drag||!event.isPrimary||event.button!==0)return;
+    const byTouch=event.pointerType==='touch';
+    if(byTouch&&!touch)return;
     if(event.target.closest('input,textarea,.item-more,[data-no-sort]'))return;
     const node=event.target.closest('[data-index]');
     if(!node||node.parentNode!==list)return;
-    drag={node,pointerId:event.pointerId,x:event.clientX,y:event.clientY,active:false};
+    drag={node,pointerId:event.pointerId,touch:byTouch,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,active:false,moved:false,timer:0};
+    if(byTouch)drag.timer=setTimeout(()=>{if(drag&&!drag.active&&node.isConnected)lift();},HOLD_MS);
     listen(true);
   });
   list.addEventListener('click',event=>{if(performance.now()<suppressUntil){event.preventDefault();event.stopPropagation();}},true);
+  // A hold on touch must not select text or open the system menu.
+  if(touch)list.addEventListener('contextmenu',event=>{if(drag?.touch||performance.now()<suppressUntil)event.preventDefault();});
   return {dispose:stop};
 }
