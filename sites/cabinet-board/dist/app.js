@@ -14,6 +14,7 @@ import {openDialog,field,coarsePointer} from './core/ui.js';
 import {CAMERA_KEY,createCameraMemory} from './core/camera.js';
 import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
+import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const storage=await openStorage([KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
 const cameras=createCameraMemory(storage);
@@ -90,7 +91,7 @@ function beginEditing(id,{showInspector=true,announce=true}={}){
   if(announce)status(coarsePointer()?'Двигай карточку пальцем. Углы меняют размер, круг — поворот. Галочка — готово.':'Углы меняют размер, круг — поворот. Esc или галочка — готово.');
 }
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
-for(const [id,name] of Object.entries({'board-menu':'menu','add-widget':'plus','dock-fit':'fit',fullscreen:'expand',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
+for(const [id,name] of Object.entries({'board-menu':'menu','add-widget':'plus','dock-fit':'fit','dock-search':'search',fullscreen:'expand',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
 for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
@@ -327,6 +328,7 @@ function navigate(){
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id;$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
   if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
+  if(revealAfterNavigate){const id=revealAfterNavigate;revealAfterNavigate=null;if(!detail)requestAnimationFrame(()=>requestAnimationFrame(()=>showCard(id)));}
 }
 // The board background is part of the saved board: it follows undo, import and sync.
 function paintBackground(){
@@ -362,20 +364,106 @@ function fit(){
   if(list||board.hidden)return;
   const w=board.clientWidth,h=board.clientHeight,phone=w<700;
   // The dock (shelf) sits at the bottom centre on the board, breadcrumbs at the top: keep cards clear of them.
-  const area=board.getBoundingClientRect(),dock=$('.workspace-dock').getBoundingClientRect(),low=dock.top>area.top+h/2;
-  const crumbs=$('#breadcrumbs').hidden?0:$('#breadcrumbs').getBoundingClientRect().bottom-area.top;
-  const top=Math.min(Math.max(low?0:dock.bottom-area.top,crumbs,0),h/3),bottom=low?Math.min(Math.max(area.bottom-dock.top,0),h/3):0;
-  camera=fitCamera(boundsOf(store.children(currentParent)),{w,h,top,bottom,pad:phone?12:24});
+  camera=fitCamera(boundsOf(store.children(currentParent)),{w,h,...viewInsets(),pad:phone?12:24});
   paintCamera();rememberCamera();
 }
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
 function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=clamp(target,ZOOM_MIN,ZOOM_MAX),wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={z,x:x-wx*z,y:y-wy*z};paintCamera();rememberCamera();}
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
 function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'center',behavior:'smooth'}));status('Карточка добавлена.');}
-$('#catalog-grid').replaceChildren(...registry.list().map(def=>
+const catalogItems=new Map(registry.list().map(def=>[def,
   el('button',{class:'catalog-item',onClick:()=>addType(def.type)},
-    symbol(def.icon),el('strong',{},def.catalogTitle||def.title),el('p',{},def.description))));
-$('#add-widget').onclick=$('#empty-add').onclick=()=>$('#catalog').showModal();
+    symbol(def.icon),el('strong',{},def.catalogTitle||def.title),el('p',{},def.description))]));
+$('#catalog-grid').replaceChildren(...catalogItems.values());
+all('.search-box-icon').forEach(span=>span.replaceChildren(icon('search')));
+// Catalog filter: narrows the widget list as you type; Enter adds the first one left.
+function filterCatalogView(){const shown=new Set(filterCatalog([...catalogItems.keys()],$('#catalog-filter').value));for(const [def,item] of catalogItems)item.hidden=!shown.has(def);$('#catalog-empty').hidden=shown.size>0;return shown;}
+$('#catalog-filter').oninput=filterCatalogView;
+$('#catalog-filter').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();const first=[...filterCatalogView()][0];if(first)addType(first.type);}};
+function openCatalog(){$('#catalog-filter').value='';filterCatalogView();$('#catalog').showModal();if(coarsePointer())$('#catalog-filter').blur();else $('#catalog-filter').focus();}
+$('#add-widget').onclick=$('#empty-add').onclick=openCatalog;
+
+// ───────── Search over the cards ─────────
+// Looks through every board and folder by title and by what the cards hold. Cards closed with a PIN
+// (and everything inside them) are left out. Choosing a result takes you to its board and shows the card.
+let searchFound=[],searchActive=0,revealAfterNavigate=null;
+function marked(text,query){
+  const out=[];let at=0;
+  for(const [start,end] of matchRanges(text,query)){if(start>at)out.push(text.slice(at,start));out.push(el('mark',{},text.slice(start,end)));at=end;}
+  if(at<text.length)out.push(text.slice(at));
+  return out;
+}
+function searchOption(result,index,query){
+  const {node,path,text}=result,def=registry.get(node.type);
+  const where=['Моя доска',...path].join(' › ');
+  return el('div',{class:'search-result',role:'option',id:'search-option-'+index,'aria-selected':String(index===searchActive),
+    onPointerdown:event=>event.preventDefault(),onClick:()=>revealCard(node.id)},
+    symbol(node.type==='folder'?'folder':def?.icon),
+    el('span',{class:'search-result-text'},
+      el('strong',{class:'search-result-title'},...marked(node.title,query)),
+      text?el('span',{class:'search-result-snippet'},...marked(text,query)):null,
+      el('span',{class:'search-result-path'},where)));
+}
+function paintSearchActive(){
+  const input=$('#search-input');
+  all('#search-results .search-result').forEach((option,index)=>option.setAttribute('aria-selected',String(index===searchActive)));
+  const active=$('#search-option-'+searchActive);
+  if(active){input.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});}else input.removeAttribute('aria-activedescendant');
+}
+function runSearch(){
+  const input=$('#search-input'),query=input.value,note=$('#search-note');
+  searchFound=query.trim()?searchCards(store.state.nodes,query,{skip:node=>!!lockFor(node.id),limit:60}):[];
+  searchActive=0;
+  $('#search-results').replaceChildren(...searchFound.map((result,index)=>searchOption(result,index,query)));
+  input.setAttribute('aria-expanded',String(searchFound.length>0));
+  const closed=store.state.nodes.some(node=>lockFor(node.id));
+  note.textContent=!query.trim()?'Ищет по названиям и содержимому карточек на всех досках и в папках.'+(closed?' Карточки под PIN-кодом не просматриваются.':'')
+    :searchFound.length?'':'Ничего не нашлось.'+(closed?' Карточки под PIN-кодом не просматриваются.':'');
+  note.hidden=!note.textContent;
+  paintSearchActive();
+}
+function openSearch(){
+  if(document.querySelector('dialog[open]:not(#search-dialog)'))return;
+  const dialog=$('#search-dialog'),input=$('#search-input');
+  if(!dialog.open)dialog.showModal();
+  runSearch();input.focus();input.select();
+}
+$('#dock-search').onclick=openSearch;
+$('#search-input').oninput=runSearch;
+$('#search-input').onkeydown=event=>{
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){if(!searchFound.length)return;event.preventDefault();searchActive=(searchActive+(event.key==='ArrowDown'?1:-1)+searchFound.length)%searchFound.length;paintSearchActive();}
+  else if(event.key==='Enter'){event.preventDefault();const result=searchFound[searchActive];if(result)revealCard(result.node.id);}
+};
+/** Brings the board that holds the card on screen, centres the card on it and lights it up for a moment. */
+function revealCard(id){
+  const node=store.get(id);if(!node||lockFor(id))return;
+  $('#search-dialog').close();
+  const parent=node.parentId??null;
+  if(route.kind==='board'&&currentParent===parent&&!board.hidden){showCard(id);return;}
+  revealAfterNavigate=id;go(parent);
+}
+function viewInsets(){
+  const area=board.getBoundingClientRect(),h=board.clientHeight,dock=$('.workspace-dock').getBoundingClientRect(),low=dock.top>area.top+h/2;
+  const crumbs=$('#breadcrumbs').hidden?0:$('#breadcrumbs').getBoundingClientRect().bottom-area.top;
+  return {top:Math.min(Math.max(low?0:dock.bottom-area.top,crumbs,0),h/3),bottom:low?Math.min(Math.max(area.bottom-dock.top,0),h/3):0};
+}
+function showCard(id){
+  const node=store.get(id);if(!node)return;
+  selected=id;inspect();highlight();
+  const frame=all('.widget').find(item=>item.dataset.id===id);if(!frame)return;
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(list)frame.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});
+  else{
+    // Show the card whole: at 100–125 %, or smaller when it does not fit.
+    const w=board.clientWidth,h=board.clientHeight,phone=w<700;
+    const target=fitCamera(boundsOf([node]),{w,h,...viewInsets(),pad:phone?16:48,max:Math.max(Math.min(camera.z,1.25),1)});
+    if(!calm){world.classList.add('camera-glide');clearTimeout(showCard.timer);showCard.timer=setTimeout(()=>world.classList.remove('camera-glide'),450);}
+    camera=target;paintCamera();rememberCamera();
+  }
+  frame.querySelector('.search-flash')?.remove();
+  const flash=el('span',{class:'search-flash','aria-hidden':'true'});
+  flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
+}
 $('#board-menu').onclick=()=>$('#board-options').showModal();
 $('#pin-settings').onclick=()=>requirePin('Изменить PIN',()=>status('PIN сохранён.'),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
@@ -552,6 +640,10 @@ function endDrag(event,cancel=false){
 board.addEventListener('pointerup',event=>endDrag(event));board.addEventListener('pointercancel',event=>endDrag(event,true));board.addEventListener('lostpointercapture',event=>endDrag(event,true));
 board.addEventListener('wheel',event=>{if(list||drag||!event.ctrlKey&&!event.metaKey)return;event.preventDefault();const r=board.getBoundingClientRect();zoom(Math.exp(-event.deltaY*.006),event.clientX-r.left,event.clientY-r.top);},{passive:false});
 document.addEventListener('keydown',event=>{
+  // Ctrl+K (⌘K) anywhere, or "/" outside a text field: find a card.
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.code==='KeyK'||event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){
+    if(!document.querySelector('dialog[open]:not(#search-dialog)')){event.preventDefault();openSearch();return;}
+  }
   if(event.key==='Escape'&&!document.querySelector('dialog[open]')){pendingMouseDrag=null;hold.cancel();if(editingId){event.preventDefault();if(drag)endDrag({pointerId:drag.pointer},true);finishEditing();return;}}
   if(event.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return;
   if(event.code==='Space'&&route.kind==='board'&&!list&&!event.target.closest('button,a')){event.preventDefault();space=true;paintCamera();}

@@ -1,41 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isSearch, cleanQuery, language, resultsUrl, suggestUrl, safeUrl, parseSuggestions, highlightParts, MAX_SUGGESTIONS} from '../dist/widgets/search-data.js';
+import {fold,dataTexts,snippet,searchCards,filterCatalog,matchRanges} from '../dist/core/search.js';
 
-test('search: data is an empty object and the query is tidied', () => {
-  assert.equal(isSearch({}), true);assert.equal(isSearch(null), false);assert.equal(isSearch([]), false);
-  assert.equal(cleanQuery('  погода\n в   Москве '), 'погода в Москве');
-  assert.equal(cleanQuery('x'.repeat(500)).length, 200);
+const nodes=[
+  {id:'f',type:'folder',title:'Работа',parentId:null,data:{description:'Всё по проекту'}},
+  {id:'k',type:'kanban',title:'Спринт',parentId:'f',data:{columns:[{id:'c1',title:'В работе',cards:[{id:'t1',text:'Починить ёлку на сайте',color:'blue'}]}]}},
+  {id:'n',type:'note',title:'Покупки',parentId:null,data:{body:'Молоко, хлеб\nи сыр'}},
+  {id:'l',type:'links',title:'Ярлыки',parentId:null,data:{items:[{id:'x',title:'Почта',url:'https://mail.example.com/'}]}},
+  {id:'s',type:'folder',title:'Секрет',parentId:null,data:{description:'молоко'}},
+  {id:'s1',type:'note',title:'Молоко тайное',parentId:'s',data:{body:''}},
+];
+
+test('fold: case, ё and spaces',()=>{assert.equal(fold('  ЁЛКА  Café '),'елка cafe');});
+test('dataTexts skips ids, colours and dates',()=>{
+  assert.deepEqual(dataTexts({id:'1',items:[{id:'2',text:'a',color:'red',at:'x'}],when:'2026-12-01',u:'0b6f0a52-8a33-4a8f-9d55-1e2a3b4c5d6e',n:3}),['a']);
 });
-test('search: language comes from the browser locale', () => {
-  assert.equal(language('ru-RU'), 'ru');assert.equal(language('en_US'), 'en');assert.equal(language(''), 'ru');assert.equal(language('??'), 'ru');
+test('searchCards finds by title and by content, with the folder path',()=>{
+  const r=searchCards(nodes,'елку');
+  assert.equal(r.length,1);assert.equal(r[0].node.id,'k');assert.deepEqual(r[0].path,['Работа']);assert.match(r[0].text,/ёлку/);
+  assert.deepEqual(searchCards(nodes,'почта').map(x=>x.node.id),['l']);
+  assert.deepEqual(searchCards(nodes,'mail.example').map(x=>x.node.id),['l']);
 });
-test('search: results and suggest addresses are encoded', () => {
-  assert.equal(resultsUrl(' кофе & чай '), 'https://www.google.com/search?q=%D0%BA%D0%BE%D1%84%D0%B5+%26+%D1%87%D0%B0%D0%B9');
-  const plain = new URL(suggestUrl('a b', {locale:'en'}));
-  assert.equal(plain.host, 'suggestqueries.google.com');
-  assert.equal(plain.searchParams.get('q'), 'a b');assert.equal(plain.searchParams.get('client'), 'chrome');
-  assert.equal(plain.searchParams.get('oe'), 'utf-8');assert.equal(plain.searchParams.has('callback'), false);
-  assert.equal(new URL(suggestUrl('a', {callback:'cb1'})).searchParams.get('callback'), 'cb1');
+test('title matches rank above content; every word must match',()=>{
+  const r=searchCards(nodes,'работ');assert.deepEqual(r.map(x=>x.node.id),['f','k']);
+  assert.equal(r[0].inTitle,true);
+  assert.deepEqual(searchCards(nodes,'молоко сыр').map(x=>x.node.id),['n']);
+  assert.deepEqual(searchCards(nodes,'молоко хурма'),[]);
+  assert.deepEqual(searchCards(nodes,'   '),[]);
 });
-test('search: only web addresses open from a hint', () => {
-  assert.equal(safeUrl('youtube.com'), 'https://youtube.com/');
-  assert.equal(safeUrl('http://example.org/a'), 'http://example.org/a');
-  assert.equal(safeUrl('javascript:alert(1)'), null);
-  assert.equal(safeUrl('data:text/html,x'), null);
+test('skip hides closed cards',()=>{
+  const closed=new Set(['s','s1']);
+  assert.deepEqual(searchCards(nodes,'молоко',{skip:n=>closed.has(n.id)}).map(x=>x.node.id),['n']);
 });
-test('search: Google answers are parsed, typed text and repeats are dropped', () => {
-  const answer = ['пог', ['пог', 'погода', 'Погода', 'погода москва', 'https://www.gismeteo.ru/', 'javascript:alert(1)', 42], ['', '', '', '', 'Гисметео', ''],
-    [], {'google:suggesttype':['QUERY', 'QUERY', 'QUERY', 'QUERY', 'NAVIGATION', 'NAVIGATION', 'QUERY']}];
-  assert.deepEqual(parseSuggestions(answer, 'пог'), [
-    {text:'погода'}, {text:'погода москва'}, {text:'gismeteo.ru', url:'https://www.gismeteo.ru/', title:'Гисметео'}]);
-  assert.deepEqual(parseSuggestions(['q', ['a', 'b']], 'q'), [{text:'a'}, {text:'b'}]);
-  assert.deepEqual(parseSuggestions({}, 'q'), []);assert.deepEqual(parseSuggestions(null), []);
-  const many = ['q', Array.from({length:20}, (_, i) => 'q' + i)];
-  assert.equal(parseSuggestions(many, 'q').length, MAX_SUGGESTIONS);
+test('snippet trims around the match',()=>{
+  const text='a'.repeat(100)+' слово '+'b'.repeat(100);
+  const s=snippet(text,'слово',10);assert.ok(s.startsWith('…')&&s.endsWith('…')&&s.includes('слово'));
 });
-test('search: the completed part of a hint is marked like in Chrome', () => {
-  assert.deepEqual(highlightParts('погода москва', 'Пог'), [{text:'пог', typed:true}, {text:'ода москва', typed:false}]);
-  assert.deepEqual(highlightParts('москва погода', 'пог'), [{text:'москва погода', typed:false}]);
-  assert.deepEqual(highlightParts('пог', 'пог'), [{text:'пог', typed:true}]);
+test('matchRanges maps back to the original text',()=>{
+  assert.deepEqual(matchRanges('Ёлка и  Йогурт','елка йог'),[[0,4],[8,11]]);
+  assert.deepEqual(matchRanges('ааа','аа'),[[0,2]]);
+  assert.deepEqual(matchRanges('текст',''),[]);
+});
+test('filterCatalog by name and description',()=>{
+  const defs=[{type:'note',title:'Заметка',description:'Короткий текст'},{type:'weather',title:'Погода',description:'Прогноз'}];
+  assert.deepEqual(filterCatalog(defs,'прогн').map(d=>d.type),['weather']);
+  assert.equal(filterCatalog(defs,'').length,2);
 });
