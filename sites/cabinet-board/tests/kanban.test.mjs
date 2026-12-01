@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBoard,validate,cardCount,addColumn,renameColumn,removeColumn,restoreColumn,moveColumn,addCard,editCard,removeCard,restoreCard,moveCard,shiftCard,locate,MAX_COLUMNS,MAX_CARD_LENGTH} from '../dist/widgets/kanban-data.js';
+import {createBoard,validate,cardCount,addColumn,renameColumn,removeColumn,restoreColumn,moveColumn,addCard,editCard,removeCard,restoreCard,moveCard,shiftCard,colorCard,locate,MAX_COLUMNS,MAX_CARD_LENGTH} from '../dist/widgets/kanban-data.js';
 import {registry} from '../dist/widgets/index.js';
 
 let n=0;const id=()=>'id'+(++n);
@@ -74,4 +74,17 @@ test('dragging a card to another column and within its column',()=>{
   assert.equal(moveCard(data,'zzz','todo',0),data);
   assert.deepEqual(ids(shiftCard(data,'a',1)),['todo:bc','doing:da','done:']);
   assert.equal(shiftCard(data,'a',-1),data,'no column on the left');
+});
+
+test('a task can have a colour from the card palette',()=>{
+  const data=sample();
+  const yellow=colorCard(data,'b','yellow');
+  assert.equal(locate(yellow,'b').card.color,'yellow');assert.ok(validate(yellow));
+  assert.equal(colorCard(yellow,'b','yellow'),yellow,'same colour changes nothing');
+  assert.equal(colorCard(data,'b','<bad>'),data,'unknown colour means white');
+  assert.equal('color' in locate(colorCard(yellow,'b',''),'b').card,false,'white removes the key');
+  assert.deepEqual(ids(moveCard(yellow,'b','done',0)),['todo:ac','doing:d','done:b']);
+  assert.equal(locate(moveCard(yellow,'b','done',0),'b').card.color,'yellow','colour travels with the task');
+  const bad=sample();bad.columns[0].cards[0].color='magenta';assert.equal(validate(bad),false);
+  const empty=sample();empty.columns[0].cards[0].color='';assert.equal(validate(empty),false);
 });

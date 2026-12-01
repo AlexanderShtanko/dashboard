@@ -1682,6 +1682,10 @@ body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
 .kanban-screen .kanban-column{min-height:148px;}
 /* Dark: raised tasks are lighter than their column, as in Material dark surfaces. */
 html[data-theme=dark] :is(.kanban,.kanban-ghost){--kanban-col:color-mix(in srgb,var(--on-surface) 4%,var(--card,var(--surface-0)));--kanban-task:color-mix(in srgb,var(--on-surface) 11%,var(--card,var(--surface-0)));}
+/* A task with its own colour (0.16.1): a soft tint of the card palette and a stripe on the left. */
+.kanban-card[data-color]:not([data-color=""]),.kanban-ghost.kanban-card[data-color]:not([data-color=""]){--kanban-task:var(--card);box-shadow:inset 4px 0 0 var(--badge),var(--elev-1);}
+.kanban-card[data-color]:not([data-color=""]):hover{box-shadow:inset 4px 0 0 var(--badge),var(--elev-2);}
+.kanban-ghost.kanban-card[data-color]:not([data-color=""]){box-shadow:inset 4px 0 0 var(--badge),var(--elev-4);}
 
 /* ───────── Focus timer (0.18.0): a ring on the card, everything tinted by the card colour ───────── */
 /* --accent / --on-accent: a strong tone of the card colour for the ring and the main button. A white card uses the primary. */
