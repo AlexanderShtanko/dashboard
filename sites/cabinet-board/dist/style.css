@@ -1686,6 +1686,29 @@ html[data-theme=dark] :is(.kanban,.kanban-ghost){--kanban-col:color-mix(in srgb,
 .kanban-card[data-color]:not([data-color=""]),.kanban-ghost.kanban-card[data-color]:not([data-color=""]){--kanban-task:var(--card);box-shadow:inset 4px 0 0 var(--badge),var(--elev-1);}
 .kanban-card[data-color]:not([data-color=""]):hover{box-shadow:inset 4px 0 0 var(--badge),var(--elev-2);}
 .kanban-ghost.kanban-card[data-color]:not([data-color=""]){box-shadow:inset 4px 0 0 var(--badge),var(--elev-4);}
+/* Quieter board (0.17.2): no badges or buttons until they are needed.
+   ⋯ appears on hover (on touch a hold opens the menu), the count is plain text,
+   «+ Задача» shows on the hovered column, «+» for a new column is a small round button. */
+.kanban-count{min-width:0;padding:0 4px;background:none;font-weight:400;font-size:12px;color:var(--on-surface-variant);}
+.kanban .item-more{opacity:0;}
+.kanban-card:is(:hover,:focus-within) .item-more,.kanban-column-head:is(:hover,:focus-within) .item-more,.kanban .item-more[aria-expanded=true]{opacity:1;}
+@media(hover:none){.kanban .item-more,.kanban-card:is(:hover,:focus-within) .item-more,.kanban-column-head:is(:hover,:focus-within) .item-more{opacity:0;pointer-events:none;width:1px;margin:0;overflow:hidden;}}
+.kanban-add .add-row-button{min-height:30px;font-size:12.5px;color:var(--on-surface-variant);opacity:.85;}
+@media(hover:hover){
+  .kanban-add .add-row-button{opacity:0;transition:opacity .12s;}
+  .kanban-column:is(:hover,:focus-within) .kanban-add .add-row-button,.kanban-column:has(.kanban-cards:empty) .kanban-add .add-row-button{opacity:1;}
+}
+.kanban-add-column{flex:0 0 auto;width:auto;padding:0;border:0;align-self:flex-start;}
+.kanban-add-column .add-row-button{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;gap:0;border-radius:50%;font-size:0;color:var(--on-surface-variant);background:var(--kanban-col);}
+.kanban-add-column .add-row-button:hover{color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--kanban-col));}
+.kanban-add-column:has(form){flex:0 0 176px;width:176px;padding:6px;border-radius:16px;background:var(--kanban-col);}
+.kanban-screen .kanban-add-column,.kanban-screen .kanban-add-column .add-row-button{flex-basis:auto;width:40px;}
+.kanban-screen .kanban-add-column .add-row-button{height:40px;}
+.kanban-screen .kanban-add-column:has(form){flex-basis:272px;width:272px;}
+.kanban-screen .kanban-column{min-height:0;}
+.kanban-cards:empty{min-height:4px;}
+@media(max-width:600px){.kanban-screen .kanban-add-column:has(form){flex-basis:min(82vw,320px);width:min(82vw,320px);}}
+.kanban-column-body{flex:0 1 auto;}
 
 /* ───────── Focus timer (0.18.0): a ring on the card, everything tinted by the card colour ───────── */
 /* --accent / --on-accent: a strong tone of the card colour for the ring and the main button. A white card uses the primary. */
