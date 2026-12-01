@@ -78,3 +78,19 @@ export function rebaseRates(rates, from, to) {
   return converted;
 }
 
+
+/** Accounts in a new order: `order` lists the old indexes, as the dragged list shows them. */
+export function reorderAccounts(accounts, order) {
+  if (order.length !== accounts.length || new Set(order).size !== accounts.length ||
+      !order.every(index => Number.isInteger(index) && index >= 0 && index < accounts.length)) return accounts;
+  return order.map(index => accounts[index]);
+}
+
+/** Moves the account with `id` one place up (step -1) or down (step 1). */
+export function shiftAccount(accounts, id, step) {
+  const from = accounts.findIndex(item => item.id === id), to = from + Math.sign(step);
+  if (from < 0 || to < 0 || to >= accounts.length) return accounts;
+  const next = accounts.slice();
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}

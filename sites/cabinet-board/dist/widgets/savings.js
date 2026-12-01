@@ -1,7 +1,7 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
-import {openDialog, moreButton, contextMenu} from '../core/ui.js';
-import {maxAccounts, maxBalances, localDate, isCurrency, isBalanceDate, isBalanceAmount, isRate, parseDecimal, validateSavings, balanceOn, savingsTotal, rebaseRates, neededRateCodes} from './savings-data.js';
+import {openDialog, moreButton, contextMenu, openMenu, sortable} from '../core/ui.js';
+import {maxAccounts, maxBalances, localDate, isCurrency, isBalanceDate, isBalanceAmount, isRate, parseDecimal, validateSavings, balanceOn, savingsTotal, rebaseRates, neededRateCodes, reorderAccounts, shiftAccount} from './savings-data.js';
 import {rateSnapshot, fetchRates} from './savings-rates.js';
 
 const commonCurrencies = ['EUR', 'USD', 'RUB', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD', 'AED', 'TRY', 'PLN', 'UAH', 'KZT', 'GEL'];
@@ -224,15 +224,38 @@ function savingsActions(ctx, render, getDay) {
     });
   }
 
+  function reorder(order) {
+    const before = data().accounts, next = reorderAccounts(before, order);
+    if (next === before) {render();return;}
+    save({accounts:next}, 'Порядок счетов изменён.', () => restoreOrder(before));
+  }
+
+  function shift(id, step) {
+    const before = data().accounts, next = shiftAccount(before, id, step);
+    if (next !== before) save({accounts:next});
+  }
+
+  // Undo puts the accounts back in the old order, keeping any changes made since.
+  function restoreOrder(before) {
+    const current = data().accounts, rank = new Map(before.map((item, i) => [item.id, i]));
+    const next = current.slice().sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+    save({accounts:next});
+  }
+
   function menu(item) {
+    const list = data().accounts, index = list.findIndex(other => other.id === item.id);
     return {title:item.name, items:[
       {label:'Записать остаток', icon:'plus', run:() => record(item.id)},
       {label:'История', icon:'history', disabled:!item.balances.length, run:() => history(item.id)},
       {label:'Изменить', icon:'edit', run:() => editAccount(item)},
+      ...(list.length > 1 ? [
+        {label:'Выше', icon:'arrow-up', disabled:index <= 0, run:() => shift(item.id, -1)},
+        {label:'Ниже', icon:'arrow-down', disabled:index < 0 || index >= list.length - 1, run:() => shift(item.id, 1)},
+      ] : []),
       {label:'Удалить', icon:'trash', danger:true, run:() => removeAccount(item.id)},
     ]};
   }
-  return {editAccount, record, history, rates, menu};
+  return {editAccount, record, history, rates, menu, reorder};
 }
 
 export const savings = {
@@ -260,10 +283,10 @@ export const savings = {
   },
   renderScreen(ctx) {
     const root = el('div', {class:'savings-screen'});
-    let day = localDate(), stopRates;
+    let day = localDate(), stopRates, stopSort;
     const api = savingsActions(ctx, () => render(), () => day);
     function render() {
-      stopRates?.();
+      stopRates?.();stopSort?.();stopSort = null;
       const data = ctx.latest().data, today = localDate();
       const amount = el('p', {class:'savings-total', 'aria-live':'polite'});
       const message = el('p', {class:'muted savings-rate-message', role:'status'});
@@ -280,10 +303,10 @@ export const savings = {
           day !== today ? el('button', {type:'button', class:'text-button', onClick:() => {day = today;render();}}, 'Сегодня') : null,
           el('button', {type:'button', class:'button', onClick:api.rates}, icon('sliders'), 'Валюта и курсы')));
       stopRates = showTotal(data, day, amount, message, source, refresh);
-      const list = el('ul', {class:'savings-list', 'aria-label':'Счета'}, data.accounts.map(item => {
+      const list = el('ul', {class:'savings-list', 'aria-label':'Счета'}, data.accounts.map((item, index) => {
         const balance = balanceOn(item, day);
         const more = moreButton('Действия со счётом: ' + item.name, () => api.menu(item));
-        const row = el('li', {class:'savings-row'},
+        const row = el('li', {class:'savings-row', 'data-index':index, 'data-account':item.id},
           el('span', {class:'savings-dot', style:`--account-color:${item.color}`, 'aria-hidden':'true'}),
           el('button', {type:'button', class:'savings-row-main', title:'История записей', onClick:() => item.balances.length ? api.history(item.id) : api.record(item.id)},
             el('strong', {}, item.name),
@@ -291,15 +314,21 @@ export const savings = {
           el('span', {class:'savings-row-amount'}, balance ? money(balance.amount, item.currency) : '—'),
           el('button', {type:'button', class:'button savings-row-record', onClick:() => api.record(item.id), 'aria-label':'Записать остаток: ' + item.name}, icon('plus'), el('span', {}, 'Записать')),
           more);
-        contextMenu(row, more, () => api.menu(item));
+        // On touch a hold belongs to sortable: hold and drag moves the row, hold and let go opens the menu.
+        contextMenu(row, more, () => api.menu(item), {touch:false});
         return row;
       }));
+      if (data.accounts.length > 1) stopSort = sortable(list, {onDrop:api.reorder, onCancel:render, touch:{onMenu:node => {
+        const item = ctx.latest().data.accounts.find(other => other.id === node.dataset.account);
+        const more = node.querySelector('.item-more');
+        if (item && more) openMenu(more, api.menu(item));
+      }}}).dispose;
       root.replaceChildren(summary,
         data.accounts.length ? list : el('p', {class:'muted savings-empty'}, 'Заведите счета — например, «Резерв» или «Валютный» — и записывайте остатки. Итог посчитается сам, даже в разных валютах.'),
         data.accounts.length < maxAccounts ? el('button', {type:'button', class:'add-row-button savings-add', onClick:() => api.editAccount()},
           el('span', {class:'add-row-icon', 'aria-hidden':'true'}, icon('plus')), 'Добавить счёт') : el('p', {class:'muted'}, `Можно завести до ${maxAccounts} счетов.`));
     }
     render();
-    return {element:root, dispose:() => stopRates?.()};
+    return {element:root, dispose:() => {stopRates?.();stopSort?.();}};
   },
 };

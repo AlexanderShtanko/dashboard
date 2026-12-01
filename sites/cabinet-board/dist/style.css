@@ -884,6 +884,11 @@ body.detail-mode .main{
 .savings-row-record{padding:7px 12px;}
 .savings-row-record svg{width:15px;height:15px;}
 .savings-add{margin-top:2px;}
+.savings-list.reordering .savings-row{cursor:grabbing;}
+.savings-list.reordering .savings-row:hover{background:none;}
+.savings-list.reordering .item-more{opacity:0;}
+.savings-row.dragging{position:relative;z-index:1;background:var(--surface);box-shadow:0 4px 14px #46392626;}
+@media(pointer:coarse){.savings-row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}}
 .savings-dialog-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
 .savings-dialog-row input[type=color]{width:100%;height:40px;padding:4px 6px;cursor:pointer;}
 .savings-dialog-account{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;}
@@ -1072,7 +1077,7 @@ input:focus,textarea:focus,select:focus{background:var(--surface-0);border-color
 .item-more:hover{background:var(--state-hover);}
 .add-row-button{color:var(--primary);font-weight:500;}
 .add-row-button:hover{background:var(--state-primary);}
-.task-item.dragging,.habit-row.dragging{background:var(--surface-0);box-shadow:var(--elev-3);}
+.task-item.dragging,.habit-row.dragging,.savings-row.dragging{background:var(--surface-0);box-shadow:var(--elev-3);}
 .tasks-done-head,.savings-summary,.widget-menu-title{border-color:var(--outline-variant);box-shadow:none;}
 
 /* Progress: rounded Material tracks. */
