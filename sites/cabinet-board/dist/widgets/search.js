@@ -18,18 +18,18 @@ function open(url, background) {
 }
 
 function searchBox(ctx) {
-  const id = 'search-' + ctx.node.id.replace(/[^\w-]/g, '') + '-' + (++uid);
-  const input = el('input', {type:'search', class:'search-input', maxlength:MAX_QUERY, placeholder:'Искать в Google',
+  const id = 'gsearch-' + ctx.node.id.replace(/[^\w-]/g, '') + '-' + (++uid);
+  const input = el('input', {type:'search', class:'gsearch-input', maxlength:MAX_QUERY, placeholder:'Искать в Google',
     'aria-label':'Искать в Google', autocomplete:'off', autocapitalize:'off', spellcheck:'false', enterkeyhint:'search',
     role:'combobox', 'aria-autocomplete':'list', 'aria-expanded':'false', 'aria-controls':id});
-  const clear = el('button', {type:'button', class:'search-clear', 'aria-label':'Очистить', title:'Очистить', hidden:true,
+  const clear = el('button', {type:'button', class:'gsearch-clear', 'aria-label':'Очистить', title:'Очистить', hidden:true,
     onClick:() => { input.value = '';typed = '';close();clear.hidden = true;input.focus(); }}, icon('close'));
-  const go = el('button', {type:'submit', class:'search-go', 'aria-label':'Найти', title:'Найти'}, icon('search'));
-  const form = el('form', {class:'search-box', role:'search', 'data-no-card-drag':'', onSubmit:event => {
+  const go = el('button', {type:'submit', class:'gsearch-go', 'aria-label':'Найти', title:'Найти'}, icon('search'));
+  const form = el('form', {class:'gsearch-box', role:'search', 'data-no-card-drag':'', onSubmit:event => {
     event.preventDefault();
     submit(false);
-  }}, el('span', {class:'search-glyph', 'aria-hidden':'true'}, icon('search')), input, clear, go);
-  const list = el('ul', {class:'search-suggest', id, role:'listbox', 'aria-label':'Подсказки поиска', hidden:true});
+  }}, el('span', {class:'gsearch-glyph', 'aria-hidden':'true'}, icon('search')), input, clear, go);
+  const list = el('ul', {class:'gsearch-suggest', id, role:'listbox', 'aria-label':'Подсказки поиска', hidden:true});
 
   let typed = '', items = [], active = -1, request = null, debounce, shownFor = null, disposed = false;
 
@@ -67,13 +67,13 @@ function searchBox(ctx) {
   }
   function show(suggestions) {
     items = suggestions;active = -1;shownFor = typed;
-    list.replaceChildren(...items.map((item, index) => el('li', {id:id + '-' + index, role:'option', class:'search-option' + (item.url ? ' site' : ''), 'aria-selected':'false',
+    list.replaceChildren(...items.map((item, index) => el('li', {id:id + '-' + index, role:'option', class:'gsearch-option' + (item.url ? ' site' : ''), 'aria-selected':'false',
       onPointerdown:event => event.preventDefault(), // keep focus in the field
       onPointermove:() => { if (active !== index) highlight(index, {fill:false}); },
       onClick:event => choose(index, event.ctrlKey || event.metaKey || event.shiftKey),
       onAuxclick:event => { if (event.button === 1) { event.preventDefault();choose(index, true); } }},
-      el('span', {class:'search-option-icon', 'aria-hidden':'true'}, icon(item.url ? 'links' : 'search')),
-      el('span', {class:'search-option-text'}, ...(item.url ? [el('span', {}, item.text), item.title ? el('small', {}, ' — ' + item.title) : null]
+      el('span', {class:'gsearch-option-icon', 'aria-hidden':'true'}, icon(item.url ? 'links' : 'search')),
+      el('span', {class:'gsearch-option-text'}, ...(item.url ? [el('span', {}, item.text), item.title ? el('small', {}, ' — ' + item.title) : null]
         : highlightParts(item.text, typed).map(part => part.typed ? part.text : el('b', {}, part.text)))))));
     const visible = items.length > 0 && document.activeElement === input;
     list.hidden = !visible;
@@ -173,6 +173,6 @@ export const search = {
   validate:isSearch,
   renderCard(ctx) {
     const box = searchBox(ctx);
-    return {element:el('div', {class:'search-card'}, box.element), dispose:box.dispose};
+    return {element:el('div', {class:'gsearch-card'}, box.element), dispose:box.dispose};
   },
 };
