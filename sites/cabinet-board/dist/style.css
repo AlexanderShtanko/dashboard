@@ -1536,3 +1536,69 @@ html[data-theme=dark] .toast-action:hover{background:#0000001f;}
 body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
 .detail-header{padding-top:8px;padding-bottom:8px;margin-bottom:12px;}
 @media(max-width:600px){.detail-header{padding-top:4px;padding-bottom:6px;}}
+
+/* Hebrew calendar widget (0.13.0). Tonal fills only, like the rest of the board. */
+.hebrew-card{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0;}
+.hebrew-today{display:flex;flex-direction:column;gap:2px;}
+.hebrew-date{font:400 30px/1.15 var(--font);letter-spacing:-.5px;color:var(--on-surface);}
+.hebrew-muted{color:var(--on-surface-variant);font-size:13px;line-height:1.35;}
+.hebrew-he{display:inline-block;unicode-bidi:isolate;font-family:var(--font);margin-left:8px;color:var(--on-surface-variant);font-weight:400;}
+.hebrew-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.hebrew-chip{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--primary) 14%,var(--surface-2));color:var(--primary);font-size:12px;font-weight:500;}
+.hebrew-portion{display:flex;flex-direction:column;gap:1px;padding-top:8px;border-top:1px solid var(--outline-variant);}
+.hebrew-label{font:500 12px/1.3 var(--font);color:var(--primary);}
+.hebrew-portion-name{font:500 18px/1.3 var(--font);color:var(--on-surface);}
+.hebrew-next{margin:auto 0 0;}
+.hebrew-layout{display:grid;gap:20px;max-width:760px;}
+.hebrew-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:end;}
+.hebrew-head .hebrew-date{font-size:clamp(30px,5vw,40px);}
+.hebrew-head .hebrew-portion{padding:12px 16px;border:0;border-radius:16px;background:var(--surface-2);}
+.hebrew-head .hebrew-portion-name{font-size:20px;}
+.hebrew-month{display:grid;gap:10px;}
+.hebrew-month h2{margin:10px 0 0;font:500 14px/1.3 var(--font);color:var(--primary);}
+.hebrew-month-controls{display:flex;align-items:center;gap:6px;}
+.hebrew-month-label{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.hebrew-month-label strong{font:500 18px/1.3 var(--font);}
+.hebrew-now{padding:8px 10px;font-size:14px;}
+.hebrew-now:disabled{opacity:.45;text-decoration:none;cursor:default;}
+.hebrew-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.hebrew-weekday{text-align:center;font-size:12px;color:var(--on-surface-variant);padding:2px 0 4px;}
+.hebrew-weekday.is-shabbat{color:var(--primary);font-weight:500;}
+.hebrew-day{position:relative;display:flex;flex-direction:column;gap:1px;min-height:74px;min-width:0;padding:6px 7px;border-radius:12px;background:var(--surface-2);overflow:hidden;}
+.hebrew-day-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px;}
+.hebrew-day-top strong{font:500 16px/1.2 var(--font);color:var(--on-surface);}
+.hebrew-day-he{font-size:11px;color:var(--on-surface-variant);}
+.hebrew-day-civil{font-size:11px;color:var(--on-surface-variant);}
+.hebrew-day-caption{margin-top:auto;font-size:11px;line-height:1.2;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.hebrew-day.is-shabbat{background:var(--surface-3);}
+.hebrew-day.is-yomtov,.hebrew-day.is-holiday{background:color-mix(in srgb,var(--primary) 14%,var(--surface-2));}
+.hebrew-day.is-yomtov .hebrew-day-caption,.hebrew-day.is-holiday .hebrew-day-caption{color:var(--primary);font-weight:500;}
+.hebrew-day.is-fast .hebrew-day-caption{color:var(--on-surface);font-weight:500;}
+.hebrew-day.is-today{box-shadow:inset 0 0 0 2px var(--primary);}
+.hebrew-day.is-today .hebrew-day-top strong{color:var(--primary);}
+.hebrew-agenda{list-style:none;margin:0;padding:0;display:grid;gap:2px;}
+.hebrew-agenda li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:36px;font-size:14px;}
+.hebrew-agenda .hebrew-he{font-size:13px;}
+.hebrew-agenda-dot{width:8px;height:8px;border-radius:50%;background:var(--outline);}
+.hebrew-agenda .is-yomtov .hebrew-agenda-dot,.hebrew-agenda .is-holiday .hebrew-agenda-dot{background:var(--primary);}
+.hebrew-agenda .is-shabbat .hebrew-agenda-dot{background:var(--surface-4);box-shadow:inset 0 0 0 1px var(--outline);}
+.hebrew-agenda .is-roshchodesh .hebrew-agenda-dot,.hebrew-agenda .is-minor .hebrew-agenda-dot{background:var(--primary-container);box-shadow:inset 0 0 0 1px var(--primary);}
+.hebrew-agenda .hebrew-muted{text-align:right;}
+.hebrew-note{margin:-8px 0 0;font-size:12px;}
+.list-view .hebrew-card{height:auto;}
+@media(max-width:600px){
+  .hebrew-head{grid-template-columns:minmax(0,1fr);}
+  .hebrew-grid{gap:3px;}
+  .hebrew-day{min-height:58px;padding:4px 4px;border-radius:10px;}
+  .hebrew-day-he{display:none;}
+  .hebrew-day-caption{font-size:10px;display:block;white-space:nowrap;text-overflow:ellipsis;}
+  .hebrew-agenda li{grid-template-columns:10px minmax(0,1fr);row-gap:0;padding:4px 0;}
+  .hebrew-agenda li .hebrew-muted:last-child{grid-column:2;text-align:left;}
+  .hebrew-month-controls .icon-button{width:44px;height:44px;min-height:44px;}
+}
+.hebrew-sunset{font-size:12px;}
+.hebrew-settings{display:grid;gap:6px;}
+.hebrew-settings h2{margin:0;font:500 14px/1.3 var(--font);color:var(--primary);}
+.hebrew-city{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;flex-wrap:wrap;}
+.hebrew-city-select{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--outline-variant);background:var(--surface-1);color:var(--on-surface);font:inherit;max-width:100%;}
+.hebrew-settings .hebrew-note{margin:0;}
