@@ -54,6 +54,13 @@ test('a board with no saved background is grey, and the wallpaper stays a choice
     assert.ok(BACKGROUND_THEME[key]&&BACKGROUND_THEME_DARK[key],key);
     assert.ok(css.includes(`html[data-theme][data-bg=${key}]`)&&css.includes(`html[data-theme=dark][data-bg=${key}]`)&&css.includes(`#bg-ornaments .swatch[data-bg=${key}]`),'ornament css for '+key);
   }
+  const {BOARD_DOODLES}=await import('../dist/core/colors.js');
+  assert.ok(BOARD_DOODLES.length>=12);
+  for(const [key] of BOARD_DOODLES){
+    assert.ok(isColorKey(key),key);assert.equal(boardBackground(key),key);
+    assert.ok(BACKGROUND_THEME[key]&&BACKGROUND_THEME_DARK[key],key);
+    assert.ok(css.includes(`#bg-doodles .swatch[data-bg=${key}]{--doodle:url(`)&&css.includes(`html[data-theme=dark][data-bg=${key}],`),'doodle css for '+key);
+  }
 });
 test('theme follows the system until the owner picks light or dark',async()=>{
   const {readFileSync}=await import('node:fs');const vm=await import('node:vm');
