@@ -1,6 +1,6 @@
 import {registry} from './widgets/index.js';
 import {BoardStore,KEY} from './core/store.js';
-import {BOARD_BACKGROUNDS,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
+import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {seed} from './seed.js';
@@ -342,9 +342,12 @@ function paintBackground(){
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[key]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
-  all('#bg-swatches .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
+  all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
-$('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:label,'aria-label':'Фон: '+label,'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))})));
+const bgSwatch=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:label,'aria-label':'Фон: '+label,'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))});
+$('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(bgSwatch));
+$('#bg-ornaments').replaceChildren(...BOARD_ORNAMENTS.map(bgSwatch));
+$('#bg-doodles').replaceChildren(...BOARD_DOODLES.map(bgSwatch));
 all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
 // Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
 if(store.state.theme===undefined&&store.savedSnapshot&&!store.readOnly&&['light','dark'].includes(window.cabinetTheme?.mode)){store.setTheme(window.cabinetTheme.mode);store.history.pop();}
