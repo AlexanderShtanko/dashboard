@@ -47,6 +47,13 @@ test('a board with no saved background is grey, and the wallpaper stays a choice
   assert.equal(boardBackground(undefined),'grey');assert.equal(boardBackground('nope'),'grey');
   assert.equal(boardBackground('wallpaper'),'wallpaper');assert.equal(boardBackground('peach'),'peach');
   for(const [key] of BOARD_BACKGROUNDS)assert.ok(BACKGROUND_THEME[key],key);
+  const {BOARD_ORNAMENTS,BACKGROUND_THEME_DARK,isColorKey}=await import('../dist/core/colors.js');
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  for(const [key] of BOARD_ORNAMENTS){
+    assert.ok(isColorKey(key),key);assert.equal(boardBackground(key),key);
+    assert.ok(BACKGROUND_THEME[key]&&BACKGROUND_THEME_DARK[key],key);
+    assert.ok(css.includes(`html[data-theme][data-bg=${key}]`)&&css.includes(`html[data-theme=dark][data-bg=${key}]`)&&css.includes(`#bg-ornaments .swatch[data-bg=${key}]`),'ornament css for '+key);
+  }
 });
 test('theme follows the system until the owner picks light or dark',async()=>{
   const {readFileSync}=await import('node:fs');const vm=await import('node:vm');
