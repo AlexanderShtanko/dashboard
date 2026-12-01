@@ -331,7 +331,12 @@ function navigate(){
   if(revealAfterNavigate){const id=revealAfterNavigate;revealAfterNavigate=null;if(!detail)requestAnimationFrame(()=>requestAnimationFrame(()=>showCard(id)));}
 }
 // The board background is part of the saved board: it follows undo, import and sync.
+// The theme is saved with the board too, so it follows sync; theme.js keeps a copy on the device
+// only to paint the first frame in the right colours before the board is loaded.
+function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet: the device choice stands.
+  const mode=store.state.theme||'auto',theme=window.cabinetTheme;if(theme&&theme.mode!==mode)theme.set(mode);}
 function paintBackground(){
+  applyBoardTheme();
   const key=boardBackground(store.state.background);
   document.documentElement.dataset.bg=key;
   const theme=window.cabinetTheme;
@@ -340,7 +345,9 @@ function paintBackground(){
   all('#bg-swatches .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
 $('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:label,'aria-label':'Фон: '+label,'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))})));
-all('#theme-switch button').forEach(button=>{button.onclick=()=>window.cabinetTheme?.set(button.dataset.themeMode);});
+all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
+// Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
+if(store.state.theme===undefined&&store.savedSnapshot&&!store.readOnly&&['light','dark'].includes(window.cabinetTheme?.mode)){store.setTheme(window.cabinetTheme.mode);store.history.pop();}
 window.addEventListener('cabinet-theme',paintBackground);
 paintBackground();
 function refresh(){
