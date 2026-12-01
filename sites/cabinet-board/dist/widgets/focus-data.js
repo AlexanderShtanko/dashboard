@@ -47,3 +47,13 @@ export function clock(seconds) {
   const pad = value => String(value).padStart(2, '0');
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
+
+const hhmm = at => new Date(at).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+
+/** What the timer is doing, in words. short: for the card dial; long: for the widget screen. */
+export function focusLabel(data, state, {long = false} = {}) {
+  if (state.finished) return long ? 'Время вышло' : 'готово';
+  if (state.running) return (long ? 'Закончится в ' : 'до ') + hhmm(data.endsAt);
+  if (state.started) return long ? 'На паузе' : 'пауза';
+  return `${data.minutes} мин`;
+}
