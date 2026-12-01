@@ -1596,3 +1596,9 @@ body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
   .hebrew-agenda li .hebrew-muted:last-child{grid-column:2;text-align:left;}
   .hebrew-month-controls .icon-button{width:44px;height:44px;min-height:44px;}
 }
+.hebrew-sunset{font-size:12px;}
+.hebrew-settings{display:grid;gap:6px;}
+.hebrew-settings h2{margin:0;font:500 14px/1.3 var(--font);color:var(--primary);}
+.hebrew-city{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;flex-wrap:wrap;}
+.hebrew-city-select{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--outline-variant);background:var(--surface-1);color:var(--on-surface);font:inherit;max-width:100%;}
+.hebrew-settings .hebrew-note{margin:0;}
