@@ -31,6 +31,7 @@ const paths={
   board:['M4 5h7v6H4ZM13 5h7v9h-7ZM4 13h7v6H4ZM13 16h7v3h-7Z'],
   out:['M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4','M10 12h10m-4-4 4 4-4 4'],
   clock:['M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14','M12 9.5V13l2.5 1.5','M5.5 3 3 5.5M18.5 3 21 5.5'],
+  hebrew:['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4','M12 9.5l2.9 5H9.1Z','M12 18.5l-2.9-5h5.8Z'],
   // Weather. Precipitation icons share one cloud, raised to leave room below it.
   sun:['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8','M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
   moon:['M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z'],
