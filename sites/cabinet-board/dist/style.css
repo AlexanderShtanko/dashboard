@@ -1830,3 +1830,46 @@ html[data-theme=dark] [data-color=grey]{--accent:#bdc1c6;--on-accent:#202124;}
 .focus-layout .focus-chip-custom:has(.focus-custom:placeholder-shown) span{display:none;}
 .focus-layout .focus-chip-custom:has(.focus-custom:placeholder-shown){padding-right:6px;}
 @media(prefers-reduced-motion:reduce){.focus-ring .focus-ring-value{transition:none;}.focus-ring.is-finished .focus-ring-value{animation:none;}}
+
+
+/* ───────── Search over the cards (0.19.0) ─────────
+   Ctrl+K, "/" or the magnifier on the shelf. A list of matches; choosing one shows the card on its board. */
+.search-box{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0 16px;min-height:48px;border-radius:999px;background:var(--surface-2);color:var(--on-surface-variant);cursor:text;}
+.search-box:focus-within{outline:2px solid var(--primary);outline-offset:0;}
+.search-box-icon{display:flex;flex:none;}.search-box-icon svg{width:20px;height:20px;}
+.search-box input,.search-box input:focus-visible{flex:1;min-width:0;border:0;outline:0;background:none;box-shadow:none;padding:0;min-height:0;font:16px var(--font);color:var(--on-surface);}
+.search-box input::placeholder{color:var(--on-surface-variant);opacity:.85;}
+.search-box input::-webkit-search-cancel-button{cursor:pointer;}
+.catalog-filter{margin:-8px 0 16px;}
+.catalog-item[hidden]{display:none;}
+.search-empty{margin:14px 4px 2px;font-size:13px;line-height:1.5;color:var(--on-surface-variant);}
+.search-empty[hidden],.search-empty:empty{display:none;}
+.modal.search-modal{width:min(640px,calc(100vw - 32px));margin-top:min(12vh,120px);padding:12px;display:flex;flex-direction:column;max-height:min(76vh,640px);overflow:hidden;}
+.search-modal:not([open]){display:none;}
+.search-head{display:flex;align-items:center;gap:6px;}
+.search-head>.icon-button{flex:none;width:40px;height:40px;border-radius:50%;background:none;box-shadow:none;}
+.search-head>.icon-button:hover{background:var(--state-hover);}
+.search-results{overflow:auto;overscroll-behavior:contain;margin:8px -4px 0;padding:0 4px;display:flex;flex-direction:column;gap:2px;}
+.search-results:empty{display:none;}
+.search-result{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:16px;cursor:pointer;color:var(--on-surface);}
+.search-result>.symbol{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--primary-container);color:var(--on-primary-container);}
+.search-result>.symbol svg{width:20px;height:20px;}
+.search-result-text{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:1px;}
+.search-result-title{font-weight:500;font-size:15px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.search-result-snippet{font-size:13px;line-height:1.4;color:var(--on-surface-variant);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;}
+.search-result-path{font-size:12px;line-height:1.35;color:var(--on-surface-variant);opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.search-result mark{background:var(--primary-container);color:var(--on-primary-container);border-radius:3px;padding:0 1px;}
+.search-result-title mark{background:none;color:var(--primary);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;}
+@media(any-pointer:fine){.search-result:hover{background:var(--state-hover);}}
+.search-result[aria-selected=true]{background:var(--state-primary-press,var(--state-press));box-shadow:inset 0 0 0 1px var(--primary-faint,transparent);}
+.search-modal .search-empty{margin:12px 12px 4px;}
+/* The card that was found: the camera glides to it and a ring pulses around it. */
+.world.camera-glide{transition:transform .4s var(--ease,cubic-bezier(.2,0,0,1));}
+.search-flash{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;box-shadow:0 0 0 3px var(--primary),0 0 0 9px var(--primary-faint,#0b57d040);animation:search-flash 1.8s var(--ease,ease) forwards;}
+@keyframes search-flash{0%,55%{opacity:1;}100%{opacity:0;}}
+@media(prefers-reduced-motion:reduce){.world.camera-glide{transition:none;}.search-flash{animation-duration:2.4s;}}
+@media(max-width:700px){
+  .modal.search-modal{width:100%;margin:0;margin-top:auto;max-height:min(88dvh,100%);padding:12px 12px calc(12px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;}
+  .search-result{padding:10px 8px;}
+}
+@media(forced-colors:active){.search-result[aria-selected=true]{outline:2px solid Highlight;}.search-flash{box-shadow:none;outline:3px solid Highlight;}}
