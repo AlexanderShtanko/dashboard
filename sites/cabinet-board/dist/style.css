@@ -1608,3 +1608,77 @@ body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
 .snap-guide{position:absolute;background:var(--primary);opacity:.85;}
 .snap-guide.snap-x{width:calc(1px * var(--inverse,1));margin-left:calc(-.5px * var(--inverse,1));}
 .snap-guide.snap-y{height:calc(1px * var(--inverse,1));margin-top:calc(-.5px * var(--inverse,1));}
+
+/* ───────── Scrum board widget (0.16.0) ─────────
+   Tonal columns on the card colour, task cards as small raised surfaces. The lifted task follows the
+   pointer as a ghost on <body>; its place in the list shows as a soft empty slot. */
+.kanban{--kanban-col:color-mix(in srgb,var(--on-surface) 6%,var(--card,var(--surface-0)));--kanban-task:var(--card,var(--surface-0));display:flex;flex-direction:column;height:100%;min-height:0;}
+.kanban .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+.kanban-columns{display:flex;align-items:stretch;gap:8px;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;margin:-2px -2px 0;scrollbar-width:thin;overscroll-behavior-x:contain;}
+.kanban-column{display:flex;flex-direction:column;flex:0 0 176px;width:176px;min-height:0;padding:6px;border-radius:16px;background:var(--kanban-col);transition:background .15s,box-shadow .15s;}
+.kanban-column.is-target{box-shadow:inset 0 0 0 2px var(--primary-faint,#0b57d066);}
+.kanban-column-head{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 0 4px 2px;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+.kanban-column-title{flex:1;min-width:0;padding:4px 6px;border-radius:8px;font:500 13px/1.3 var(--font);color:var(--on-surface);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:inherit;}
+.kanban-column-title:hover{background:var(--state-hover,#1f1f1f14);}
+.kanban-count{flex-shrink:0;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--surface-3,#e3e3e3);color:var(--on-surface-variant);font:500 11px/18px var(--font);text-align:center;}
+.kanban-column-head .item-more{opacity:.7;width:26px;height:26px;}
+.kanban-column-head:hover .item-more{opacity:1;}
+.kanban-title-input{flex:1;min-width:0;padding:4px 8px;font:500 13px/1.3 var(--font);border-radius:8px;}
+.kanban-column-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;margin:0 -4px;padding:0 4px;scrollbar-width:thin;}
+.kanban-cards{list-style:none;margin:0;padding:2px 0;display:flex;flex-direction:column;gap:6px;min-height:8px;}
+.kanban-card{position:relative;display:flex;align-items:flex-start;gap:2px;padding:7px 4px 7px 10px;border-radius:12px;background:var(--kanban-task);box-shadow:var(--elev-1);cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s;}
+.kanban-card:hover{box-shadow:var(--elev-2);}
+.kanban-card:hover .item-more,.kanban-card:focus-within .item-more{opacity:1;}
+.kanban-card .item-more{width:24px;height:24px;margin:-3px 0 -3px;}
+.kanban-card-text{flex:1;min-width:0;padding:0;font-size:13px;line-height:1.4;color:var(--on-surface);text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;cursor:inherit;}
+.kanban-card.is-editing{padding:4px;cursor:auto;box-shadow:inset 0 0 0 2px var(--primary);}
+.kanban-card-input{display:block;width:100%;min-height:0;padding:3px 6px;border:0;background:transparent;font:13px/1.4 var(--font);color:var(--on-surface);resize:none;overflow:hidden;box-shadow:none;-webkit-user-select:text;user-select:text;}
+.kanban-card-input:focus{outline:none;box-shadow:none;}
+.kanban-empty{margin:4px 0 0;padding:10px 6px;border:1.5px dashed var(--outline-variant);border-radius:12px;color:var(--on-surface-variant);font-size:12px;text-align:center;}
+.kanban-dragging .kanban-empty{display:none;}
+.kanban-add{margin-top:4px;}
+.kanban-add .add-row-button{min-height:32px;padding:4px 6px;font-size:12.5px;color:var(--on-surface-variant);border-radius:10px;}
+.kanban-add .add-row-button:hover{color:var(--primary);}
+.kanban-add .add-row-form{gap:6px;padding-left:2px;}
+.kanban-add .add-row-input{padding:6px 8px;font-size:13px;}
+.kanban-add-column{flex:0 0 176px;align-self:flex-start;padding:4px;border-radius:16px;border:1.5px dashed var(--outline-variant);}
+.kanban-add-column .add-row-button{min-height:34px;padding:4px 8px;font-size:12.5px;}
+.kanban-add-column .add-row-input{padding:6px 8px;font-size:13px;}
+/* The slot a lifted task or column will land in. */
+.kanban .is-placeholder{background:color-mix(in srgb,var(--primary) 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 45%,transparent);}
+.kanban .is-placeholder>*{visibility:hidden;}
+.kanban-dragging,.kanban-dragging *{cursor:grabbing!important;}
+.kanban-ghost{position:fixed;z-index:10000;margin:0;pointer-events:none;box-shadow:var(--elev-4);opacity:.97;list-style:none;--kanban-col:color-mix(in srgb,var(--on-surface) 6%,var(--card,var(--surface-0)));--kanban-task:var(--card,var(--surface-0));}
+.kanban-ghost.kanban-column{overflow:hidden;background:var(--kanban-col);}
+.kanban-ghost .item-more{opacity:1;}
+/* Inside the canvas a card swallows touches for panning; the board scrolls its own strip and lists. */
+.board:not(.list-view) .widget .kanban,.board:not(.list-view) .widget .kanban *{touch-action:pan-x pan-y;}
+.list-view .widget[data-type=kanban] .widget-content{overflow:visible;}
+.list-view .kanban{height:auto;}
+.list-view .kanban-columns{height:min(360px,60vh);}
+/* Widget screen: wide columns, the page scrolls. */
+.detail:has(.kanban-screen){max-width:min(1480px,100%);}
+.kanban-screen .kanban-columns{gap:12px;padding:2px 2px 10px;}
+.kanban-screen{height:auto;}
+.kanban-screen .kanban-columns{align-items:flex-start;}
+.kanban-screen .kanban-column,.kanban-screen .kanban-add-column{flex-basis:272px;width:272px;}
+.kanban-screen .kanban-column{padding:8px;max-height:none;}
+.kanban-screen .kanban-column-body{overflow:visible;}
+.kanban-screen .kanban-column-title{font-size:14px;}
+.kanban-screen .kanban-cards{gap:8px;}
+.kanban-screen .kanban-card{padding:10px 6px 10px 12px;}
+.kanban-screen .kanban-card-text,.kanban-screen .kanban-card-input{font-size:14px;}
+.kanban-help{margin:14px 2px 0;font-size:13px;}
+@media(pointer:coarse){
+  .kanban-card .item-more,.kanban-column-head .item-more{width:36px;height:36px;margin:-8px -2px -8px 0;opacity:.75;}
+  .kanban-card{padding-top:9px;padding-bottom:9px;}
+  .kanban-add .add-row-button,.kanban-add-column .add-row-button{min-height:40px;}
+}
+@media(max-width:600px){
+  .kanban-screen .kanban-columns{scroll-snap-type:x mandatory;scroll-padding:0 12px;margin-right:calc(-1 * clamp(16px,4vw,28px));padding-right:clamp(16px,4vw,28px);}
+  .kanban-screen .kanban-column,.kanban-screen .kanban-add-column{flex-basis:min(82vw,320px);width:min(82vw,320px);scroll-snap-align:start;}
+  .kanban-dragging .kanban-columns{scroll-snap-type:none;}
+}
+.kanban-screen .kanban-column{min-height:148px;}
+/* Dark: raised tasks are lighter than their column, as in Material dark surfaces. */
+html[data-theme=dark] :is(.kanban,.kanban-ghost){--kanban-col:color-mix(in srgb,var(--on-surface) 4%,var(--card,var(--surface-0)));--kanban-task:color-mix(in srgb,var(--on-surface) 11%,var(--card,var(--surface-0)));}
