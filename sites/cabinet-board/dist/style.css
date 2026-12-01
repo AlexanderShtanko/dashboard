@@ -1828,3 +1828,8 @@ html[data-theme=dark][data-bg=weather],html[data-theme=dark] #bg-doodles .swatch
 html[data-theme=dark][data-bg=weather]{--bg:#131f36;}
 html[data-theme][data-bg=weather]{background:var(--doodle-bg) fixed;}
 /* ornaments:end */
+
+/* A task with its own colour (0.16.1): a soft tint of the card palette and a stripe on the left. */
+.kanban-card[data-color]:not([data-color=""]),.kanban-ghost.kanban-card[data-color]:not([data-color=""]){--kanban-task:var(--card);box-shadow:inset 4px 0 0 var(--badge),var(--elev-1);}
+.kanban-card[data-color]:not([data-color=""]):hover{box-shadow:inset 4px 0 0 var(--badge),var(--elev-2);}
+.kanban-ghost.kanban-card[data-color]:not([data-color=""]){box-shadow:inset 4px 0 0 var(--badge),var(--elev-4);}

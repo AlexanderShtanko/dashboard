@@ -2,7 +2,7 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {addRow,moreButton,openMenu,closeMenu,coarsePointer,reducedMotion} from '../core/ui.js';
 import {MAX_COLUMNS,MAX_CARDS,MAX_CARD_LENGTH,MAX_COLUMN_TITLE,createBoard,validate,cardCount,findColumn,locate,
-  addColumn,renameColumn,removeColumn,restoreColumn,moveColumn,addCard,editCard,removeCard,restoreCard,moveCard,shiftCard} from './kanban-data.js';
+  addColumn,renameColumn,removeColumn,restoreColumn,moveColumn,addCard,editCard,removeCard,restoreCard,moveCard,shiftCard,colorCard} from './kanban-data.js';
 
 // Scrum board: columns of task cards. Add and edit right on the board, drag a task to another
 // column or place (mouse: just drag; touch: hold, then drag), drag a column by its title.
@@ -203,7 +203,7 @@ function boardView(ctx,{screen=false}={}){
   function cardMenu(id){
     const place=locate(data(),id);if(!place)return {items:[]};
     const {columnIndex,index,column}=place,columns=data().columns,prev=columns[columnIndex-1],next=columns[columnIndex+1];
-    return {title:place.card.text.slice(0,80),items:[
+    return {title:place.card.text.slice(0,80),colors:{label:'Цвет задачи',current:place.card.color,pick:key=>{save(colorCard(data(),id,key));focusCard(id);}},items:[
       {label:'Изменить',icon:'edit',run:()=>startEdit('card',id)},
       prev?{label:`В «${prev.title}»`,icon:'chevron-left',run:()=>shift(id,-1)}:null,
       next?{label:`В «${next.title}»`,icon:'chevron-right',run:()=>shift(id,1)}:null,
@@ -260,7 +260,7 @@ function boardView(ctx,{screen=false}={}){
   }
 
   function cardItem(card){
-    const li=el('li',{class:'kanban-card','data-card':card.id});
+    const li=el('li',{class:'kanban-card','data-card':card.id,'data-color':card.color||null});
     if(editing?.kind==='card'&&editing.id===card.id){
       li.classList.add('is-editing');
       li.append(editor({value:card.text,multiline:true,maxlength:MAX_CARD_LENGTH,label:'Текст задачи',onCommit:text=>{
