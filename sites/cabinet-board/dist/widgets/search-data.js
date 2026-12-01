@@ -1,0 +1,74 @@
+// Pure helpers of the Google search card: addresses and parsing of the suggestion answer. No DOM, no network.
+
+export const SUGGEST_HOST = 'https://suggestqueries.google.com';
+export const MAX_QUERY = 200;
+export const MAX_SUGGESTIONS = 8;
+
+/** Data format v1: {} — the card keeps nothing; typed text and suggestions never reach storage or sync. */
+export const isSearch = data => !!data && typeof data === 'object' && !Array.isArray(data);
+
+export const cleanQuery = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY);
+
+/** The two-letter interface language for Google: ru for Russian browsers, otherwise the browser's own. */
+export function language(locale = globalThis.navigator?.language) {
+  const code = String(locale || 'ru').toLowerCase().split(/[-_]/)[0];
+  return /^[a-z]{2,3}$/.test(code) ? code : 'ru';
+}
+
+/** Results page on google.com for a query (the page language stays the one of the Google account). */
+export function resultsUrl(query) {
+  const url = new URL('https://www.google.com/search');
+  url.search = new URLSearchParams({q:cleanQuery(query)});
+  return url.href;
+}
+
+/** The suggest endpoint. With callback it answers as JSONP (the web version), without it plain JSON (the extension). */
+export function suggestUrl(query, {callback, locale} = {}) {
+  const url = new URL('/complete/search', SUGGEST_HOST);
+  const params = {client:'chrome', hl:language(locale), ie:'utf-8', oe:'utf-8', q:cleanQuery(query)};
+  if (callback) params.callback = callback;
+  url.search = new URLSearchParams(params);
+  return url.href;
+}
+
+/** Only ordinary web addresses may be opened from a suggestion. */
+export function safeUrl(text) {
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch { return null; }
+}
+
+/**
+ * Google answers ["query", ["s1", "s2"…], [descriptions], [], {"google:suggesttype": ["QUERY", "NAVIGATION"…]}].
+ * Returns [{text, url?}]: url is set for a suggested site, which then opens directly.
+ * Anything unexpected gives an empty list, so a changed answer only switches suggestions off.
+ */
+export function parseSuggestions(answer, typed = '') {
+  if (!Array.isArray(answer) || !Array.isArray(answer[1])) return [];
+  const types = Array.isArray(answer[4]?.['google:suggesttype']) ? answer[4]['google:suggesttype'] : [];
+  const descriptions = Array.isArray(answer[2]) ? answer[2] : [];
+  const seen = new Set([cleanQuery(typed).toLowerCase()]);
+  const result = [];
+  answer[1].forEach((raw, index) => {
+    if (typeof raw !== 'string' || result.length >= MAX_SUGGESTIONS) return;
+    const text = cleanQuery(raw);
+    if (!text || seen.has(text.toLowerCase())) return;
+    seen.add(text.toLowerCase());
+    if (types[index] === 'NAVIGATION') {
+      const url = safeUrl(text);
+      if (!url) return;
+      const title = typeof descriptions[index] === 'string' ? cleanQuery(descriptions[index]) : '';
+      result.push({text:text.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), url, title});
+    } else result.push({text});
+  });
+  return result;
+}
+
+/** Bold the part the person did not type, like Chrome does: [{text, typed:boolean}]. */
+export function highlightParts(suggestion, typed) {
+  const query = cleanQuery(typed).toLowerCase();
+  if (query && suggestion.toLowerCase().startsWith(query))
+    return [{text:suggestion.slice(0, query.length), typed:true}, {text:suggestion.slice(query.length), typed:false}].filter(part => part.text);
+  return [{text:suggestion, typed:false}];
+}
