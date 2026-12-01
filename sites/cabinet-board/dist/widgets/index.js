@@ -9,5 +9,6 @@ import {daily} from './daily.js';
 import {clock} from './clock.js';
 import {weather} from './weather.js';
 import {hebrew} from './hebrew.js';
+import {kanban} from './kanban.js';
 export const registry=new WidgetRegistry();
-for(const definition of [note,tasks,daily,folder,links,focus,clock,weather,hebrew,savings])registry.register(definition);
+for(const definition of [note,tasks,kanban,daily,folder,links,focus,clock,weather,hebrew,savings])registry.register(definition);
