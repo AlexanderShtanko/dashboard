@@ -3,6 +3,7 @@
 // right-click / long-press for menus and mouse drag to reorder a list.
 import {el} from './dom.js';
 import {icon} from './icons.js';
+import {CARD_COLORS} from './colors.js';
 
 const glyph=value=>typeof value==='string'&&/^[a-z-]+$/.test(value)?icon(value):value??'';
 export const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -26,14 +27,20 @@ export function closeMenu(restoreFocus=false){
   if(restoreFocus&&anchor?.isConnected)anchor.focus({preventScroll:true});
 }
 
-/** items: [{label, icon, run, danger, disabled}] or null for a divider. Clicking the same anchor again closes it. */
-export function openMenu(anchor,{title,items,className=''}){
+/**
+ * items: [{label, icon, run, danger, disabled}] or null for a divider. Clicking the same anchor again closes it.
+ * colors: optional {label, current, pick(key)} shows a row of colour swatches under the title.
+ */
+export function openMenu(anchor,{title,items,className='',colors=null}){
   const reopen=active?.anchor===anchor;
   closeMenu();
   if(reopen)return;
   const entries=items.filter(Boolean);
   const menu=el('div',{class:'widget-menu item-menu '+className,role:'menu','aria-label':title||'Действия'},
     title?el('div',{class:'widget-menu-title',role:'presentation'},title):null,
+    colors?el('div',{class:'swatch-row',role:'group','aria-label':colors.label||'Цвет'},...CARD_COLORS.map(([key,label])=>
+      el('button',{type:'button',class:'swatch','data-color':key,title:label,'aria-label':'Цвет: '+label,'aria-pressed':String(key===(colors.current||'')),
+        onClick:()=>{closeMenu(true);colors.pick(key);}},key===(colors.current||'')?icon('check'):null))):null,
     ...entries.map(item=>el('button',{type:'button',role:'menuitem',class:'widget-menu-item'+(item.danger?' danger':''),disabled:!!item.disabled,
       onClick:()=>{closeMenu(true);item.run();}},el('span',{'aria-hidden':'true'},glyph(item.icon)),item.label)));
   document.body.append(menu);
