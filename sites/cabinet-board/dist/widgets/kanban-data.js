@@ -1,6 +1,7 @@
 // Pure helpers for the scrum board widget (tests/kanban.test.mjs).
-// Data format v1: {columns:[{id,title,cards:[{id,text}]}]}. Every helper returns new data and
+// Data format v1: {columns:[{id,title,cards:[{id,text,color?}]}]}; color is a card colour key from core/colors.js. Every helper returns new data and
 // returns the same object when nothing changes, so callers can skip a save.
+import {cardColor} from '../core/colors.js';
 export const MAX_COLUMNS=12;
 export const MAX_CARDS=500;
 export const MAX_CARD_LENGTH=1000;
@@ -33,6 +34,7 @@ export function validate(data){
     for(const card of column.cards){
       if(!card||typeof card.id!=='string'||!card.id||ids.has(card.id))return false;ids.add(card.id);
       if(typeof card.text!=='string'||card.text.length>MAX_CARD_LENGTH)return false;
+      if('color' in card&&(!card.color||cardColor(card.color)!==card.color))return false;
       cards++;
     }
   }
@@ -124,4 +126,14 @@ export function moveCard(data,cardId,toColumnId,toIndex){
 export function shiftCard(data,cardId,step){
   const place=locate(data,cardId),next=place&&data.columns[place.columnIndex+step];
   return next?moveCard(data,cardId,next.id,next.cards.length):data;
+}
+
+/** Colour of a task card; '' (white) removes it. */
+export function colorCard(data,cardId,color){
+  const key=cardColor(color),place=locate(data,cardId);
+  if(!place||(place.card.color||'')===key)return data;
+  return withColumn(data,place.column.id,c=>({...c,cards:c.cards.map(card=>{
+    if(card.id!==cardId)return card;
+    const {color:_,...rest}=card;return key?{...rest,color:key}:rest;
+  })}));
 }
