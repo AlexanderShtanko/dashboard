@@ -1,6 +1,6 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
-import {focusState,startFocus,pauseFocus,resetFocus,addMinutes,setLength,clock,PRESETS} from './focus-data.js';
+import {focusState,startFocus,pauseFocus,resetFocus,addMinutes,setLength,clock,focusLabel,PRESETS} from './focus-data.js';
 
 // A focus timer you can run straight from the card. The end of a session is shown on the card
 // and announced with a soft chime in the visible tab. Data format v1: {task,minutes,remaining,endsAt}.
@@ -24,6 +24,13 @@ function chime() {
   } catch {}
 }
 
+// The ring: remaining time as an arc that shrinks clockwise from 12 o'clock. Colours come from the card (style.css).
+function dial(className) {
+  const ring = el('div', {class:className});
+  ring.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="focus-ring-track" cx="60" cy="60" r="52"/><circle class="focus-ring-value" cx="60" cy="60" r="52" pathLength="100"/></svg>';
+  return ring;
+}
+
 function controls(ctx, paint, {large = false} = {}) {
   const save = data => {ctx.update(data, {render:false, silent:true});paint();};
   const main = el('button', {type:'button', class:'focus-main' + (large ? ' button primary' : ''), 'data-no-card-drag':true,
@@ -34,20 +41,22 @@ function controls(ctx, paint, {large = false} = {}) {
   const reset = el('button', {type:'button', class:'focus-reset' + (large ? ' button' : ''), 'data-no-card-drag':true,
     onClick:() => save(resetFocus(ctx.latest().data))});
   const plus = el('button', {type:'button', class:'focus-plus' + (large ? ' button' : ''), 'data-no-card-drag':true,
-    onClick:() => save(addMinutes(ctx.latest().data, 5))}, '+5 мин');
+    'aria-label':'Добавить 5 минут', title:'Добавить 5 минут',
+    onClick:() => save(addMinutes(ctx.latest().data, 5))}, large ? '+5 мин' : '+5');
+  reset.replaceChildren(icon('reset'), large ? 'Сбросить' : '');
+  reset.setAttribute('aria-label', 'Сбросить таймер');reset.title = 'Сбросить';
   function update(state) {
     const label = state.running ? 'Пауза' : state.finished ? 'Ещё раз' : state.started ? 'Продолжить' : 'Начать';
     if (main.dataset.label !== label) {
       main.dataset.label = label;
-      main.replaceChildren(icon(state.running ? 'pause' : state.finished ? 'reset' : 'play'), large ? label : '');
+      main.dataset.state = state.running ? 'pause' : 'play';
+      main.replaceChildren(icon(state.running ? 'pause' : 'play'), large ? label : '');
       main.setAttribute('aria-label', label + (state.running ? ' таймер' : ' фокус-сессию'));
       main.title = label;
     }
-    const resettable = state.started || state.finished;
-    reset.hidden = !resettable;
-    reset.replaceChildren(icon('reset'), large ? 'Сбросить' : '');
-    reset.setAttribute('aria-label', 'Сбросить таймер');reset.title = 'Сбросить';
-    plus.hidden = !state.running && !(large && state.started);
+    // On the card only two buttons at a time: running → pause and +5; paused or finished → play and reset.
+    reset.hidden = large ? !(state.started || state.finished) : state.running || !(state.started || state.finished);
+    plus.hidden = large ? !state.running && !state.started : !state.running;
   }
   return {main, reset, plus, update};
 }
@@ -59,24 +68,30 @@ export const focus = {
   createData:() => ({task:'', minutes:25, remaining:1500, endsAt:null}),
   validate:d => typeof d.task === 'string' && d.task.length <= 500 && Number.isFinite(d.minutes) && d.minutes >= 1 && d.minutes <= 180 && Number.isFinite(d.remaining) && d.remaining >= 0 && d.remaining <= 10800 && (d.endsAt === null || Number.isFinite(d.endsAt)),
   renderCard(ctx) {
+    const ring = dial('focus-ring focus-dial');
     const time = el('span', {class:'timer-preview', role:'timer'});
+    const status = el('span', {class:'focus-status', role:'status'});
+    ring.append(el('div', {class:'focus-ring-inner'}, time, status));
     const task = el('button', {type:'button', class:'focus-task', onClick:ctx.open});
-    const bar = el('span', {class:'focus-bar', 'aria-hidden':'true'}, el('span', {}));
-    const status = el('span', {class:'focus-status muted', role:'status'});
     let previous = null;
     const buttons = controls(ctx, paint);
-    const element = el('div', {class:'focus-card'}, time, task,
-      el('div', {class:'focus-card-actions'}, buttons.main, buttons.reset, buttons.plus, status), bar);
+    const element = el('div', {class:'focus-card'}, ring,
+      el('div', {class:'focus-side'}, task, el('div', {class:'focus-card-actions'}, buttons.main, buttons.reset, buttons.plus)));
     function paint() {
       const data = ctx.latest().data, state = focusState(data);
       const text = clock(state.seconds);
       if (time.textContent !== text) time.textContent = text;
+      time.classList.toggle('is-long', text.length > 5);
       task.textContent = data.task || 'Выбрать одно дело';
+      task.title = data.task || '';
       task.classList.toggle('is-empty', !data.task);
-      bar.firstChild.style.width = (state.progress * 100).toFixed(2) + '%';
-      element.classList.toggle('is-running', state.running);
-      element.classList.toggle('is-finished', state.finished);
-      const message = state.finished ? 'Время вышло' : state.running ? '' : state.started ? 'На паузе' : `${data.minutes} мин`;
+      ring.style.setProperty('--progress', (state.progress * 100).toFixed(2));
+      for (const target of [element, ring]) {
+        target.classList.toggle('is-running', state.running);
+        target.classList.toggle('is-paused', state.started && !state.running && !state.finished);
+        target.classList.toggle('is-finished', state.finished);
+      }
+      const message = focusLabel(data, state);
       if (status.textContent !== message) status.textContent = message;
       buttons.update(state);
       if (previous?.running && state.finished) chime();
@@ -98,10 +113,9 @@ export const focus = {
     task.addEventListener('blur', saveTask);
     task.addEventListener('keydown', event => {if (event.key === 'Enter') {saveTask();task.blur();}});
 
-    const ring = el('div', {class:'focus-ring'});
-    ring.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="focus-ring-track" cx="60" cy="60" r="54"/><circle class="focus-ring-value" cx="60" cy="60" r="54" pathLength="100"/></svg>';
+    const ring = dial('focus-ring');
     const timer = el('div', {class:'focus-clock', role:'timer', 'aria-label':'Оставшееся время'});
-    const status = el('p', {class:'focus-finished muted', role:'status'});
+    const status = el('p', {class:'focus-finished', role:'status'});
     ring.append(el('div', {class:'focus-ring-inner'}, timer, status));
 
     const custom = el('input', {type:'number', min:1, max:180, class:'focus-custom', 'aria-label':'Своя длительность, минут'});
@@ -122,8 +136,10 @@ export const focus = {
       if (timer.textContent !== text) timer.textContent = text;
       ring.style.setProperty('--progress', (state.progress * 100).toFixed(2));
       ring.classList.toggle('is-running', state.running);
+      ring.classList.toggle('is-paused', state.started && !state.running && !state.finished);
       ring.classList.toggle('is-finished', state.finished);
-      const message = state.finished ? 'Сессия завершена' : state.running ? 'Идёт фокус' : state.started ? 'На паузе' : `${data.minutes} мин`;
+      timer.classList.toggle('is-long', text.length > 5);
+      const message = focusLabel(data, state, {long:true});
       if (status.textContent !== message) status.textContent = message;
       buttons.update(state);
       const key = data.minutes + ':' + (state.running || state.started);
@@ -133,7 +149,7 @@ export const focus = {
         presets.replaceChildren(el('span', {class:'muted'}, locked ? 'Длительность меняется после сброса' : 'Длительность'),
           ...PRESETS.map(minutes => el('button', {type:'button', class:'focus-chip', disabled:locked, 'aria-pressed':String(data.minutes === minutes),
             onClick:() => applyLength(minutes)}, minutes + ' мин')),
-          el('label', {class:'focus-chip focus-chip-custom' + (PRESETS.includes(data.minutes) ? '' : ' is-active')}, custom, 'мин'));
+          el('label', {class:'focus-chip focus-chip-custom' + (PRESETS.includes(data.minutes) ? '' : ' is-active')}, custom, el('span', {}, 'мин')));
         custom.disabled = locked;
         if (document.activeElement !== custom) custom.value = PRESETS.includes(data.minutes) ? '' : data.minutes;
         custom.placeholder = 'своё';
