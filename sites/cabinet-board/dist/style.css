@@ -1710,7 +1710,7 @@ html[data-theme=dark] :is(.kanban,.kanban-ghost){--kanban-col:color-mix(in srgb,
 @media(max-width:600px){.kanban-screen .kanban-add-column:has(form){flex-basis:min(82vw,320px);width:min(82vw,320px);}}
 .kanban-column-body{flex:0 1 auto;}
 
-/* ───────── Google search card (0.19.0) ─────────
+/* ───────── Google search card (0.20.0) ─────────
    A pill like the box on Chrome's new tab page. The hint list is a fixed layer in <body>, so it can grow
    past the card and keeps its size at any board zoom. */
 .search-card{display:flex;align-items:center;height:100%;min-height:0;}
