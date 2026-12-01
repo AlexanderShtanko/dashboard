@@ -2,13 +2,15 @@
 // Everything is computed locally with the classic arithmetic of the fixed calendar (molad + dehiyyot),
 // nothing is requested from the network. No DOM here.
 // Days are counted as fixed day numbers ("R.D."): 1 = 1 January of year 1 (proleptic Gregorian), Sunday = 0 mod 7.
-// Data format v1: {israel:boolean} — read the portions as in Israel or as in the diaspora.
+// Data format v1: {israel:boolean, city?:string} — portions as read in Israel or in the diaspora; city (an IANA zone
+// from PLACES) whose sunset starts the Hebrew day, when the owner picked one.
 
 const EPOCH = -1373427; // R.D. of 1 Tishrei AM 1
 const UNIX_RD = 719163; // R.D. of 1970-01-01
 export const SHABBAT = 6;
 
-export const isHebrewCalendar = data => !!data && typeof data === 'object' && typeof data.israel === 'boolean';
+export const isHebrewCalendar = data => !!data && typeof data === 'object' && typeof data.israel === 'boolean'
+  && (data.city === undefined || (typeof data.city === 'string' && data.city.length <= 64));
 
 // ---- Gregorian <-> fixed day -------------------------------------------------------------------
 export const rdFromDate = date => UNIX_RD + Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5);
@@ -267,4 +269,53 @@ export function shiftMonth({year, month}, offset) {
   }
   const next = toHebrew(rd);
   return {year:next.year, month:next.month};
+}
+
+// ---- Sunset ------------------------------------------------------------------------------------
+// The Hebrew day starts at sunset. Coordinates of the clock widget's cities (by time zone) are enough
+// to know when: the owner picks a city, by default the one of the device's time zone.
+export const PLACES = {
+  'Europe/Kaliningrad':[54.71, 20.51], 'Europe/Moscow':[55.76, 37.62], 'Europe/Samara':[53.2, 50.15], 'Asia/Yekaterinburg':[56.84, 60.6],
+  'Asia/Omsk':[54.99, 73.37], 'Asia/Novosibirsk':[55.03, 82.92], 'Asia/Krasnoyarsk':[56.01, 92.85], 'Asia/Irkutsk':[52.29, 104.3],
+  'Asia/Yakutsk':[62.03, 129.73], 'Asia/Vladivostok':[43.12, 131.89], 'Asia/Kamchatka':[53.02, 158.65],
+  'Europe/Minsk':[53.9, 27.56], 'Europe/Kyiv':[50.45, 30.52], 'Asia/Almaty':[43.24, 76.89], 'Asia/Tashkent':[41.3, 69.24], 'Asia/Tbilisi':[41.72, 44.79],
+  'Asia/Yerevan':[40.18, 44.51], 'Asia/Baku':[40.41, 49.87], 'Europe/Istanbul':[41.01, 28.98], 'Asia/Nicosia':[35.17, 33.36], 'Europe/Athens':[37.98, 23.73],
+  'Europe/Helsinki':[60.17, 24.94], 'Europe/Warsaw':[52.23, 21.01], 'Europe/Berlin':[52.52, 13.4], 'Europe/Prague':[50.08, 14.44], 'Europe/Vienna':[48.21, 16.37],
+  'Europe/Rome':[41.9, 12.5], 'Europe/Paris':[48.86, 2.35], 'Europe/Amsterdam':[52.37, 4.9], 'Europe/Madrid':[40.42, -3.7], 'Europe/Belgrade':[44.79, 20.45],
+  'Europe/Lisbon':[38.72, -9.14], 'Europe/London':[51.51, -0.13], 'Asia/Jerusalem':[32.09, 34.78], 'Asia/Dubai':[25.2, 55.27], 'Asia/Kolkata':[28.61, 77.21],
+  'Asia/Bangkok':[13.76, 100.5], 'Asia/Singapore':[1.35, 103.82], 'Asia/Hong_Kong':[22.32, 114.17], 'Asia/Shanghai':[39.9, 116.4], 'Asia/Seoul':[37.57, 126.98],
+  'Asia/Tokyo':[35.68, 139.69], 'Australia/Sydney':[-33.87, 151.21], 'Pacific/Auckland':[-36.85, 174.76], 'America/Sao_Paulo':[-23.55, -46.63],
+  'America/Argentina/Buenos_Aires':[-34.6, -58.38], 'America/New_York':[40.71, -74.01], 'America/Toronto':[43.65, -79.38], 'America/Chicago':[41.88, -87.63],
+  'America/Mexico_City':[19.43, -99.13], 'America/Denver':[39.74, -104.99], 'America/Los_Angeles':[34.05, -118.24], 'America/Vancouver':[49.28, -123.12],
+  'Pacific/Honolulu':[21.31, -157.86],
+};
+export const DEFAULT_PLACE = 'Asia/Jerusalem';
+/** The city whose sunset is used: the chosen one, else the device's time zone if known, else Jerusalem. */
+export function placeOf(data, deviceZone) {
+  if (data && PLACES[data.city]) return data.city;
+  return PLACES[deviceZone] ? deviceZone : DEFAULT_PLACE;
+}
+
+const rad = Math.PI / 180;
+/** Moment (ms since 1970, UTC) of sunset on the civil day `rd` at [lat, lon]; null during polar day or night. */
+export function sunset(rd, [lat, lon]) {
+  const days = rd - 730120 - lon / 360; // days since J2000.0, at local noon
+  const anomaly = (357.5291 + 0.98560028 * days) % 360;
+  const centre = 1.9148 * Math.sin(anomaly * rad) + 0.02 * Math.sin(2 * anomaly * rad) + 0.0003 * Math.sin(3 * anomaly * rad);
+  const longitude = (anomaly + centre + 282.9372) % 360;
+  const transit = 2451545 + days + 0.0053 * Math.sin(anomaly * rad) - 0.0069 * Math.sin(2 * longitude * rad);
+  const declination = Math.asin(Math.sin(longitude * rad) * Math.sin(23.4397 * rad));
+  const cosHour = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(declination)) / (Math.cos(lat * rad) * Math.cos(declination));
+  if (cosHour < -1 || cosHour > 1) return null;
+  return Math.round((transit + Math.acos(cosHour) / rad / 360 - 2440587.5) * 864e5);
+}
+
+/**
+ * The Hebrew-calendar day at `now`: the civil day, or the next one once the sun has set.
+ * Returns {rd, civil, sunset} — `civil` is the local civil day, `sunset` today's sunset (ms) or null.
+ */
+export function hebrewDay(now, place) {
+  const civil = rdFromDate(now);
+  const time = sunset(civil, PLACES[place] ?? PLACES[DEFAULT_PLACE]);
+  return {rd:time !== null && now.getTime() >= time ? civil + 1 : civil, civil, sunset:time};
 }

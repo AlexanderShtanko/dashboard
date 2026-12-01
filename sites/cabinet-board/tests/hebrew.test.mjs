@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rdFromIso, isoFromRd, dateFromRd, toHebrew, fromHebrew, isLeapYear, yearLength, monthsOf, gematria, hebrewDateText, dateText,
-  parashaFor, holidaysOf, holidaysOn, shiftMonth, monthDays, isHebrewCalendar} from '../dist/widgets/hebrew-data.js';
+  parashaFor, holidaysOf, holidaysOn, shiftMonth, monthDays, isHebrewCalendar, sunset, hebrewDay, placeOf, PLACES} from '../dist/widgets/hebrew-data.js';
 
 const portion = (iso, israel = false) => {const reading = parashaFor(rdFromIso(iso), israel);return reading.festival ?? reading.name;};
 
@@ -74,4 +74,28 @@ test('hebrew: month navigation and validation', () => {
   assert.deepEqual(shiftMonth({year:5787, month:'nisan'}, -1), {year:5787, month:'adar2'});
   assert.equal(monthDays(5787, 'kislev').length, 30);
   assert.equal(isHebrewCalendar({israel:false}), true);assert.equal(isHebrewCalendar({}), false);
+});
+
+test('hebrew: sunset times and the day changing at sunset', () => {
+  const local = (ms, tz) => new Date(ms).toLocaleTimeString('ru', {timeZone:tz, hour:'2-digit', minute:'2-digit'});
+  const near = (ms, tz, expected) => {
+    const [h, m] = local(ms, tz).split(':').map(Number), [eh, em] = expected.split(':').map(Number);
+    assert.ok(Math.abs(h * 60 + m - eh * 60 - em) <= 3, `${tz}: ${local(ms, tz)} vs ${expected}`);
+  };
+  near(sunset(rdFromIso('2026-12-01'), PLACES['Asia/Nicosia']), 'Asia/Nicosia', '16:35');
+  near(sunset(rdFromIso('2026-06-21'), PLACES['Asia/Jerusalem']), 'Asia/Jerusalem', '19:50');
+  near(sunset(rdFromIso('2026-12-21'), PLACES['Europe/Moscow']), 'Europe/Moscow', '15:58');
+  assert.equal(sunset(rdFromIso('2026-06-21'), [78.2, 15.6]), null); // polar day: no sunset
+  // A Friday in Cyprus (UTC+2): before sunset still Friday, after it already Shabbat (and Hanukkah).
+  const before = hebrewDay(new Date('2026-12-04T12:00:00Z'), 'Asia/Nicosia');
+  assert.equal(before.rd, before.civil);
+  const after = hebrewDay(new Date('2026-12-04T15:00:00Z'), 'Asia/Nicosia');
+  assert.equal(after.rd, after.civil + 1);
+  assert.equal(parashaFor(after.rd).rd, after.rd);
+  assert.deepEqual(holidaysOn(after.rd).map(item => item.name), ['Ханука: 1-я свеча']);
+  assert.equal(placeOf({israel:false}, 'Asia/Nicosia'), 'Asia/Nicosia');
+  assert.equal(placeOf({israel:false}, 'Mars/Base'), 'Asia/Jerusalem');
+  assert.equal(placeOf({israel:false, city:'Europe/Paris'}, 'Asia/Nicosia'), 'Europe/Paris');
+  assert.equal(isHebrewCalendar({israel:true, city:'Europe/Paris'}), true);
+  assert.equal(isHebrewCalendar({israel:true, city:5}), false);
 });
