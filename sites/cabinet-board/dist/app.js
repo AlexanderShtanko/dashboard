@@ -2,7 +2,7 @@ import {registry} from './widgets/index.js';
 import {BoardStore,KEY} from './core/store.js';
 import {BOARD_BACKGROUNDS,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
-import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
+import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {seed} from './seed.js';
 import {createWidgetMenu} from './core/widget-menu.js';
 import {createHoldGesture} from './core/hold-gesture.js';
@@ -244,6 +244,17 @@ function backTarget(){
 }
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
 function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);}
+const SNAP_PX=8;
+/** Thin lines showing which edges or centres the moved card has snapped to. */
+function paintGuides(guides){
+  let layer=world.querySelector('.snap-guides');
+  if(!guides.length){layer?.remove();return;}
+  if(!layer){layer=el('div',{class:'snap-guides','aria-hidden':'true'});world.append(layer);}
+  layer.replaceChildren(...guides.map(g=>{const line=el('span',{class:'snap-guide snap-'+g.axis});
+    if(g.axis==='x')Object.assign(line.style,{left:g.at+'px',top:g.from+'px',height:g.to-g.from+'px'});
+    else Object.assign(line.style,{top:g.at+'px',left:g.from+'px',width:g.to-g.from+'px'});
+    return line;}));
+}
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
 function cardMenu(button,id){
   const node=store.get(id);if(!node||lockFor(id))return;
@@ -494,7 +505,12 @@ document.addEventListener('pointermove',event=>{
   if(!drag||drag.pointer!==event.pointerId)return;
   if(drag.kind==='pan'){camera.x=drag.camera.x+event.clientX-drag.startX;camera.y=drag.camera.y+event.clientY-drag.startY;paintCamera();return;}
   const p=point(event),l=drag.original,node=store.get(drag.id);if(!node)return;
-  if(drag.kind==='move')drag.preview={...l,x:clamp(l.x+p.x-drag.p.x,-100000,100000),y:clamp(l.y+p.y-drag.p.y,-100000,100000)};
+  if(drag.kind==='move'){
+    drag.preview={...l,x:clamp(l.x+p.x-drag.p.x,-100000,100000),y:clamp(l.y+p.y-drag.p.y,-100000,100000)};
+    // Magnet to other cards' edges and centres; hold Alt to place freely.
+    const snap=event.altKey?{layout:drag.preview,guides:[]}:snapMove(drag.preview,store.children(currentParent).filter(n=>n.id!==drag.id).map(n=>n.layout),SNAP_PX/camera.z);
+    drag.preview=snap.layout;paintGuides(snap.guides);
+  }
   if(drag.kind==='resize')drag.preview=resizeRotated(l,p,drag.sx,drag.sy,registry.get(node.type)?.minSize,event.shiftKey);
   if(drag.kind==='rotate'){let a=l.rotation+Math.atan2(p.y-l.y,p.x-l.x)*180/Math.PI-drag.startAngle;if(event.shiftKey)a=Math.round(a/15)*15;drag.preview={...l,rotation:normalizeAngle(a)};}
   paintLayout(drag.frame,drag.preview);all('.drop-target').forEach(n=>n.classList.remove('drop-target'));drag.target=null;drag.crumb=undefined;
@@ -505,6 +521,7 @@ document.addEventListener('pointermove',event=>{
 },{passive:true});
 function endDrag(event,cancel=false){
   if(!drag||drag.pointer!==event.pointerId)return;const d=drag;drag=null;
+  paintGuides([]);
   hold.cancel();board.classList.remove('panning','dragging');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');
   if(board.hasPointerCapture(event.pointerId))board.releasePointerCapture(event.pointerId);
   if(d.kind==='pan'){if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
