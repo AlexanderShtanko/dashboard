@@ -1713,7 +1713,8 @@ html[data-theme=dark] :is(.kanban,.kanban-ghost){--kanban-col:color-mix(in srgb,
 /* ───────── Google search card (0.20.0) ─────────
    A pill like the box on Chrome's new tab page. The hint list is a fixed layer in <body>, so it can grow
    past the card and keeps its size at any board zoom. */
-.gsearch-card{display:flex;align-items:center;height:100%;min-height:0;}
+.gsearch-card{display:flex;align-items:center;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;}
+.gsearch-box{box-sizing:border-box;}
 .widget[data-type=search] .widget-content{display:flex;overflow:visible;}
 .gsearch-box{position:relative;display:flex;align-items:center;gap:4px;width:100%;min-height:48px;padding:0 4px 0 16px;border-radius:999px;
   background:var(--tile,var(--surface-2));color:var(--on-surface-variant);box-shadow:0 0 0 1px var(--outline-variant) inset;
