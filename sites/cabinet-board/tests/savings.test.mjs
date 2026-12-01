@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registry} from '../dist/widgets/index.js';
 import {BoardStore} from '../dist/core/store.js';
-import {savingsTotal,rebaseRates,parseDecimal,validateSavings,neededRateCodes} from '../dist/widgets/savings-data.js';
+import {savingsTotal,rebaseRates,parseDecimal,validateSavings,neededRateCodes,reorderAccounts,shiftAccount} from '../dist/widgets/savings-data.js';
 import {parseRateRows} from '../dist/widgets/savings-rates.js';
 
 const savings = {
@@ -59,4 +59,18 @@ test('savings data survives board export and import, and invalid dates and dupli
   assert.equal(validateSavings(invalid),false);
   invalid.accounts[0].balances[2].date='2026-11-14';
   assert.equal(validateSavings(invalid),false);
+});
+
+test('savings accounts can be reordered by drag and moved up or down', () => {
+  const accounts = ['a', 'b', 'c'].map(id => ({id}));
+  assert.deepEqual(reorderAccounts(accounts, [2, 0, 1]).map(item => item.id), ['c', 'a', 'b']);
+  assert.equal(reorderAccounts(accounts, [0, 0, 1]), accounts);
+  assert.equal(reorderAccounts(accounts, [0, 1]), accounts);
+  assert.equal(reorderAccounts(accounts, [0, 1, 3]), accounts);
+  assert.deepEqual(shiftAccount(accounts, 'b', -1).map(item => item.id), ['b', 'a', 'c']);
+  assert.deepEqual(shiftAccount(accounts, 'b', 1).map(item => item.id), ['a', 'c', 'b']);
+  assert.equal(shiftAccount(accounts, 'a', -1), accounts);
+  assert.equal(shiftAccount(accounts, 'c', 1), accounts);
+  assert.equal(shiftAccount(accounts, 'x', 1), accounts);
+  assert.deepEqual(accounts.map(item => item.id), ['a', 'b', 'c']);
 });
