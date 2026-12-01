@@ -202,13 +202,8 @@ function boardView(ctx,{screen=false}={}){
   }
   function cardMenu(id){
     const place=locate(data(),id);if(!place)return {items:[]};
-    const {columnIndex,index,column}=place,columns=data().columns,prev=columns[columnIndex-1],next=columns[columnIndex+1];
     return {title:place.card.text.slice(0,80),colors:{label:'Цвет задачи',current:place.card.color,pick:key=>{save(colorCard(data(),id,key));focusCard(id);}},items:[
       {label:'Изменить',icon:'edit',run:()=>startEdit('card',id)},
-      prev?{label:`В «${prev.title}»`,icon:'chevron-left',run:()=>shift(id,-1)}:null,
-      next?{label:`В «${next.title}»`,icon:'chevron-right',run:()=>shift(id,1)}:null,
-      index>0?{label:'Выше',icon:'arrow-up',run:()=>nudge(id,-1)}:null,
-      index<column.cards.length-1?{label:'Ниже',icon:'arrow-down',run:()=>nudge(id,1)}:null,
       {label:'Удалить',icon:'trash',danger:true,run:()=>removeTask(id)},
     ]};
   }
@@ -226,11 +221,7 @@ function boardView(ctx,{screen=false}={}){
   function columnMenu(id){
     const columns=data().columns,index=columns.findIndex(c=>c.id===id),column=columns[index];if(!column)return {items:[]};
     return {title:column.title,items:[
-      {label:'Добавить задачу',icon:'plus',run:()=>openAdder(id)},
       {label:'Переименовать',icon:'edit',run:()=>startEdit('column',id)},
-      index>0?{label:'Сдвинуть влево',icon:'chevron-left',run:()=>{save(moveColumn(data(),id,index-1));focusColumn(id);}}:null,
-      index<columns.length-1?{label:'Сдвинуть вправо',icon:'chevron-right',run:()=>{save(moveColumn(data(),id,index+1));focusColumn(id);}}:null,
-      columns.length<MAX_COLUMNS?{label:'Новый столбец справа',icon:'board',run:()=>{const created=newColumn('Новый столбец',index+1);if(created)startEdit('column',created);}}:null,
       {label:column.cards.length?`Удалить столбец и ${tasksLabel(column.cards.length)}`:'Удалить столбец',icon:'trash',danger:true,run:()=>deleteColumn(id)},
     ]};
   }
@@ -287,7 +278,7 @@ function boardView(ctx,{screen=false}={}){
   }
 
   function columnItem(column){
-    const count=el('span',{class:'kanban-count','aria-label':tasksLabel(column.cards.length)},String(column.cards.length));
+    const count=column.cards.length?el('span',{class:'kanban-count','aria-label':tasksLabel(column.cards.length)},String(column.cards.length)):null;
     let title;
     if(editing?.kind==='column'&&editing.id===column.id){
       title=editor({value:column.title,multiline:false,maxlength:MAX_COLUMN_TITLE,label:'Название столбца',onCommit:text=>{
@@ -302,7 +293,7 @@ function boardView(ctx,{screen=false}={}){
     const head=el('div',{class:'kanban-column-head'},title,count,more);
     head.addEventListener('contextmenu',event=>{if(event.target.closest('input'))return;event.preventDefault();event.stopPropagation();openMenu(more,columnMenu(column.id));});
     const list=el('ul',{class:'kanban-cards','data-column':column.id,'aria-label':'Задачи: '+column.title},column.cards.map(cardItem));
-    const adder=addRow({label:'Добавить задачу',placeholder:'Новая задача',maxlength:MAX_CARD_LENGTH,className:'kanban-add',onAdd:text=>{
+    const adder=addRow({label:'Задача',placeholder:'Новая задача',maxlength:MAX_CARD_LENGTH,className:'kanban-add',onAdd:text=>{
       if(cardCount(data())>=MAX_CARDS){full();return;}
       adding=coarsePointer()?null:column.id;
       save(addCard(data(),column.id,text,crypto.randomUUID()));
@@ -310,8 +301,7 @@ function boardView(ctx,{screen=false}={}){
       if(fresh)fresh.scrollTop=fresh.scrollHeight;
     }});
     adders.set(column.id,adder);
-    const body=el('div',{class:'kanban-column-body'},list,
-      column.cards.length?null:el('p',{class:'kanban-empty'},'Перетащите сюда задачу'));
+    const body=el('div',{class:'kanban-column-body'},list);
     return el('section',{class:'kanban-column','data-column':column.id,'aria-label':column.title},head,body,adder.element);
   }
 
@@ -322,7 +312,7 @@ function boardView(ctx,{screen=false}={}){
     const focused=document.activeElement,keepAdd=adding&&adders.get(adding)?.isOpen()&&root.contains(focused);
     adders.clear();
     const {columns}=data();
-    const addColumnRow=addRow({label:'Добавить столбец',placeholder:'Название столбца',maxlength:MAX_COLUMN_TITLE,className:'kanban-add-column-row',onAdd:title=>{
+    const addColumnRow=addRow({label:'Столбец',placeholder:'Название столбца',maxlength:MAX_COLUMN_TITLE,className:'kanban-add-column-row',onAdd:title=>{
       adding=null;if(newColumn(title))requestAnimationFrame(()=>{const strip=root.querySelector('.kanban-columns');if(strip)strip.scrollLeft=strip.scrollWidth;});
     }});
     const addTile=el('div',{class:'kanban-add-column'},addColumnRow.element);
@@ -356,9 +346,6 @@ export const kanban={type:'kanban',version:1,title:'Скрам-доска',descr
   renderCard:ctx=>boardView(ctx),
   renderScreen(ctx){
     const view=boardView(ctx,{screen:true});
-    const help=el('p',{class:'muted kanban-help'},coarsePointer()
-      ?'Нажмите на задачу или название столбца, чтобы изменить. Удержите задачу и перетащите её в другой столбец; удержание без движения открывает меню.'
-      :'Нажмите на задачу или название столбца, чтобы изменить. Перетащите задачу в другой столбец, а столбец — за его название. ⋯ или правая кнопка открывают меню, Alt + стрелки двигают выбранную задачу.');
-    return {element:el('div',{class:'kanban-page'},view.element,help),dispose:view.dispose};
+    return {element:el('div',{class:'kanban-page'},view.element),dispose:view.dispose};
   },
 };
