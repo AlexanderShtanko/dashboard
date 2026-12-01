@@ -32,3 +32,32 @@ export function parseZoom(text,{min=ZOOM_MIN,max=ZOOM_MAX}={}){
   value=m[2]&&m[2]!=='%'?value:value/100;
   return clamp(value,min,max);
 }
+
+/**
+ * Magnet for a card being moved: its left / centre / right line sticks to the same lines of other cards,
+ * and its top / middle / bottom likewise, when they are within `threshold` board pixels.
+ * Rotated cards use their bounding box. Returns the snapped layout and the guide lines to draw:
+ * {axis:'x', at, from, to} is a vertical line at x = at, from y = from to y = to (and the other way for 'y').
+ */
+export function snapMove(layout,others,threshold){
+  const box=l=>boundsOf([{layout:l}]);
+  const lines={x:b=>[b.left,(b.left+b.right)/2,b.right],y:b=>[b.top,(b.top+b.bottom)/2,b.bottom]};
+  const self=box(layout),boxes=others.map(box),shift={x:0,y:0};
+  for(const axis of ['x','y']){
+    let best=null;
+    for(const other of boxes)for(const mine of lines[axis](self))for(const theirs of lines[axis](other)){
+      const d=theirs-mine;if(Math.abs(d)<=threshold&&(best===null||Math.abs(d)<Math.abs(best)))best=d;
+    }
+    if(best!==null)shift[axis]=best;
+  }
+  const snapped={...layout,x:layout.x+shift.x,y:layout.y+shift.y},moved=box(snapped),guides=[];
+  for(const axis of ['x','y']){
+    if(!shift[axis]&&!boxes.some(other=>lines[axis](other).some(t=>lines[axis](moved).some(m=>Math.abs(t-m)<.5))))continue;
+    const [lo,hi]=axis==='x'?['top','bottom']:['left','right'];
+    for(const at of new Set(lines[axis](moved))){
+      const hits=boxes.filter(other=>lines[axis](other).some(t=>Math.abs(t-at)<.5));
+      if(hits.length)guides.push({axis,at,from:Math.min(moved[lo],...hits.map(b=>b[lo])),to:Math.max(moved[hi],...hits.map(b=>b[hi]))});
+    }
+  }
+  return {layout:snapped,guides};
+}
