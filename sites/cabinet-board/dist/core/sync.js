@@ -83,6 +83,14 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     if (b && equal(rv, read(b))) return {value: lv};
     return {value: lv, conflict: true};
   };
+  // Look settings (card colour, background, theme). Without a common base (the first sync of a
+  // device with Google Drive or Chrome) there is no telling which side changed, and keeping the
+  // local value would overwrite the look saved in the cloud with this device's defaults.
+  // So a choice that exists in the cloud wins there; otherwise the usual rules apply.
+  const look = (b, l, r, read) => {
+    const result = pick(b, l, r, read);
+    return !b && result.conflict && read(r) !== null ? read(r) : result.value;
+  };
   const content = node => ({version: node.version, data: node.data});
   for (const l of local.nodes) {
     const b = baseById.get(l.id), r = remoteById.get(l.id);
@@ -96,7 +104,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     node.title = pick(b, l, r, n => n.title).value;
     node.parentId = pick(b, l, r, n => n.parentId).value;
     node.layout = structuredClone(pick(b, l, r, n => n.layout).value);
-    const color = pick(b, l, r, n => n.color ?? null).value;
+    const color = look(b, l, r, n => n.color ?? null);
     if (color) node.color = color; else delete node.color;
     const protectedFlag = pick(b, l, r, n => Boolean(n.pinProtected)).value;
     if (protectedFlag) node.pinProtected = true; else delete node.pinProtected;
@@ -131,8 +139,12 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
       seen.add(parent);
     }
   }
-  const background = pick(base, local, remote, board => board.background ?? null).value;
-  return background ? {schemaVersion: 1, nodes: merged, background} : {schemaVersion: 1, nodes: merged};
+  const result = {schemaVersion: 1, nodes: merged};
+  const background = look(base, local, remote, board => board.background ?? null);
+  if (background) result.background = background;
+  const theme = look(base, local, remote, board => board.theme ?? null);
+  if (theme) result.theme = theme;
+  return result;
 }
 
 /**

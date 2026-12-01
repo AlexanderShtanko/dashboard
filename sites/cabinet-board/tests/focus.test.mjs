@@ -39,3 +39,16 @@ test('+5 minutes, reset and new length stay within the stored format',()=>{
 test('clock shows hours only when needed',()=>{
   assert.equal(clock(1500),'25:00');assert.equal(clock(3725),'1:02:05');
 });
+
+test('the timer says what it is doing',async()=>{
+  const {focusLabel}=await import('../dist/widgets/focus-data.js');
+  const at=new Date(2026,11,1,14,5).getTime();
+  const running={...fresh,endsAt:at};
+  assert.equal(focusLabel(fresh,focusState(fresh)),'25 мин');
+  assert.equal(focusLabel(running,focusState(running,at-60000)),'до 14:05');
+  assert.equal(focusLabel(running,focusState(running,at-60000),{long:true}),'Закончится в 14:05');
+  const paused={...fresh,remaining:600};
+  assert.equal(focusLabel(paused,focusState(paused)),'пауза');
+  assert.equal(focusLabel(running,focusState(running,at+1)),'готово');
+  assert.equal(focusLabel(running,focusState(running,at+1),{long:true}),'Время вышло');
+});

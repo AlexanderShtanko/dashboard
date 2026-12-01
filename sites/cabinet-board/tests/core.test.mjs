@@ -76,3 +76,13 @@ test('theme follows the system until the owner picks light or dark',async()=>{
   systemDark=false;theme.set('dark');assert.equal(root.dataset.theme,'dark');
   theme.set('auto');assert.equal(theme.mode,'auto');assert.equal(root.dataset.theme,'light');assert.equal(saved.size,0);
 });
+
+test('the theme is saved with the board; unknown values mean "as in the system"', () => {
+  const saved = new Map();
+  const store = new BoardStore(registry, seed, {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)});
+  store.setTheme('dark');
+  assert.equal(JSON.parse([...saved.values()][0]).theme, 'dark');
+  store.setTheme('auto');
+  assert.equal('theme' in store.state, false);
+  assert.equal('theme' in validateWorkspace({...seed, theme: 'neon'}, registry), false);
+});
