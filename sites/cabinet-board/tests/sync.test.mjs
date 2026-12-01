@@ -149,3 +149,30 @@ test('card colour and board background from another computer are merged', () => 
   assert.equal(merged.background, 'peach');
   assert.equal('background' in mergeBoards(base, local, structuredClone(seed)), false);
 });
+
+test('a device joining the cloud keeps the colours, background and theme saved there', async () => {
+  const cloud = area(), a = computer(cloud), b = computer(cloud);
+  await save(a, board(s => { s.setColor('note-main', 'yellow'); s.setBackground('peach'); s.setTheme('dark'); }));
+  await a.engine.run();
+  // B already has its own saved board (the starting one, a few edits) but has never synced.
+  await save(b, board(s => s.update('tasks-main', {title: 'Дела на B'})));
+  await b.engine.run();
+  await a.engine.run();
+  for (const pc of [a, b]) {
+    const state = await load(pc);
+    assert.equal(note(state).color, 'yellow');
+    assert.equal(state.background, 'peach');
+    assert.equal(state.theme, 'dark');
+  }
+  assert.equal((await load(b)).nodes.find(n => n.id === 'tasks-main').title, 'Дела на B');
+});
+
+test('theme changes sync like the background, and reset to "as in the system"', () => {
+  const base = structuredClone(seed);
+  const remote = {...structuredClone(seed), theme: 'dark'};
+  assert.equal(mergeBoards(base, structuredClone(seed), remote).theme, 'dark');
+  const dark = {...structuredClone(seed), theme: 'dark'};
+  assert.equal('theme' in mergeBoards(dark, dark, structuredClone(seed)), false);
+  // Without a common base, a look chosen here still stands when the cloud has none.
+  assert.equal(mergeBoards(null, {...structuredClone(seed), background: 'blue'}, structuredClone(seed)).background, 'blue');
+});
