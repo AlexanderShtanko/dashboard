@@ -1602,3 +1602,9 @@ body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
 .hebrew-city{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;flex-wrap:wrap;}
 .hebrew-city-select{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--outline-variant);background:var(--surface-1);color:var(--on-surface);font:inherit;max-width:100%;}
 .hebrew-settings .hebrew-note{margin:0;}
+
+/* Magnet guides while moving a card (0.14.0). Board units; --inverse keeps them 1px on screen at any zoom. */
+.snap-guides{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:100000;}
+.snap-guide{position:absolute;background:var(--primary);opacity:.85;}
+.snap-guide.snap-x{width:calc(1px * var(--inverse,1));margin-left:calc(-.5px * var(--inverse,1));}
+.snap-guide.snap-y{height:calc(1px * var(--inverse,1));margin-top:calc(-.5px * var(--inverse,1));}
