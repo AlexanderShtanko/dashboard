@@ -121,9 +121,27 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(action==='out'){moveOut(id);return;}
   if(action==='settings'){beginEditing(id,{showInspector:!coarsePointer()});return;}
   if(action==='up'||action==='down'){attempt(()=>store.shift(id,action==='up'?-1:1));all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
+  // On a widget screen the board is hidden: the copy is offered to open, and a deleted widget leads back.
+  if(route.kind==='widget'&&action==='duplicate'){const copy=attempt(()=>store.duplicate(id));if(copy)status('Копия создана.',{label:'Открыть',run:()=>openNode(copy)});return;}
+  if(route.kind==='widget'&&action==='delete'){deleteScreen(id);return;}
   const controls={move:'#move',duplicate:'#duplicate',front:'#front',delete:'#delete'};
   if(controls[action])$(controls[action]).click();
 });
+function deleteScreen(id){
+  const node=store.get(id);if(!node)return;
+  const back=backTarget();
+  if(!attempt(()=>{store.remove(id);return true;}))return;
+  const mark=store.history.at(-1);selected=null;go(back);
+  status('«'+node.title+'» — удалено.',{label:'Отменить',run:()=>{
+    if(store.history.at(-1)!==mark){status('После удаления были другие изменения. Отмена по шагам — в меню.');return;}
+    store.undo();openNode(id);
+  }});
+}
+// The widget screen has the same ⋯ menu as its card: name, colour, copy, folder, PIN, delete.
+function screenMenu(button){
+  const node=store.get(route.id);if(route.kind!=='widget'||!node||lockFor(node.id))return;
+  selected=node.id;widgetMenu.show(button,node,{screen:true,outLabel:outLabel(node)});
+}
 // Takes a card out of its folder: one level up, next to the folder's own card.
 function outLabel(node){
   const folder=store.get(node.parentId);if(!folder)return '';
@@ -223,6 +241,9 @@ function heading(){
   const node=route.id?store.get(route.id):null;
   const locked=lockFor(route.id);
   $('#page-title').textContent=locked?lockedTitle:route.kind==='widget'?node?.title||'':'';
+  const editable=route.kind==='widget'&&!!node&&!locked;
+  $('#detail-options').hidden=!editable;$('#page-title').classList.toggle('renamable',editable);
+  if(editable){$('#page-title').title='Переименовать';$('#detail-options').setAttribute('aria-label','Параметры: '+node.title);$('#detail-content').dataset.color=cardColor(node.color);}else $('#page-title').removeAttribute('title');
   const target=store.get(backTarget()),backLabel=target&&!lockFor(target.id)?target.title:'Моя доска';
   $('#back').replaceChildren(icon('arrow-left'));$('#back').setAttribute('aria-label','Назад: '+backLabel);$('#back').title='Назад: '+backLabel;
   // Path bar of a folder: an up arrow, then the path with chevrons; the last crumb is the folder itself.
@@ -513,6 +534,9 @@ $('#delete').onclick=()=>{
 };
 $('#move').onclick=()=>{const node=store.get(selected);if(!node)return;const holder=$('#move-destinations');holder.replaceChildren();const destinations=[{id:null,title:'Моя доска'},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(node.id,n.id))];for(const dest of destinations){const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{const id=node.id;attempt(()=>store.move(id,dest.id));$('#move-dialog').close();selected=null;renderBoard();status('Карточка перемещена: '+dest.title+'.');},'destination');button.disabled=dest.id===node.parentId;holder.append(button);}$('#move-dialog').showModal();};
 $('#back').onclick=()=>go(backTarget());
+$('#detail-options').replaceChildren(icon('more'));
+$('#detail-options').onclick=event=>screenMenu(event.currentTarget);
+$('#page-title').onclick=()=>{if(route.kind==='widget'&&store.get(route.id)&&!lockFor(route.id))renameCard(route.id);};
 function exportBoard(){
   let content=store.export();if(store.readOnly){try{content=storage.getItem(KEY)||content;}catch{}}
   const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=el('a',{href:url,download:'cabinet-board-'+new Date().toISOString().slice(0,10)+'.json'});
