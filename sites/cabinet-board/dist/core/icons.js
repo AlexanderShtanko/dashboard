@@ -7,7 +7,7 @@ const paths={
   links:['M9 15 15 9','M7 14H6a4 4 0 0 1 0-8h4a4 4 0 0 1 4 4v1','M17 10h1a4 4 0 0 1 0 8h-4a4 4 0 0 1-4-4v-1'],
   focus:['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18','M12 7v5l3 2'],
   savings:['M4 7h15a1 1 0 0 1 1 1v11H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2l12-2v4','M20 11h-6a2 2 0 0 0 0 4h6','M14 13h.01'],
-  menu:['M4 6h16M4 12h16M4 18h16'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
+  menu:['M4 6h16','M4 12h16','M4 18h16'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
   check:['m5 12 4 4L19 6'],expand:['M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5'],
   collapse:['M3 8h5V3M21 8h-5V3M16 21v-5h5M3 16h5v5'],
   close:['m6 6 12 12M18 6 6 18'],more:['M5 12h.01M12 12h.01M19 12h.01'],
