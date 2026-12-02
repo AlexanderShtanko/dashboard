@@ -20,16 +20,20 @@ export const BOARD_DOODLES=[
   ['travel','Путешествия'],['music','Музыка'],['sea','Море'],['study','Учёба'],['love','Нежность'],
   ['holidays','Праздники'],['fruit','Фрукты'],['weather','Погода']
 ];
+// Live backgrounds: drawn and animated by a script (core/snow.js) over a CSS sky.
+export const BOARD_LIVE=[['snow','Снегопад']];
 // Page colour for the browser toolbar (theme-color), per background; also the base under an ornament.
 export const BACKGROUND_THEME={wallpaper:'#e8eef7',blue:'#dbe7fb',green:'#dcefe3',yellow:'#f4ecd2',peach:'#f9e4d8',pink:'#f6e0e9',purple:'#e8e1f7',grey:'#e4e7ec',white:'#f8fafd',
   moroccan:'#f3ebdc',hexagram:'#e1e9f6',waves:'#dceaf0',fans:'#f4e6da',flowers:'#f6e5ec',quatrefoil:'#dfeee9',stitch:'#f6ede6',trellis:'#e6e8ec',
-  doodles:'#dcebd6',space:'#dcdcfa',coffee:'#f4e0cb',cats:'#f9e0e3',nature:'#dcefd2',travel:'#d2e8f2',music:'#ead9f8',sea:'#cdebf2',study:'#f2ecd0',love:'#fadce5',holidays:'#dfe4f4',fruit:'#f7e7cb',weather:'#d6e6fa'};
+  doodles:'#dcebd6',space:'#dcdcfa',coffee:'#f4e0cb',cats:'#f9e0e3',nature:'#dcefd2',travel:'#d2e8f2',music:'#ead9f8',sea:'#cdebf2',study:'#f2ecd0',love:'#fadce5',holidays:'#dfe4f4',fruit:'#f7e7cb',weather:'#d6e6fa',
+  snow:'#6f8ab6'};
 export const BACKGROUND_THEME_DARK={wallpaper:'#14161a',blue:'#111a2b',green:'#101f18',yellow:'#211d0e',peach:'#241812',pink:'#23141b',purple:'#1a1629',grey:'#17181a',white:'#2a2c30',
   moroccan:'#1d1913',hexagram:'#121a29',waves:'#0f1c22',fans:'#201813',flowers:'#22161c',quatrefoil:'#0f1f1b',stitch:'#211819',trellis:'#18191c',
-  doodles:'#15261d',space:'#1b1b3a',coffee:'#291c14',cats:'#2d1820',nature:'#162816',travel:'#11252f',music:'#241838',sea:'#0d2530',study:'#25220f',love:'#301820',holidays:'#161c33',fruit:'#2b2310',weather:'#131f36'};
+  doodles:'#15261d',space:'#1b1b3a',coffee:'#291c14',cats:'#2d1820',nature:'#162816',travel:'#11252f',music:'#241838',sea:'#0d2530',study:'#25220f',love:'#301820',holidays:'#161c33',fruit:'#2b2310',weather:'#131f36',
+  snow:'#050a17'};
 export const isColorKey=value=>typeof value==='string'&&/^[a-z]{1,20}$/.test(value);
 const known=list=>new Set(list.map(([key])=>key));
-const cards=known(CARD_COLORS),backgrounds=known([...BOARD_BACKGROUNDS,...BOARD_ORNAMENTS,...BOARD_DOODLES]);
+const cards=known(CARD_COLORS),backgrounds=known([...BOARD_BACKGROUNDS,...BOARD_ORNAMENTS,...BOARD_DOODLES,...BOARD_LIVE]);
 export const cardColor=value=>cards.has(value)?value:'';
 // A board with no saved choice is grey; the wallpaper is a choice like any other.
 export const DEFAULT_BACKGROUND='grey';
