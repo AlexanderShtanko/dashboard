@@ -86,3 +86,24 @@ test('the theme is saved with the board; unknown values mean "as in the system"'
   assert.equal('theme' in store.state, false);
   assert.equal('theme' in validateWorkspace({...seed, theme: 'neon'}, registry), false);
 });
+test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
+  const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow']);
+  assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes('#bg-live .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
+  const {makeFlakes,stepFlakes,SNOW_LAYERS}=await import('../dist/core/snow.js');
+  let seed=1;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const big=makeFlakes(1920,1080,rand),small=makeFlakes(390,844,rand);
+  assert.equal(big.length,SNOW_LAYERS.length);
+  const total=layers=>layers.reduce((sum,layer)=>sum+layer.length,0);
+  assert.ok(total(big)<=700&&total(big)>300,'desktop count '+total(big));
+  assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=2),'phone gets fewer flakes, every layer present');
+  // Near layers are bigger and faster than far ones: that is what gives the depth.
+  const mean=(layer,key)=>layer.reduce((sum,flake)=>sum+flake[key],0)/layer.length;
+  for(let i=1;i<big.length;i++){assert.ok(mean(big[i],'r')>mean(big[i-1],'r'));assert.ok(mean(big[i],'v')>mean(big[i-1],'v'));}
+  const flake=big[2][0],y=flake.y;stepFlakes(big,SNOW_LAYERS,.1,0,1920,1080);
+  assert.ok(flake.y>y||flake.y<y-1000,'falls, or wraps back to the top');
+  for(let i=0;i<400;i++)stepFlakes(big,SNOW_LAYERS,.05,i*.05,1920,1080);
+  for(const layer of big)for(const f of layer){assert.ok(f.x>=0&&f.x<=1968&&f.y>=0&&f.y<=1128,'stays in the field');}
+});
