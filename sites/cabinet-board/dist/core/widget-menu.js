@@ -17,23 +17,24 @@ export function createWidgetMenu(onAction){
     previous?.setAttribute('aria-expanded','false');
     if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});
   }
-  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel=''}={}){
+  // screen: the menu of an open widget screen; it has no board-only items (open, size, order).
+  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel='',screen=false}={}){
     if(anchor===button&&!menu.hidden){close(true);return;}
     close();anchor=button;
     button.setAttribute('aria-expanded','true');
     menu.setAttribute('aria-label','Действия: '+node.title);
     // Order: open, change the card, arrange it, protect it, delete it.
     const entries=[
-      canOpen?['open',node.type==='folder'?'Открыть папку':'Открыть','open']:null,
+      canOpen&&!screen?['open',node.type==='folder'?'Открыть папку':'Открыть','open']:null,
       ['rename','Переименовать','edit'],
-      list?null:['settings','Размер и поворот','sliders'],
+      list||screen?null:['settings','Размер и поворот','sliders'],
       ['duplicate','Дублировать','duplicate'],
       '-',
       outLabel?['out',outLabel,'out']:null,
       ['move','Переместить в папку…','folder'],
-      list&&!first?['up','Выше в списке','arrow-up']:null,
-      list&&!last?['down','Ниже в списке','arrow-down']:null,
-      list?null:['front','На передний план','front'],
+      list&&!screen&&!first?['up','Выше в списке','arrow-up']:null,
+      list&&!screen&&!last?['down','Ниже в списке','arrow-down']:null,
+      list||screen?null:['front','На передний план','front'],
       '-',
       ...(node.pinProtected?[
         ['lock','Заблокировать','lock'],

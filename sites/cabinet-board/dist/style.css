@@ -2067,3 +2067,13 @@ html[data-theme=dark] [data-color=grey]{--accent:#bdc1c6;--on-accent:#202124;}
   .search-result{padding:10px 8px;}
 }
 @media(forced-colors:active){.search-result[aria-selected=true]{outline:2px solid Highlight;}.search-flash{box-shadow:none;outline:3px solid Highlight;}}
+/* Widget screen: ⋯ menu next to the name, the name itself opens rename (0.23.0) */
+.detail-header{grid-template-columns:auto minmax(0,1fr) auto auto;}
+.detail-header #detail-options{grid-column:4;grid-row:1;display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;color:var(--on-surface-variant);}
+.detail-header #detail-options[hidden]{display:none;}
+.detail-header #detail-options svg{width:22px;height:22px;}
+.detail-header #detail-options:hover,.detail-header #detail-options[aria-expanded=true]{background:var(--state-hover);text-decoration:none;}
+.detail-header #detail-options:active{background:var(--state-press);}
+.detail-header h1.renamable{justify-self:start;max-width:100%;cursor:text;border-radius:8px;padding:0 6px;margin-left:-6px;}
+.detail-header h1.renamable:hover{background:var(--state-hover);}
+@media(pointer:coarse){.detail-header #detail-options{width:44px;height:44px;min-height:44px;}}
