@@ -93,7 +93,8 @@ function beginEditing(id,{showInspector=true,announce=true}={}){
   if(announce)status(coarsePointer()?'Двигай карточку пальцем. Углы меняют размер, круг — поворот. Галочка — готово.':'Углы меняют размер, круг — поворот. Esc или галочка — готово.');
 }
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
-for(const [id,name] of Object.entries({'board-menu':'menu','add-widget':'plus','dock-fit':'fit','dock-search':'search',fullscreen:'expand',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
+for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
+for(const [id,name] of Object.entries({'board-menu':'menu',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
 for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
@@ -290,7 +291,7 @@ let renderedParent;
 function renderBoard(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();disposeCards();const scrolled=list?board.scrollTop:0;world.replaceChildren();const children=store.children(currentParent);
   if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
-  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#dock-fit').hidden=list||!children.length;$('#board-help').textContent=boardHelp();$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
+  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#board-help').textContent=boardHelp();$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
   for(const [index,node] of children.entries()){
     if(lockFor(node.id)){
       // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
@@ -462,7 +463,7 @@ function openSearch(){
   if(!dialog.open)dialog.showModal();
   runSearch();input.focus();input.select();
 }
-$('#dock-search').onclick=openSearch;
+$('#quick-search').onclick=()=>{$('#board-options').close();openSearch();};
 $('#search-input').oninput=runSearch;
 $('#search-input').onkeydown=event=>{
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){if(!searchFound.length)return;event.preventDefault();searchActive=(searchActive+(event.key==='ArrowDown'?1:-1)+searchFound.length)%searchFound.length;paintSearchActive();}
@@ -502,10 +503,10 @@ $('#board-menu').onclick=()=>$('#board-options').showModal();
 $('#pin-settings').onclick=()=>requirePin('Изменить PIN',()=>status('PIN сохранён.'),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
 $('#detail-lock').replaceChildren(icon('lock'));
-function updateFullscreen(){const active=!!document.fullscreenElement;$('#fullscreen').setAttribute('aria-pressed',String(active));$('#fullscreen').setAttribute('aria-label',active?'Выйти из полноэкранного режима':'На весь экран');$('#fullscreen').title=active?'Выйти из полноэкранного режима (Esc)':'На весь экран';$('#fullscreen').replaceChildren(icon(active?'collapse':'expand'));}
+function updateFullscreen(){const active=!!document.fullscreenElement,button=$('#fullscreen');button.setAttribute('aria-pressed',String(active));button.title=active?'Выйти из полноэкранного режима (Esc)':'На весь экран';button.querySelector('.quick-action-icon').replaceChildren(icon(active?'collapse':'expand'));button.querySelector('.quick-action-label').textContent=active?'Обычный экран':'На весь экран';}
 $('#fullscreen').hidden=!document.documentElement.requestFullscreen||coarsePointer()||matchMedia('(display-mode: standalone)').matches;
-$('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.');}catch{status('Браузер не разрешил полноэкранный режим. Открой кабинет в отдельном браузере или используй F11.');}updateFullscreen();};
-document.addEventListener('fullscreenchange',updateFullscreen);
+$('#fullscreen').onclick=async()=>{$('#board-options').close();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.');}catch{status('Браузер не разрешил полноэкранный режим. Открой кабинет в отдельном браузере или используй F11.');}updateFullscreen();};
+document.addEventListener('fullscreenchange',updateFullscreen);updateFullscreen();
 let lastBoardSize;
 new ResizeObserver(()=>{if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
 all('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
@@ -516,7 +517,7 @@ $('#zoom-in').onclick=()=>zoom(1.2);
 {const field=$('#zoom-value'),show=()=>{field.value=Math.round(camera.z*100)+'%';},apply=()=>{const z=parseZoom(field.value);if(z===null){show();status('Масштаб — число от '+ZOOM_MIN*100+' до '+ZOOM_MAX*100+' %.');return;}zoomTo(z);show();};
 field.onfocus=()=>{field.value=String(Math.round(camera.z*100));field.select();};
 field.onchange=apply;field.onblur=show;
-field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#dock-fit').onclick=fit;$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
+field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
 $('#undo').onclick=()=>{attempt(()=>store.undo());if(selected&&!store.get(selected)){selected=null;inspect();}$('#board-options').close();status('Последнее изменение отменено.');};
 $('#close-inspector').onclick=finishEditing;
 $('#item-title').onchange=e=>attempt(()=>store.update(selected,{title:e.target.value}));
