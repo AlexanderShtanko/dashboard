@@ -1,6 +1,6 @@
 import {registry} from './widgets/index.js';
 import {BoardStore,KEY} from './core/store.js';
-import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
+import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {seed} from './seed.js';
@@ -15,9 +15,11 @@ import {CAMERA_KEY,createCameraMemory} from './core/camera.js';
 import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
+import {createSnow} from './core/snow.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const storage=await openStorage([KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
 const cameras=createCameraMemory(storage);
+const snow=createSnow(); // The live snow background; idle unless the board's background is 'snow'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
 const store=new BoardStore(registry,seed,storage);
@@ -265,7 +267,7 @@ function backTarget(){
   const from=store.get(cameFrom.id);return from&&from.type==='folder'&&!lockFor(from.id)?from.id:parent;
 }
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
-function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);}
+function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
 /** Thin lines showing which edges or centres the moved card has snapped to. */
 function paintGuides(guides){
@@ -359,16 +361,17 @@ function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet:
 function paintBackground(){
   applyBoardTheme();
   const key=boardBackground(store.state.background);
-  document.documentElement.dataset.bg=key;
+  document.documentElement.dataset.bg=key;snow.set(key==='snow');
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[key]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
-  all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
+  all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
 const bgSwatch=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:label,'aria-label':'Фон: '+label,'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))});
 $('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(bgSwatch));
 $('#bg-ornaments').replaceChildren(...BOARD_ORNAMENTS.map(bgSwatch));
 $('#bg-doodles').replaceChildren(...BOARD_DOODLES.map(bgSwatch));
+$('#bg-live').replaceChildren(...BOARD_LIVE.map(bgSwatch));
 all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
 // Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
 if(store.state.theme===undefined&&store.savedSnapshot&&!store.readOnly&&['light','dark'].includes(window.cabinetTheme?.mode)){store.setTheme(window.cabinetTheme.mode);store.history.pop();}
