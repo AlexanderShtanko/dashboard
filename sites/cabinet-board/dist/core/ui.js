@@ -183,6 +183,7 @@ export function addRow({label,placeholder,maxlength=200,onAdd,className=''}){
 export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]',touch=null}){
   const HOLD_MS=touch?.hold??320,TOUCH_SLOP=8,EDGE=48;
   let drag=null,suppressUntil=0,frame=0;
+  const moving=new Map(); // rows in their slide animation
   const items=()=>[...list.querySelectorAll(itemSelector)];
   function listen(on){
     const method=on?'addEventListener':'removeEventListener';
@@ -194,7 +195,7 @@ export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]
   function blockScroll(event){if(drag?.active&&drag.touch)event.preventDefault();}
   function stop(){
     if(drag){clearTimeout(drag.timer);drag.node.classList.remove('dragging');list.classList.remove('reordering');}
-    drag=null;cancelAnimationFrame(frame);listen(false);
+    drag=null;moving.clear();cancelAnimationFrame(frame);listen(false);
   }
   function lift(){
     drag.active=true;drag.node.classList.add('dragging');list.classList.add('reordering');closeMenu();
@@ -214,11 +215,15 @@ export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]
     if(distance>6)drag.moved=true;
     place();
   }
+  // The row under the pointer decides the slot: its upper half puts the lifted row above it,
+  // the lower half below. Rows still sliding into place are skipped: their painted position
+  // is the old one, and reading it made the lifted row jump back and forth.
   function place(){
     const target=document.elementFromPoint(drag.lastX,drag.lastY)?.closest('[data-index]');
-    if(!target||target===drag.node||target.parentNode!==list)return;
-    const all=items(),before=all.indexOf(target)<all.indexOf(drag.node);
-    animate(()=>list.insertBefore(drag.node,before?target:target.nextSibling));
+    if(!target||target===drag.node||target.parentNode!==list||moving.has(target))return;
+    const r=target.getBoundingClientRect(),ref=drag.lastY>r.top+r.height/2?target.nextSibling:target;
+    if(ref===drag.node||ref===drag.node.nextSibling)return;
+    animate(()=>list.insertBefore(drag.node,ref));
   }
   // Near the top or bottom edge the list's scroller (or the page) scrolls by itself.
   function scroller(){
@@ -255,7 +260,14 @@ export function sortable(list,{onDrop,onCancel,itemSelector=':scope>[data-index]
     if(reducedMotion()){change();return;}
     const all=items(),before=new Map(all.map(item=>[item,item.offsetTop]));
     change();
-    for(const item of all){if(item===drag.node)continue;const dy=before.get(item)-item.offsetTop;if(dy)item.animate?.([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:150,easing:'cubic-bezier(.2,.7,.3,1)'});}
+    for(const item of all){
+      if(item===drag.node)continue;
+      const dy=before.get(item)-item.offsetTop;if(!dy)continue;
+      const slide=item.animate?.([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:150,easing:'cubic-bezier(.2,.7,.3,1)'});
+      if(!slide)continue;
+      moving.set(item,slide);
+      slide.onfinish=slide.oncancel=()=>{if(moving.get(item)!==slide)return;moving.delete(item);if(drag?.active)place();};
+    }
   }
   list.addEventListener('pointerdown',event=>{
     if(drag||!event.isPrimary||event.button!==0)return;
