@@ -1,3 +1,4 @@
+import {t} from '../core/i18n.js';
 import {isBalanceDate, isCurrency, isRate, localDate} from './savings-data.js';
 
 const endpoint = 'https://api.frankfurter.dev/v2/rates';
@@ -8,7 +9,7 @@ const pending = new Map();
 let snapshots = new Map();
 
 export function parseRateRows(rows, base, day) {
-  if (!Array.isArray(rows)) throw new Error('Не удалось прочитать курсы валют.');
+  if (!Array.isArray(rows)) throw new Error(t('Не удалось прочитать курсы валют.'));
   const latest = new Map();
   for (const row of rows) {
     if (row?.base !== base || row.quote === base || !isCurrency(row.quote) ||
@@ -50,13 +51,13 @@ export function rateSnapshot(base, day) {
 }
 
 export function fetchRates(base, day, {force=false}={}) {
-  if (!isCurrency(base) || !isBalanceDate(day)) return Promise.reject(new Error('Некорректная валюта или дата.'));
+  if (!isCurrency(base) || !isBalanceDate(day)) return Promise.reject(new Error(t('Некорректная валюта или дата.')));
   const cached = rateSnapshot(base, day);
   if (cached.fresh && !force) return Promise.resolve(cached.rates);
   // Chrome can serve the changed JS from disk while still using the old manifest.
   const policy = globalThis.chrome?.runtime?.getManifest?.()?.content_security_policy?.extension_pages;
   if (policy?.split(';').some(directive => /^connect-src\s+'none'$/i.test(directive.trim()))) {
-    return Promise.reject(Object.assign(new Error('Chrome ещё использует старые настройки расширения.'), {code:'EXTENSION_RELOAD_REQUIRED'}));
+    return Promise.reject(Object.assign(new Error(t('Chrome ещё использует старые настройки расширения.')), {code:'EXTENSION_RELOAD_REQUIRED'}));
   }
   const key = `${base}/${day}`;
   if (!pending.has(key)) {
@@ -64,11 +65,11 @@ export function fetchRates(base, day, {force=false}={}) {
     url.search = new URLSearchParams({base,date:day});
     const request = fetch(url, {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)})
       .then(response => {
-        if (!response.ok) throw new Error('Источник курсов недоступен для этой валюты или даты.');
+        if (!response.ok) throw new Error(t('Источник курсов недоступен для этой валюты или даты.'));
         return response.json();
       }).then(rows => {
         const rates = parseRateRows(rows, base, day);
-        if (!Object.keys(rates).length) throw new Error('На эту дату нет курсов.');
+        if (!Object.keys(rates).length) throw new Error(t('На эту дату нет курсов.'));
         saveSnapshot(key, {rates,savedAt:Date.now()});
         return rates;
       }).finally(() => pending.delete(key));

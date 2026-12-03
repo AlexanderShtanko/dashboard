@@ -1,4 +1,5 @@
 import {cleanQuery, parseSuggestions, suggestUrl, SUGGEST_HOST} from './search-data.js';
+import {t} from '../core/i18n.js';
 
 // Suggestions come from Google's public suggest service — the same one Chrome's address bar uses.
 // Only the text being typed is sent; nothing is stored. In the extension it is a plain request
@@ -20,7 +21,7 @@ function allowedInExtension() {
 
 async function viaFetch(query, signal) {
   const response = await fetch(suggestUrl(query), {credentials:'omit', referrerPolicy:'no-referrer', signal});
-  if (!response.ok) throw new Error('Подсказки недоступны.');
+  if (!response.ok) throw new Error(t('Подсказки недоступны.'));
   return response.json();
 }
 
@@ -36,8 +37,8 @@ function viaScript(query, signal) {
     };
     const abort = () => { finish();reject(new DOMException('Aborted', 'AbortError')); };
     globalThis[name] = answer => { finish(true);resolve(answer); };
-    script.onerror = () => { finish(true);reject(new Error('Подсказки недоступны.')); };
-    timer = setTimeout(() => { finish();reject(new Error('Подсказки не успели загрузиться.')); }, TIMEOUT);
+    script.onerror = () => { finish(true);reject(new Error(t('Подсказки недоступны.'))); };
+    timer = setTimeout(() => { finish();reject(new Error(t('Подсказки не успели загрузиться.'))); }, TIMEOUT);
     signal?.addEventListener('abort', abort, {once:true});
     script.src = suggestUrl(query, {callback:name});
     script.referrerPolicy = 'no-referrer';

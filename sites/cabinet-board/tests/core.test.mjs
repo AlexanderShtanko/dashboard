@@ -86,6 +86,19 @@ test('the theme is saved with the board; unknown values mean "as in the system"'
   assert.equal('theme' in store.state, false);
   assert.equal('theme' in validateWorkspace({...seed, theme: 'neon'}, registry), false);
 });
+test('the language is saved with the board and follows sync; unknown values mean "as in the browser"', async () => {
+  const saved = new Map();
+  const store = new BoardStore(registry, seed, {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)});
+  store.setLang('en');
+  assert.equal(JSON.parse([...saved.values()][0]).lang, 'en');
+  store.setLang('auto');
+  assert.equal('lang' in store.state, false);
+  assert.equal('lang' in validateWorkspace({...seed, lang: 'de'}, registry), false);
+  const {mergeBoards} = await import('../dist/core/sync.js');
+  const base = {...seed, lang: 'ru'};
+  assert.equal(mergeBoards(base, {...seed, lang: 'en'}, base).lang, 'en');
+  assert.equal(mergeBoards(null, seed, {...seed, lang: 'en'}).lang, 'en');
+});
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow']);
@@ -106,4 +119,17 @@ test('snow background: a known key with its own sky, and flakes that fall and wr
   assert.ok(flake.y>y||flake.y<y-1000,'falls, or wraps back to the top');
   for(let i=0;i<400;i++)stepFlakes(big,SNOW_LAYERS,.05,i*.05,1920,1080);
   for(const layer of big)for(const f of layer){assert.ok(f.x>=0&&f.x<=1968&&f.y>=0&&f.y<=1128,'stays in the field');}
+});
+test('a new board keeps the language it started in; an old board without one stays Russian', () => {
+  const saved = new Map();
+  const store = new BoardStore(registry, seed, {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)});
+  store.firstLang = 'en';
+  store.update('note-main', {title: 'First change'});
+  assert.equal(store.state.lang, 'en');
+  store.undo();
+  assert.equal(store.state.lang, 'en');
+  const old = new BoardStore(registry, seed, {getItem: () => JSON.stringify(seed), setItem: () => {}});
+  old.firstLang = 'en';
+  old.update('note-main', {title: 'Change'});
+  assert.equal('lang' in old.state, false);
 });

@@ -3,6 +3,7 @@
  * The board and PIN record live in one JSON file in the app's hidden appDataFolder
  * (scope drive.appdata): the app cannot see any other file on the user's Drive.
  */
+import {t} from './i18n.js';
 export const DRIVE_STATE_KEY = 'cabinet-board:drive-state:v1';
 export const DRIVE_STATUS_KEY = 'cabinet-board:drive-status:v1';
 export const DRIVE_SETTINGS_KEY = 'cabinet-board:drive:v1';
@@ -10,7 +11,7 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const FILE_NAME = 'cabinet-board.json';
 const failure = (code, message) => Object.assign(new Error(message || code), {code});
-export const signedOut = () => failure('auth', 'Войдите в Google, чтобы синхронизировать через Google Диск.');
+export const signedOut = () => failure('auth', t('Войдите в Google, чтобы синхронизировать через Google Диск.'));
 
 /** getToken({refresh}) resolves to an access token, or null when the user has to sign in again. */
 export function driveRemote({getToken, fetch = globalThis.fetch.bind(globalThis), newRev = () => crypto.randomUUID().slice(0, 8), now = Date.now}) {
@@ -24,7 +25,7 @@ export function driveRemote({getToken, fetch = globalThis.fetch.bind(globalThis)
       const response = await fetch(url, {...init, headers: {...init.headers, Authorization: 'Bearer ' + token}});
       if (response.status === 401) continue;
       if (response.status === 404) throw failure('missing');
-      if (!response.ok) throw new Error(`Google Диск ответил ошибкой ${response.status}.`);
+      if (!response.ok) throw new Error(t('Google Диск ответил ошибкой {status}.', {status: response.status}));
       return response;
     }
     throw signedOut();
@@ -46,7 +47,7 @@ export function driveRemote({getToken, fetch = globalThis.fetch.bind(globalThis)
         if (!id) { last = null; return null; }
         try {
           const content = await (await call(`${API}/files/${id}?alt=media`)).json();
-          if (content?.v !== 1 || typeof content.rev !== 'string') throw new Error('Файл синхронизации на Google Диске повреждён.');
+          if (content?.v !== 1 || typeof content.rev !== 'string') throw new Error(t('Файл синхронизации на Google Диске повреждён.'));
           last = content;
           return {rev: content.rev, board: typeof content.board === 'string' ? content.board : null, pin: typeof content.pin === 'string' ? content.pin : null};
         } catch (error) {

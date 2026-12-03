@@ -7,6 +7,7 @@ import {GOOGLE_CLIENT_ID} from './config.js';
 import {KEY} from './core/store.js';
 import {PIN_KEY} from './core/pin.js';
 import {registry} from './widgets/index.js';
+import {setLang} from './core/i18n.js';
 
 const local = chrome.storage.local;
 const chromeSync = createSync({local, sync: chrome.storage.sync, registry});
@@ -18,7 +19,14 @@ async function driveEnabled() {
   const {[DRIVE_SETTINGS_KEY]: raw} = await local.get(DRIVE_SETTINGS_KEY);
   try { return JSON.parse(raw)?.enabled === true; } catch { return false; }
 }
+// Status messages are written in the board's language (Russian until the board says otherwise).
+async function followLang() {
+  const {[KEY]: raw} = await local.get(KEY);
+  // No board yet: the browser's language; a board saved before languages existed: Russian.
+  try { setLang(raw ? JSON.parse(raw)?.lang ?? 'ru' : undefined); } catch { setLang('ru'); }
+}
 async function syncAll(delay) {
+  await followLang().catch(() => {});
   chromeSync.schedule(delay);
   if (await driveEnabled()) drive.schedule(delay);
 }

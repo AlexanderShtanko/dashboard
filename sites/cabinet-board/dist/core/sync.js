@@ -18,6 +18,7 @@
  */
 import {KEY, validateWorkspace} from './store.js';
 import {PIN_KEY} from './pin.js';
+import {t} from './i18n.js';
 
 export const SYNC_STATE_KEY = 'cabinet-board:sync-state:v1';   // worker bookkeeping (chrome.storage.local)
 export const SYNC_STATUS_KEY = 'cabinet-board:sync-status:v1'; // JSON string shown by the pages
@@ -83,7 +84,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     if (b && equal(rv, read(b))) return {value: lv};
     return {value: lv, conflict: true};
   };
-  // Look settings (card colour, background, theme). Without a common base (the first sync of a
+  // Look settings (card colour, background, theme, language). Without a common base (the first sync of a
   // device with Google Drive or Chrome) there is no telling which side changed, and keeping the
   // local value would overwrite the look saved in the cloud with this device's defaults.
   // So a choice that exists in the cloud wins there; otherwise the usual rules apply.
@@ -114,7 +115,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     if (body.conflict && r.type !== 'folder') {
       const copy = structuredClone(r);
       copy.id = makeId();
-      copy.title = (r.title + ' — с другого устройства').slice(0, 160);
+      copy.title = (r.title + t(' — с другого устройства')).slice(0, 160);
       copy.layout = {...copy.layout, x: copy.layout.x + 40, y: copy.layout.y + 40};
       copies.push(copy);
     }
@@ -144,6 +145,8 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
   if (background) result.background = background;
   const theme = look(base, local, remote, board => board.theme ?? null);
   if (theme) result.theme = theme;
+  const lang = look(base, local, remote, board => board.lang ?? null);
+  if (lang) result.lang = lang;
   return result;
 }
 
@@ -173,7 +176,7 @@ export function chromeSyncRemote(area, newRev = () => crypto.randomUUID().slice(
       if (board !== undefined) {
         const packed = await pack(board);
         const n = Math.ceil(packed.length / CHUNK_SIZE);
-        if (n > MAX_CHUNKS) throw failure('too-big', `Доска слишком большая для синхронизации Chrome: ${kb(packed.length)} КБ после сжатия при лимите ${kb(CHUNK_SIZE * MAX_CHUNKS)} КБ. На этом компьютере всё сохраняется.`);
+        if (n > MAX_CHUNKS) throw failure('too-big', t('Доска слишком большая для синхронизации Chrome: {size} КБ после сжатия при лимите {limit} КБ. На этом компьютере всё сохраняется.', {size: kb(packed.length), limit: kb(CHUNK_SIZE * MAX_CHUNKS)}));
         rev = newRev();
         for (let i = 0; i < n; i++) items[chunkKey(rev, i)] = packed.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
         items.meta = {v: 1, rev, n, len: packed.length, at: Date.now()};
@@ -219,7 +222,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
       const since = state.incompleteSince ?? now();
       if (now() - since < INCOMPLETE_GRACE) {
         await local.set({[stateKey]: {...state, incompleteSince: since}});
-        await setStatus('pending', 'Жду данные с другого компьютера…');
+        await setStatus('pending', t('Жду данные с другого компьютера…'));
         return {retry: 15_000};
       }
       found = null; // The remote copy stayed broken: replace it with this computer's board.
@@ -234,7 +237,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
     if (localRaw !== null) {
       try { parse(localRaw); }
       catch (error) {
-        await setStatus('error', 'Синхронизация остановлена: доска на этом устройстве повреждена. ' + error.message);
+        await setStatus('error', t('Синхронизация остановлена: доска на этом устройстве повреждена.') + ' ' + error.message);
         return {};
       }
     }
@@ -247,7 +250,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
       let remoteBoard;
       try { remoteBoard = parse(remoteRaw); }
       catch (error) {
-        await setStatus('error', 'Доску с другого устройства не удалось загрузить: ' + error.message + ' Обновите приложение на этом устройстве.');
+        await setStatus('error', t('Доску с другого устройства не удалось загрузить: {message} Обновите приложение на этом устройстве.', {message: error.message}));
         return {};
       }
       next.rev = remoteRev;
@@ -293,7 +296,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
           await local.set({...localWrites, [stateKey]: next});
           if (error.code === 'auth-wait') { await setStatus('pending', error.message); return {retry: AUTH_RETRY}; }
           await setStatus(error.code === 'auth' ? 'signed-out' : 'error',
-            error.code === 'auth' ? error.message : 'Не удалось синхронизировать: ' + (error?.message || error) + ' Повторю позже.');
+            error.code === 'auth' ? error.message : t('Не удалось синхронизировать: {message} Повторю позже.', {message: error?.message || error}));
           return error.code === 'auth' ? {} : {retry: 60_000};
         }
         problem = error.message;
@@ -324,7 +327,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
         const {retry} = await run();
         if (retry !== undefined) schedule(retry);
       } catch (error) {
-        await setStatus('error', 'Не удалось синхронизировать: ' + (error?.message || error)).catch(() => {});
+        await setStatus('error', t('Не удалось синхронизировать: {message}', {message: error?.message || error})).catch(() => {});
         schedule(60_000);
       }
     }, Math.max(0, at - now()));

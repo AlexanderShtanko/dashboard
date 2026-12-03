@@ -1,3 +1,4 @@
+import {t,tk,plural} from '../core/i18n.js';
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {addRow,moreButton,openMenu,closeMenu,coarsePointer,reducedMotion} from '../core/ui.js';
@@ -10,11 +11,7 @@ import {MAX_COLUMNS,MAX_CARDS,MAX_CARD_LENGTH,MAX_COLUMN_TITLE,createBoard,valid
 
 const HOLD_MS=320,TOUCH_SLOP=8,MOUSE_SLOP=5,EDGE=44;
 
-function plural(count,[one,few,many]){
-  const mod10=count%10,mod100=count%100;
-  return mod10===1&&mod100!==11?one:mod10>=2&&mod10<=4&&(mod100<12||mod100>14)?few:many;
-}
-const tasksLabel=count=>`${count} ${plural(count,['задача','задачи','задач'])}`;
+const tasksLabel=count=>`${count} ${plural(count,'задача|задачи|задач')}`;
 
 /**
  * Pointer dragging of cards and columns inside `root`.
@@ -177,24 +174,24 @@ function boardView(ctx,{screen=false}={}){
     if(next===data())return false;
     ctx.update(next,{render:false,silent:true});
     render();
-    if(message)ctx.feedback?.(message,undo?{label:'Отменить',run:undo}:undefined);
+    if(message)ctx.feedback?.(message,undo?{label:t('Отменить'),run:undo}:undefined);
     return true;
   }
-  const full=()=>{ctx.feedback?.(`На доске может быть до ${MAX_CARDS} задач.`);};
+  const full=()=>{ctx.feedback?.(t('На доске может быть до {n} задач.',{n:MAX_CARDS}));};
 
   // Cards
   function removeTask(id){
     const result=removeCard(data(),id);
-    save(result.data,{message:'Задача удалена.',undo:()=>save(restoreCard(data(),result.removed,result.columnId,result.index))});
+    save(result.data,{message:t('Задача удалена.'),undo:()=>save(restoreCard(data(),result.removed,result.columnId,result.index))});
   }
   function moveTo(id,columnId,index){
     const before=locate(data(),id)?.column.id,next=moveCard(data(),id,columnId,index);
     if(!save(next)){render();return;}
-    if(before!==columnId)announce(`Задача перенесена в «${findColumn(data(),columnId)?.title}».`);
+    if(before!==columnId)announce(t('Задача перенесена в «{title}».',{title:findColumn(data(),columnId)?.title}));
   }
   function shift(id,step){
     const next=shiftCard(data(),id,step);
-    if(save(next)){const column=locate(data(),id)?.column;announce(`Задача перенесена в «${column?.title}».`);focusCard(id);}
+    if(save(next)){const column=locate(data(),id)?.column;announce(t('Задача перенесена в «{title}».',{title:column?.title}));focusCard(id);}
   }
   function nudge(id,step){
     const place=locate(data(),id);if(!place)return;
@@ -202,27 +199,27 @@ function boardView(ctx,{screen=false}={}){
   }
   function cardMenu(id){
     const place=locate(data(),id);if(!place)return {items:[]};
-    return {title:place.card.text.slice(0,80),colors:{label:'Цвет задачи',current:place.card.color,pick:key=>{save(colorCard(data(),id,key));focusCard(id);}},items:[
-      {label:'Изменить',icon:'edit',run:()=>startEdit('card',id)},
-      {label:'Удалить',icon:'trash',danger:true,run:()=>removeTask(id)},
+    return {title:place.card.text.slice(0,80),colors:{label:t('Цвет задачи'),current:place.card.color,pick:key=>{save(colorCard(data(),id,key));focusCard(id);}},items:[
+      {label:t('Изменить'),icon:'edit',run:()=>startEdit('card',id)},
+      {label:t('Удалить'),icon:'trash',danger:true,run:()=>removeTask(id)},
     ]};
   }
 
   // Columns
   function newColumn(title,at){
-    if(data().columns.length>=MAX_COLUMNS){ctx.feedback?.(`На доске может быть до ${MAX_COLUMNS} столбцов.`);return null;}
+    if(data().columns.length>=MAX_COLUMNS){ctx.feedback?.(t('На доске может быть до {n} столбцов.',{n:MAX_COLUMNS}));return null;}
     const id=crypto.randomUUID();
     return save(addColumn(data(),title,id,at))?id:null;
   }
   function deleteColumn(id){
     const result=removeColumn(data(),id),count=result.removed?.cards.length||0;
-    save(result.data,{message:count?`Столбец и ${tasksLabel(count)} удалены.`:'Столбец удалён.',undo:()=>save(restoreColumn(data(),result.removed,result.index))});
+    save(result.data,{message:count?t('Столбец и {tasks} удалены.',{tasks:tasksLabel(count)}):t('Столбец удалён.'),undo:()=>save(restoreColumn(data(),result.removed,result.index))});
   }
   function columnMenu(id){
     const columns=data().columns,index=columns.findIndex(c=>c.id===id),column=columns[index];if(!column)return {items:[]};
     return {title:column.title,items:[
-      {label:'Переименовать',icon:'edit',run:()=>startEdit('column',id)},
-      {label:column.cards.length?`Удалить столбец и ${tasksLabel(column.cards.length)}`:'Удалить столбец',icon:'trash',danger:true,run:()=>deleteColumn(id)},
+      {label:t('Переименовать'),icon:'edit',run:()=>startEdit('column',id)},
+      {label:column.cards.length?t('Удалить столбец и {tasks}',{tasks:tasksLabel(column.cards.length)}):t('Удалить столбец'),icon:'trash',danger:true,run:()=>deleteColumn(id)},
     ]};
   }
 
@@ -254,7 +251,7 @@ function boardView(ctx,{screen=false}={}){
     const li=el('li',{class:'kanban-card','data-card':card.id,'data-color':card.color||null});
     if(editing?.kind==='card'&&editing.id===card.id){
       li.classList.add('is-editing');
-      li.append(editor({value:card.text,multiline:true,maxlength:MAX_CARD_LENGTH,label:'Текст задачи',onCommit:text=>{
+      li.append(editor({value:card.text,multiline:true,maxlength:MAX_CARD_LENGTH,label:t('Текст задачи'),onCommit:text=>{
         if(text===null){render();return;}
         if(!text.trim()){removeTask(card.id);return;}
         if(!save(editCard(data(),card.id,text)))render();
@@ -262,7 +259,7 @@ function boardView(ctx,{screen=false}={}){
       }}));
       return li;
     }
-    const text=el('button',{type:'button',class:'kanban-card-text',title:coarsePointer()?'':'Нажмите, чтобы изменить. Перетащите, чтобы перенести.',
+    const text=el('button',{type:'button',class:'kanban-card-text',
       onClick:()=>startEdit('card',card.id),
       onKeydown:event=>{
         if(!event.altKey)return;
@@ -271,7 +268,7 @@ function boardView(ctx,{screen=false}={}){
         event.preventDefault();
         if(step[0]==='x')shift(card.id,step[1]);else nudge(card.id,step[1]);
       }},card.text);
-    const more=moreButton('Действия с задачей',()=>cardMenu(card.id));
+    const more=moreButton(t('Действия с задачей'),()=>cardMenu(card.id));
     li.addEventListener('contextmenu',event=>{if(event.target.closest('textarea,input'))return;event.preventDefault();event.stopPropagation();openMenu(more,cardMenu(card.id));});
     li.append(text,more);
     return li;
@@ -281,19 +278,19 @@ function boardView(ctx,{screen=false}={}){
     const count=column.cards.length?el('span',{class:'kanban-count','aria-label':tasksLabel(column.cards.length)},String(column.cards.length)):null;
     let title;
     if(editing?.kind==='column'&&editing.id===column.id){
-      title=editor({value:column.title,multiline:false,maxlength:MAX_COLUMN_TITLE,label:'Название столбца',onCommit:text=>{
+      title=editor({value:column.title,multiline:false,maxlength:MAX_COLUMN_TITLE,label:t('Название столбца'),onCommit:text=>{
         if(text===null||!save(renameColumn(data(),column.id,text)))render();
         focusColumn(column.id);
       }});
     }else{
-      title=el('button',{type:'button',class:'kanban-column-title',title:coarsePointer()?'':'Нажмите, чтобы переименовать. Перетащите, чтобы поменять порядок.',
+      title=el('button',{type:'button',class:'kanban-column-title',
         onClick:()=>startEdit('column',column.id)},column.title);
     }
-    const more=moreButton('Действия со столбцом «'+column.title+'»',()=>columnMenu(column.id));
+    const more=moreButton(t('Действия со столбцом «{title}»',{title:column.title}),()=>columnMenu(column.id));
     const head=el('div',{class:'kanban-column-head'},title,count,more);
     head.addEventListener('contextmenu',event=>{if(event.target.closest('input'))return;event.preventDefault();event.stopPropagation();openMenu(more,columnMenu(column.id));});
-    const list=el('ul',{class:'kanban-cards','data-column':column.id,'aria-label':'Задачи: '+column.title},column.cards.map(cardItem));
-    const adder=addRow({label:'Задача',placeholder:'Новая задача',maxlength:MAX_CARD_LENGTH,className:'kanban-add',onAdd:text=>{
+    const list=el('ul',{class:'kanban-cards','data-column':column.id,'aria-label':t('Задачи: {title}',{title:column.title})},column.cards.map(cardItem));
+    const adder=addRow({label:t('Задача'),placeholder:t('Новая задача'),maxlength:MAX_CARD_LENGTH,className:'kanban-add',onAdd:text=>{
       if(cardCount(data())>=MAX_CARDS){full();return;}
       adding=coarsePointer()?null:column.id;
       save(addCard(data(),column.id,text,crypto.randomUUID()));
@@ -312,7 +309,7 @@ function boardView(ctx,{screen=false}={}){
     const focused=document.activeElement,keepAdd=adding&&adders.get(adding)?.isOpen()&&root.contains(focused);
     adders.clear();
     const {columns}=data();
-    const addColumnRow=addRow({label:'Столбец',placeholder:'Название столбца',maxlength:MAX_COLUMN_TITLE,className:'kanban-add-column-row',onAdd:title=>{
+    const addColumnRow=addRow({label:t('Столбец'),placeholder:t('Название столбца'),maxlength:MAX_COLUMN_TITLE,className:'kanban-add-column-row',onAdd:title=>{
       adding=null;if(newColumn(title))requestAnimationFrame(()=>{const strip=root.querySelector('.kanban-columns');if(strip)strip.scrollLeft=strip.scrollWidth;});
     }});
     const addTile=el('div',{class:'kanban-add-column'},addColumnRow.element);
@@ -339,7 +336,7 @@ function boardView(ctx,{screen=false}={}){
   return {element:root,dispose:drag.dispose};
 }
 
-export const kanban={type:'kanban',version:1,title:'Скрам-доска',description:'Столбцы с задачами: добавляйте столбцы и перетаскивайте задачи между ними.',icon:'kanban',tone:'white',
+export const kanban={type:'kanban',version:1,title:tk('Скрам-доска'),description:tk('Столбцы с задачами.'),icon:'kanban',tone:'white',
   size:{w:620,h:360},minSize:{w:300,h:240},
   createData:()=>createBoard(),
   validate,

@@ -8,6 +8,7 @@ import {driveRemote, DRIVE_STATE_KEY, DRIVE_STATUS_KEY, DRIVE_SETTINGS_KEY} from
 import {extensionAuth, webAuth, isExtension} from './google-auth.js';
 import {GOOGLE_CLIENT_ID} from '../config.js';
 import {registry} from '../widgets/index.js';
+import {t} from './i18n.js';
 
 export const CLOUD_KEYS = [DRIVE_STATUS_KEY, DRIVE_SETTINGS_KEY, DRIVE_STATE_KEY];
 
@@ -58,19 +59,19 @@ export function setupCloud({storage, store, onLocalChange}) {
       if (!available || extension) { kick(0); return null; }
       const back = webAuth.completeRedirect();
       if (back?.error) {
-        if (back.silent) setStatus('signed-out', 'Сессия Google истекла. Нажмите «Войти в Google» в меню.');
-        else { setEnabled(false); setStatus('off'); return 'Вход в Google не выполнен.'; }
+        if (back.silent) setStatus('signed-out', t('Сессия Google истекла. Нажмите «Войти в Google» в меню.'));
+        else { setEnabled(false); setStatus('off'); return t('Вход в Google не выполнен.'); }
       }
-      if (back?.signedIn && !back.silent) { setStatus('pending', 'Синхронизирую с Google Диском…'); kick(0); return 'Google Диск подключён.'; }
+      if (back?.signedIn && !back.silent) { setStatus('pending', t('Синхронизирую с Google Диском…')); kick(0); return t('Google Диск подключён.'); }
       if (enabled() && !webAuth.hasToken() && !back && webAuth.canTrySilent()) await webAuth.signIn({silent: true});
       kick(0);
       return null;
     },
     async connect() {
-      if (!available) throw new Error('Google Диск не настроен в этой сборке.');
+      if (!available) throw new Error(t('Google Диск не настроен в этой сборке.'));
       if (extension) {
-        if (!await extensionAuth.signIn()) throw new Error('Вход в Google не выполнен.');
-        setStatus('pending', 'Синхронизирую с Google Диском…');
+        if (!await extensionAuth.signIn()) throw new Error(t('Вход в Google не выполнен.'));
+        setStatus('pending', t('Синхронизирую с Google Диском…'));
         setEnabled(true);
         kick(0);
         return;

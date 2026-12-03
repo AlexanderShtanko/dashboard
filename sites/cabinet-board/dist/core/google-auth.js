@@ -5,6 +5,7 @@
  * Only the drive.appdata scope is requested.
  */
 import {GOOGLE_CLIENT_ID} from '../config.js';
+import {t} from './i18n.js';
 
 export const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const TOKEN_KEY = 'cabinet-board:google-token:v1';
@@ -23,7 +24,7 @@ const DENIED_PAUSE = 10 * 60_000;
 
 export const isExtension = () => typeof globalThis.chrome?.identity?.launchWebAuthFlow === 'function';
 /** Thrown while a silent re-sign-in failed for a passing reason and will be retried. */
-export const authWait = () => Object.assign(new Error('Восстанавливаю вход в Google…'), {code: 'auth-wait'});
+export const authWait = () => Object.assign(new Error(t('Восстанавливаю вход в Google…')), {code: 'auth-wait'});
 
 export function authUrl({redirectUri, prompt, state, loginHint, clientId = GOOGLE_CLIENT_ID}) {
   const params = new URLSearchParams({client_id: clientId, response_type: 'token', redirect_uri: redirectUri, scope: SCOPE});

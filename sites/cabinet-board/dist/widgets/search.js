@@ -2,6 +2,7 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {cleanQuery, highlightParts, isSearch, resultsUrl, MAX_QUERY} from './search-data.js';
 import {fetchSuggestions} from './search-api.js';
+import {t,tk} from '../core/i18n.js';
 
 // A Google search box on the card, like the one on Chrome's new tab page.
 // Hints appear as you type; ↑/↓ walk through them, Enter opens the results, Esc closes the list.
@@ -19,17 +20,17 @@ function open(url, background) {
 
 function searchBox(ctx) {
   const id = 'gsearch-' + ctx.node.id.replace(/[^\w-]/g, '') + '-' + (++uid);
-  const input = el('input', {type:'search', class:'gsearch-input', maxlength:MAX_QUERY, placeholder:'Искать в Google',
-    'aria-label':'Искать в Google', autocomplete:'off', autocapitalize:'off', spellcheck:'false', enterkeyhint:'search',
+  const input = el('input', {type:'search', class:'gsearch-input', maxlength:MAX_QUERY, placeholder:t('Искать в Google'),
+    'aria-label':t('Искать в Google'), autocomplete:'off', autocapitalize:'off', spellcheck:'false', enterkeyhint:'search',
     role:'combobox', 'aria-autocomplete':'list', 'aria-expanded':'false', 'aria-controls':id});
-  const clear = el('button', {type:'button', class:'gsearch-clear', 'aria-label':'Очистить', title:'Очистить', hidden:true,
+  const clear = el('button', {type:'button', class:'gsearch-clear', 'aria-label':t('Очистить'), title:t('Очистить'), hidden:true,
     onClick:() => { input.value = '';typed = '';close();clear.hidden = true;input.focus(); }}, icon('close'));
-  const go = el('button', {type:'submit', class:'gsearch-go', 'aria-label':'Найти', title:'Найти'}, icon('search'));
+  const go = el('button', {type:'submit', class:'gsearch-go', 'aria-label':t('Найти'), title:t('Найти')}, icon('search'));
   const form = el('form', {class:'gsearch-box', role:'search', 'data-no-card-drag':'', onSubmit:event => {
     event.preventDefault();
     submit(false);
   }}, el('span', {class:'gsearch-glyph', 'aria-hidden':'true'}, icon('search')), input, clear, go);
-  const list = el('ul', {class:'gsearch-suggest', id, role:'listbox', 'aria-label':'Подсказки поиска', hidden:true});
+  const list = el('ul', {class:'gsearch-suggest', id, role:'listbox', 'aria-label':t('Подсказки поиска'), hidden:true});
 
   let typed = '', items = [], active = -1, request = null, debounce, shownFor = null, disposed = false;
 
@@ -166,8 +167,8 @@ function searchBox(ctx) {
 }
 
 export const search = {
-  type:'search', version:1, title:'Поиск в Google',
-  description:'Строка поиска Google с подсказками, как на новой вкладке Chrome.',
+  type:'search', version:1, title:tk('Поиск в Google'),
+  description:tk('Строка поиска Google с подсказками, как на новой вкладке Chrome.'),
   icon:'search', size:{w:420,h:150}, minSize:{w:260,h:130},
   createData:() => ({}),
   validate:isSearch,

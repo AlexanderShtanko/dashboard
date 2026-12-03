@@ -1,3 +1,4 @@
+import {t,locale} from '../core/i18n.js';
 // Pure timer logic for the focus widget (tests/focus.test.mjs). Data format v1: {task,minutes,remaining,endsAt}.
 export const PRESETS = [5, 15, 25, 45, 60];
 export const MAX_SECONDS = 10800;
@@ -48,12 +49,12 @@ export function clock(seconds) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-const hhmm = at => new Date(at).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+const hhmm = at => new Date(at).toLocaleTimeString(locale(), {hour:'2-digit', minute:'2-digit'});
 
 /** What the timer is doing, in words. short: for the card dial; long: for the widget screen. */
 export function focusLabel(data, state, {long = false} = {}) {
-  if (state.finished) return long ? 'Время вышло' : 'готово';
-  if (state.running) return (long ? 'Закончится в ' : 'до ') + hhmm(data.endsAt);
-  if (state.started) return long ? 'На паузе' : 'пауза';
-  return `${data.minutes} мин`;
+  if (state.finished) return long ? t('Время вышло') : t('готово');
+  if (state.running) return t(long ? 'Закончится в {time}' : 'до {time}', {time: hhmm(data.endsAt)});
+  if (state.started) return long ? t('На паузе') : t('пауза');
+  return t('{n} мин', {n: data.minutes});
 }
