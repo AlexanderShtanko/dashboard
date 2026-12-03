@@ -1,10 +1,11 @@
 import {el} from '../core/dom.js';
+import {t,tk} from '../core/i18n.js';
 
 // Like a sticky note in Google Keep: type right on the card, it saves by itself.
 // The separate screen is a larger editor for the same text. Data format v1: {body}.
 function editor(ctx,{screen=false}={}){
-  const input=el('textarea',{class:screen?'note-editor':'note-inline card-scroll','aria-label':'Текст заметки: '+ctx.node.title,
-    placeholder:screen?'Начните писать…':'Заметка…',maxlength:100000,value:ctx.node.data.body,spellcheck:'true'});
+  const input=el('textarea',{class:screen?'note-editor':'note-inline card-scroll','aria-label':t('Текст заметки: {title}',{title:ctx.node.title}),
+    placeholder:screen?t('Начните писать…'):t('Заметка…'),maxlength:100000,value:ctx.node.data.body,spellcheck:'true'});
   let debounce,saved=ctx.node.data.body;
   const save=()=>{
     clearTimeout(debounce);
@@ -24,7 +25,7 @@ function editor(ctx,{screen=false}={}){
   return {element:input,dispose:save};
 }
 
-export const note={type:'note',version:1,title:'Заметка',description:'Мысль на полях или целая история. Пишите прямо на карточке.',icon:'note',tone:'paper',size:{w:290,h:250},
+export const note={type:'note',version:1,title:tk('Заметка'),description:tk('Мысль на полях или целая история.'),icon:'note',tone:'paper',size:{w:290,h:250},
   createData:()=>({body:''}),validate:d=>typeof d.body==='string'&&d.body.length<=100000,
   renderCard:ctx=>editor(ctx),
   renderScreen:ctx=>editor(ctx,{screen:true}),

@@ -1,17 +1,19 @@
+import {t} from './i18n.js';
+
 export const PIN_KEY = 'cabinet-board:pin:v1';
 
 const validPin = /^[0-9]{4,12}$/;
 const toHex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 
 async function digest(pin, salt) {
-  if (!globalThis.crypto?.subtle) throw new Error('Настройка PIN доступна в расширении Chrome, через локальный сервер или по HTTPS.');
+  if (!globalThis.crypto?.subtle) throw new Error(t('Настройка PIN доступна в расширении Chrome, через локальный сервер или по HTTPS.'));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000, salt}, key, 256);
   return toHex(new Uint8Array(bits));
 }
 
 async function createPinRecord(pin) {
-  if (!validPin.test(pin)) throw new Error('PIN должен содержать от 4 до 12 цифр.');
+  if (!validPin.test(pin)) throw new Error(t('PIN должен содержать от 4 до 12 цифр.'));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   return JSON.stringify({salt: toHex(salt), digest: await digest(pin, salt)});
 }
@@ -21,7 +23,7 @@ async function verifyPin(pin, raw) {
   let record;
   try { record = JSON.parse(raw); } catch { /* Checked below. */ }
   if (!/^[0-9a-f]{32}$/.test(record?.salt) || !/^[0-9a-f]{64}$/.test(record?.digest)) {
-    throw new Error('Сохранённый PIN недоступен.');
+    throw new Error(t('Сохранённый PIN недоступен.'));
   }
   const salt = Uint8Array.from(record.salt.match(/../g), pair => parseInt(pair, 16));
   const actual = await digest(pin, salt);
@@ -52,11 +54,10 @@ export function createPinDialog(storage, dialog, onCredentialChange) {
   function show(title, save, complete) {
     reset();
     let raw;
-    try { raw = storage.getItem(PIN_KEY); } catch { throw new Error('Хранилище PIN недоступно.'); }
+    try { raw = storage.getItem(PIN_KEY); } catch { throw new Error(t('Хранилище PIN недоступно.')); }
     request = {raw, save: save || raw === null, complete};
-    find('h2').textContent = raw === null ? 'Задать PIN' : title;
-    find('#pin-hint').textContent = request.save
-      ? 'Используй от 4 до 12 цифр. PIN скрывает карточки на экране. Данные и резервные копии хранятся без шифрования.' : '';
+    find('h2').textContent = raw === null ? t('Задать PIN') : title;
+    find('#pin-hint').textContent = '';
     current.required = raw !== null;
     current.disabled = !current.required;
     current.closest('label').hidden = current.disabled;
@@ -65,7 +66,7 @@ export function createPinDialog(storage, dialog, onCredentialChange) {
       field.disabled = !request.save;
       field.closest('label').hidden = field.disabled;
     }
-    submit.textContent = request.save ? 'Сохранить PIN' : 'Подтвердить';
+    submit.textContent = request.save ? t('Сохранить PIN') : t('Подтвердить');
     dialog.showModal();
     (current.disabled ? next : current).focus();
   }
@@ -84,11 +85,11 @@ export function createPinDialog(storage, dialog, onCredentialChange) {
     const newPin = next.value;
     const wait = Math.ceil((retryAt - Date.now()) / 1000);
     if (active.raw !== null && wait > 0) {
-      error.textContent = `Повтори попытку через ${wait} сек.`;
+      error.textContent = t('Повтори попытку через {n} сек.', {n: wait});
       return;
     }
     if (active.save && newPin !== repeat.value) {
-      error.textContent = 'PIN-коды не совпадают.';
+      error.textContent = t('PIN-коды не совпадают.');
       repeat.focus();
       return;
     }
@@ -100,13 +101,13 @@ export function createPinDialog(storage, dialog, onCredentialChange) {
       if (!verified) {
         failed++;
         if (failed === 5) { retryAt = Date.now() + 30_000; failed = 0; }
-        error.textContent = retryAt > Date.now() ? 'Слишком много попыток. Подожди 30 секунд.' : 'Неверный PIN.';
+        error.textContent = retryAt > Date.now() ? t('Слишком много попыток. Подожди 30 секунд.') : t('Неверный PIN.');
         current.select();
         return;
       }
       const updated = active.save ? await createPinRecord(newPin) : null;
       if (!dialog.open || active !== request) return;
-      if (storage.getItem(PIN_KEY) !== active.raw) throw new Error('PIN изменён в другой вкладке. Открой это окно заново.');
+      if (storage.getItem(PIN_KEY) !== active.raw) throw new Error(t('PIN изменён в другой вкладке. Открой это окно заново.'));
       failed = 0;
       retryAt = 0;
       if (updated) storage.setItem(PIN_KEY, updated);

@@ -2,6 +2,7 @@ import {el,safeUrl} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {swallowTap} from '../core/ui.js';
 import {MAX_LINKS,normalizeUrl,hostOf,displayTitle,avatarLetter,avatarColor,moveItem,faviconUrl} from './links-data.js';
+import {t,tk} from '../core/i18n.js';
 
 // Shortcuts in the spirit of Chrome's new tab page: round tiles with favicons,
 // a ⋯ menu on hover, a dialog to add or edit, and drag to reorder.
@@ -24,9 +25,8 @@ function tileIcon(item){
 }
 
 function shortcuts(ctx,{screen=false}={}){
-  const grid=el('div',{class:'links-grid'+(screen?' links-grid-large':''),role:'list','aria-label':'Ярлыки'});
-  const hint=el('p',{class:'muted links-empty'},'Добавьте сайты, которые открываете чаще всего.');
-  const root=el('div',{class:'links-shortcuts'},hint,grid);
+  const grid=el('div',{class:'links-grid'+(screen?' links-grid-large':''),role:'list','aria-label':t('Ярлыки')});
+  const root=el('div',{class:'links-shortcuts'},grid);
   let menu=null,menuCleanup=null,dialog=null,drag=null,press=null,suppressUntil=0;
   const items=()=>ctx.latest().data.items;
 
@@ -37,7 +37,6 @@ function shortcuts(ctx,{screen=false}={}){
   }
   function render(focusIndex=null){
     const list=items();
-    hint.hidden=list.length>0;
     grid.replaceChildren(...list.map(tile),...(list.length<MAX_LINKS?[addTile()]:[]));
     if(focusIndex!==null)grid.children[focusIndex]?.querySelector('a')?.focus({preventScroll:true});
   }
@@ -46,7 +45,7 @@ function shortcuts(ctx,{screen=false}={}){
     const title=displayTitle(item);
     const link=el('a',{class:'link-tile-link',href:safeUrl(item.url),rel:'noreferrer',draggable:'false',title:title+'\n'+hostOf(item.url)},
       tileIcon(item),el('span',{class:'link-title'},title));
-    const more=el('button',{type:'button',class:'link-more','aria-label':'Изменить или удалить: '+title,'aria-haspopup':'menu','aria-expanded':'false',
+    const more=el('button',{type:'button',class:'link-more','aria-label':t('Изменить или удалить: {title}',{title}),'aria-haspopup':'menu','aria-expanded':'false',
       onClick:event=>{event.preventDefault();event.stopPropagation();openMenu(more,index,true);}},icon('more'));
     const node=el('div',{class:'link-tile',role:'listitem','data-index':index,'data-no-card-drag':true},link,more);
     link.addEventListener('contextmenu',event=>{event.preventDefault();if(menu?.anchor!==more)openMenu(more,index);});
@@ -60,17 +59,17 @@ function shortcuts(ctx,{screen=false}={}){
   function addTile(){
     return el('div',{class:'link-tile link-add',role:'listitem','data-no-card-drag':true},
       el('button',{type:'button',class:'link-tile-link',onClick:()=>openDialog()},
-        el('span',{class:'link-circle'},icon('plus')),el('span',{class:'link-title'},'Добавить')));
+        el('span',{class:'link-circle'},icon('plus')),el('span',{class:'link-title'},t('Добавить'))));
   }
 
   function reorder(from,to){
     const list=items();if(to<0||to>=list.length)return;
-    save(moveItem(list,from,to),'Порядок ярлыков сохранён.');
+    save(moveItem(list,from,to));
     if(screen)render(to);
   }
   function remove(index){
     const list=items();if(!list[index])return;
-    save(list.filter((_,i)=>i!==index),'Ярлык «'+displayTitle(list[index])+'» удалён. Можно отменить.');
+    save(list.filter((_,i)=>i!==index),t('Ярлык «{title}» удалён.',{title:displayTitle(list[index])}));
   }
 
   // ⋯ menu, attached to <body> so board zoom and card rotation do not distort it.
@@ -85,12 +84,12 @@ function shortcuts(ctx,{screen=false}={}){
     const item=items()[index];if(!item)return;
     const last=items().length-1;
     const entries=[
-      ['Изменить',icon('edit'),()=>openDialog(index)],
-      ...(coarsePointer()&&index>0?[['Сдвинуть левее',icon('chevron-left'),()=>reorder(index,index-1)]]:[]),
-      ...(coarsePointer()&&index<last?[['Сдвинуть правее',icon('chevron-right'),()=>reorder(index,index+1)]]:[]),
-      ['Удалить',icon('trash'),()=>remove(index),true],
+      [t('Изменить'),icon('edit'),()=>openDialog(index)],
+      ...(coarsePointer()&&index>0?[[t('Сдвинуть левее'),icon('chevron-left'),()=>reorder(index,index-1)]]:[]),
+      ...(coarsePointer()&&index<last?[[t('Сдвинуть правее'),icon('chevron-right'),()=>reorder(index,index+1)]]:[]),
+      [t('Удалить'),icon('trash'),()=>remove(index),true],
     ];
-    menu=el('div',{class:'widget-menu link-menu',role:'menu','aria-label':'Ярлык: '+displayTitle(item)},
+    menu=el('div',{class:'widget-menu link-menu',role:'menu','aria-label':t('Ярлык: {title}',{title:displayTitle(item)})},
       el('div',{class:'widget-menu-title',role:'presentation'},displayTitle(item)),
       ...entries.map(([label,glyph,run,danger])=>el('button',{type:'button',role:'menuitem',class:'widget-menu-item'+(danger?' danger':''),
         onClick:()=>{closeMenu();run();}},el('span',{'aria-hidden':'true'},glyph),label)));
@@ -121,31 +120,31 @@ function shortcuts(ctx,{screen=false}={}){
     closeDialog();closeMenu();
     const editing=index===null?null:items()[index];
     if(index!==null&&!editing)return;
-    const title=el('input',{maxlength:160,value:editing?.title||'',autocomplete:'off',placeholder:'Как подписать ярлык'});
-    const url=el('input',{type:'text',inputmode:'url',value:editing?.url||'',placeholder:'например, ya.ru',autocomplete:'off',spellcheck:'false',autocapitalize:'off'});
+    const title=el('input',{maxlength:160,value:editing?.title||'',autocomplete:'off',placeholder:t('Как подписать ярлык')});
+    const url=el('input',{type:'text',inputmode:'url',value:editing?.url||'',placeholder:t('например, ya.ru'),autocomplete:'off',spellcheck:'false',autocapitalize:'off'});
     const error=el('p',{class:'form-error',role:'alert'});
-    const done=el('button',{class:'button primary',type:'submit'},'Готово');
+    const done=el('button',{class:'button primary',type:'submit'},t('Готово'));
     const check=()=>{done.disabled=!normalizeUrl(url.value);error.textContent='';};
     url.addEventListener('input',check);
-    url.addEventListener('blur',()=>{if(url.value.trim()&&!normalizeUrl(url.value))error.textContent='Проверьте адрес: например, ya.ru или https://example.com';});
+    url.addEventListener('blur',()=>{if(url.value.trim()&&!normalizeUrl(url.value))error.textContent=t('Проверьте адрес: например, ya.ru или https://example.com');});
     const form=el('form',{class:'link-dialog-form',onSubmit:event=>{
       event.preventDefault();
       const href=normalizeUrl(url.value);
-      if(!href){error.textContent='Проверьте адрес: например, ya.ru или https://example.com';url.focus();return;}
+      if(!href){error.textContent=t('Проверьте адрес: например, ya.ru или https://example.com');url.focus();return;}
       const entry={title:title.value.trim()||hostOf(href)||href,url:href};
       const list=items().slice();
       if(editing){const at=list.indexOf(editing);list[at>=0?at:index]={...editing,...entry};}else list.push(entry);
       closeDialog();
-      save(list,editing?'Ярлык изменён.':'Ярлык добавлен.');
+      save(list);
     }},
-      el('label',{class:'field'},el('span',{},'Название'),title),
-      el('label',{class:'field'},el('span',{},'Адрес сайта'),url),
+      el('label',{class:'field'},el('span',{},t('Название')),title),
+      el('label',{class:'field'},el('span',{},t('Адрес сайта')),url),
       error,
       el('div',{class:'modal-actions'},
-        editing?el('button',{type:'button',class:'button link-dialog-remove',onClick:()=>{closeDialog();remove(index);}},'Удалить'):null,
-        el('button',{type:'button',class:'button',onClick:closeDialog},'Отмена'),done));
-    dialog=el('dialog',{class:'modal small link-dialog','aria-label':editing?'Изменить ярлык':'Добавить ярлык'},
-      el('h2',{},editing?'Изменить ярлык':'Добавить ярлык'),form);
+        editing?el('button',{type:'button',class:'button link-dialog-remove',onClick:()=>{closeDialog();remove(index);}},t('Удалить')):null,
+        el('button',{type:'button',class:'button',onClick:closeDialog},t('Отмена')),done));
+    dialog=el('dialog',{class:'modal small link-dialog','aria-label':editing?t('Изменить ярлык'):t('Добавить ярлык')},
+      el('h2',{},editing?t('Изменить ярлык'):t('Добавить ярлык')),form);
     dialog.addEventListener('close',()=>{if(dialog?.open===false)closeDialog();});
     dialog.addEventListener('click',event=>{if(event.target===dialog)closeDialog();});
     document.body.append(dialog);dialog.showModal();check();
@@ -193,7 +192,7 @@ function shortcuts(ctx,{screen=false}={}){
     suppressUntil=performance.now()+400;
     const list=items(),order=[...grid.querySelectorAll('.link-tile:not(.link-add)')].map(tile=>Number(tile.dataset.index));
     if(order.length!==list.length||order.every((value,i)=>value===i)){render();return;}
-    save(order.map(i=>list[i]),'Порядок ярлыков сохранён.');
+    save(order.map(i=>list[i]));
   }
   function onCancel(event){
     if(press?.pointerId===event.pointerId){stopGestures();return;}
@@ -219,12 +218,11 @@ function shortcuts(ctx,{screen=false}={}){
   return {element:root,dispose(){stopGestures();closeMenu();closeDialog();}};
 }
 
-export const links={type:'links',version:1,title:'Ярлыки',description:'Любимые сайты плитками, как на новой вкладке Chrome.',icon:'links',tone:'sand',size:{w:340,h:250},createData:()=>({items:[]}),
+export const links={type:'links',version:1,title:tk('Ярлыки'),description:tk('Любимые сайты плитками, как на новой вкладке Chrome.'),icon:'links',tone:'sand',size:{w:340,h:250},createData:()=>({items:[]}),
   validate:d=>Array.isArray(d.items)&&d.items.length<=MAX_LINKS&&d.items.every(item=>typeof item.title==='string'&&typeof item.url==='string'&&safeUrl(item.url)),
   renderCard:ctx=>shortcuts(ctx),
   renderScreen(ctx){
     const view=shortcuts(ctx,{screen:true});
-    view.element.append(el('p',{class:'muted links-help'},coarsePointer()?'Удержите ярлык или нажмите ⋯, чтобы изменить, удалить или передвинуть его.':'Перетащите ярлык мышью, чтобы изменить порядок. Наведите на ярлык и нажмите ⋯, чтобы изменить или удалить его. С клавиатуры: Alt + ← / →.'));
     return view;
   }
 };

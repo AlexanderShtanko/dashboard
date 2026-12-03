@@ -4,6 +4,7 @@
 import {el} from './dom.js';
 import {icon} from './icons.js';
 import {CARD_COLORS} from './colors.js';
+import {t} from './i18n.js';
 
 const glyph=value=>typeof value==='string'&&/^[a-z-]+$/.test(value)?icon(value):value??'';
 export const reducedMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -36,10 +37,10 @@ export function openMenu(anchor,{title,items,className='',colors=null}){
   closeMenu();
   if(reopen)return;
   const entries=items.filter(Boolean);
-  const menu=el('div',{class:'widget-menu item-menu '+className,role:'menu','aria-label':title||'Действия'},
+  const menu=el('div',{class:'widget-menu item-menu '+className,role:'menu','aria-label':title||t('Действия')},
     title?el('div',{class:'widget-menu-title',role:'presentation'},title):null,
-    colors?el('div',{class:'swatch-row',role:'group','aria-label':colors.label||'Цвет'},...CARD_COLORS.map(([key,label])=>
-      el('button',{type:'button',class:'swatch','data-color':key,title:label,'aria-label':'Цвет: '+label,'aria-pressed':String(key===(colors.current||'')),
+    colors?el('div',{class:'swatch-row',role:'group','aria-label':colors.label||t('Цвет')},...CARD_COLORS.map(([key,label])=>
+      el('button',{type:'button',class:'swatch','data-color':key,title:t(label),'aria-label':t('Цвет: {name}',{name:t(label)}),'aria-pressed':String(key===(colors.current||'')),
         onClick:()=>{closeMenu(true);colors.pick(key);}},key===(colors.current||'')?icon('check'):null))):null,
     ...entries.map(item=>el('button',{type:'button',role:'menuitem',class:'widget-menu-item'+(item.danger?' danger':''),disabled:!!item.disabled,
       onClick:()=>{closeMenu(true);item.run();}},el('span',{'aria-hidden':'true'},glyph(item.icon)),item.label)));
@@ -107,7 +108,7 @@ export function contextMenu(target,anchor,getMenu,{touch=true}={}){
  * Small modal form, like Chrome's "Добавить ярлык".
  * onSubmit returns an error message to keep the dialog open, or nothing to close it.
  */
-export function openDialog({title,body=[],submitLabel='Готово',cancelLabel='Отмена',onSubmit,remove,className='',focus}){
+export function openDialog({title,body=[],submitLabel=t('Готово'),cancelLabel=t('Отмена'),onSubmit,remove,className='',focus}){
   const error=el('p',{class:'form-error',role:'alert'});
   const submit=submitLabel?el('button',{class:'button primary',type:'submit'},submitLabel):null;
   let dialog;
@@ -120,8 +121,8 @@ export function openDialog({title,body=[],submitLabel='Готово',cancelLabel
   }},
     ...body,error,
     el('div',{class:'modal-actions'},
-      remove?el('button',{type:'button',class:'button item-dialog-remove',onClick:()=>{close();remove.run();}},remove.label||'Удалить'):null,
-      el('button',{type:'button',class:'button',onClick:close},submit?cancelLabel:'Закрыть'),submit));
+      remove?el('button',{type:'button',class:'button item-dialog-remove',onClick:()=>{close();remove.run();}},remove.label||t('Удалить')):null,
+      el('button',{type:'button',class:'button',onClick:close},submit?cancelLabel:t('Закрыть')),submit));
   dialog=el('dialog',{class:'modal small item-dialog '+className,'aria-label':title},el('h2',{},title),form);
   dialog.addEventListener('close',()=>dialog.remove());
   dialog.addEventListener('click',event=>{

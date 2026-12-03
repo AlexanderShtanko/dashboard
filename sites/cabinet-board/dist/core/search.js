@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // Search over the cards of the board (tests/search.test.mjs). Pure: no DOM.
 // A card matches when every word of the query is found in its title or in the text it holds
 // (a note's body, tasks, scrum tasks and columns, shortcuts, habit names, a folder's description…).
@@ -69,7 +70,7 @@ export function searchCards(nodes,query,{skip=()=>false,limit=50}={}){
 export function filterCatalog(defs,query){
   const words=fold(query).split(' ').filter(Boolean);
   if(!words.length)return defs;
-  return defs.filter(def=>{const text=fold([def.catalogTitle,def.title,def.description,...(def.keywords||[])].filter(Boolean).join(' '));return words.every(word=>text.includes(word));});
+  return defs.filter(def=>{const own=[def.catalogTitle,def.title,def.description,...(def.keywords||[])].filter(Boolean),text=fold([...own,...own.map(item=>t(item))].join(' '));return words.every(word=>text.includes(word));});
 }
 
 /** [start,end) ranges of the original text where words of the query are found, merged and sorted. */

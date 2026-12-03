@@ -1,27 +1,28 @@
+import {tk} from './i18n.js';
 // Colour choices for cards and for the board background. Only the key is saved with the board;
 // the actual tones live in style.css ([data-color] on a card, [data-bg] on <html>).
 export const CARD_COLORS=[
-  ['','Белый'],['yellow','Жёлтый'],['peach','Персиковый'],['pink','Розовый'],
-  ['purple','Сиреневый'],['blue','Голубой'],['green','Зелёный'],['grey','Серый']
+  ['',tk('Белый')],['yellow',tk('Жёлтый')],['peach',tk('Персиковый')],['pink',tk('Розовый')],
+  ['purple',tk('Сиреневый')],['blue',tk('Голубой')],['green',tk('Зелёный')],['grey',tk('Серый')]
 ];
 export const BOARD_BACKGROUNDS=[
-  ['wallpaper','Обои'],['blue','Голубой'],['green','Зелёный'],['yellow','Песочный'],
-  ['peach','Персиковый'],['pink','Розовый'],['purple','Сиреневый'],['grey','Серый'],['white','Светлый']
+  ['wallpaper',tk('Обои')],['blue',tk('Голубой')],['green',tk('Зелёный')],['yellow',tk('Песочный')],
+  ['peach',tk('Персиковый')],['pink',tk('Розовый')],['purple',tk('Сиреневый')],['grey',tk('Серый')],['white',tk('Светлый')]
 ];
 // Backgrounds with an ornament: a quiet repeating pattern over a soft base colour.
 // The patterns are generated into style.css by ornaments.mjs (npm run ornaments:build).
 export const BOARD_ORNAMENTS=[
-  ['moroccan','Марокко'],['hexagram','Маген Давид'],['waves','Волны'],['fans','Ар-деко'],
-  ['flowers','Цветы'],['quatrefoil','Изразцы'],['stitch','Вышивка'],['trellis','Решётка']
+  ['moroccan',tk('Марокко')],['hexagram',tk('Маген Давид')],['waves',tk('Волны')],['fans',tk('Ар-деко')],
+  ['flowers',tk('Цветы')],['quatrefoil',tk('Изразцы')],['stitch',tk('Вышивка')],['trellis',tk('Решётка')]
 ];
 // Doodle backgrounds: little line drawings scattered over a colour gradient, as in chat wallpapers.
 export const BOARD_DOODLES=[
-  ['doodles','Всё сразу'],['space','Космос'],['coffee','Кофейня'],['cats','Котики'],['nature','Природа'],
-  ['travel','Путешествия'],['music','Музыка'],['sea','Море'],['study','Учёба'],['love','Нежность'],
-  ['holidays','Праздники'],['fruit','Фрукты'],['weather','Погода']
+  ['doodles',tk('Всё сразу')],['space',tk('Космос')],['coffee',tk('Кофейня')],['cats',tk('Котики')],['nature',tk('Природа')],
+  ['travel',tk('Путешествия')],['music',tk('Музыка')],['sea',tk('Море')],['study',tk('Учёба')],['love',tk('Нежность')],
+  ['holidays',tk('Праздники')],['fruit',tk('Фрукты')],['weather',tk('Погода')]
 ];
 // Live backgrounds: drawn and animated by a script (core/snow.js) over a CSS sky.
-export const BOARD_LIVE=[['snow','Снегопад']];
+export const BOARD_LIVE=[['snow',tk('Снегопад')]];
 // Page colour for the browser toolbar (theme-color), per background; also the base under an ornament.
 export const BACKGROUND_THEME={wallpaper:'#e8eef7',blue:'#dbe7fb',green:'#dcefe3',yellow:'#f4ecd2',peach:'#f9e4d8',pink:'#f6e0e9',purple:'#e8e1f7',grey:'#e4e7ec',white:'#f8fafd',
   moroccan:'#f3ebdc',hexagram:'#e1e9f6',waves:'#dceaf0',fans:'#f4e6da',flowers:'#f6e5ec',quatrefoil:'#dfeee9',stitch:'#f6ede6',trellis:'#e6e8ec',

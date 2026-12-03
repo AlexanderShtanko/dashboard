@@ -8,10 +8,11 @@
  * write is applied to memory immediately and sent to chrome.storage in the
  * background. Write failures are reported through onWriteError.
  */
+import {t} from './i18n.js';
 
 const unavailable = {
   getItem() { return null; },
-  setItem() { throw new Error('Хранилище браузера недоступно'); },
+  setItem() { throw new Error(t('Хранилище браузера недоступно')); },
   removeItem() {}
 };
 

@@ -3,12 +3,13 @@ import {icon} from '../core/icons.js';
 import {openDialog, moreButton, contextMenu, openMenu, sortable} from '../core/ui.js';
 import {maxAccounts, maxBalances, localDate, isCurrency, isBalanceDate, isBalanceAmount, isRate, parseDecimal, validateSavings, balanceOn, savingsTotal, rebaseRates, neededRateCodes, reorderAccounts, shiftAccount} from './savings-data.js';
 import {rateSnapshot, fetchRates} from './savings-rates.js';
+import {t, tk, formatter, locale} from '../core/i18n.js';
 
 const commonCurrencies = ['EUR', 'USD', 'RUB', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD', 'AED', 'TRY', 'PLN', 'UAH', 'KZT', 'GEL'];
 const defaultColors = ['#1a73e8', '#188038', '#e37400', '#9334e6', '#007b83'];
-const dateFormat = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
-const showDate = day => dateFormat.format(new Date(`${day}T00:00:00Z`));
-const money = (amount, currency) => new Intl.NumberFormat('ru-RU', {
+const dateFormat = formatter(lang => new Intl.DateTimeFormat(lang, {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}));
+const showDate = day => dateFormat().format(new Date(`${day}T00:00:00Z`));
+const money = (amount, currency) => new Intl.NumberFormat(locale(), {
   style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:0,
 }).format(amount);
 
@@ -22,11 +23,11 @@ function currencyInput(value, id) {
 
 
 function totalMessage(data, result) {
-  if (result.missing.length) return `Укажите курс для ${result.missing.join(', ')} в «Валюта и курсы».`;
-  if (!data.accounts.length) return 'Добавьте первый счёт.';
-  if (!result.recorded) return 'Нет остатков на эту дату.';
+  if (result.missing.length) return t('Укажите курс для {codes} в «Валюта и курсы».', {codes: result.missing.join(', ')});
+  if (!data.accounts.length) return '';
+  if (!result.recorded) return t('Нет остатков на эту дату.');
   const ignored = data.accounts.length - result.recorded;
-  return ignored ? `Счетов без записей на эту дату: ${ignored}.` : '';
+  return ignored ? t('Счетов без записей на эту дату: {n}.', {n: ignored}) : '';
 }
 
 function showTotal(data, day, amount, message, source, refresh) {
@@ -41,17 +42,17 @@ function showTotal(data, day, amount, message, source, refresh) {
     const result = savingsTotal(data, day, rates);
     amount.textContent = result.amount === null ? '—' : money(result.amount, data.totalCurrency);
     message.textContent = result.missing.length && state === 'loading'
-      ? 'Загружаем курсы…' : totalMessage(data, result);
+      ? t('Загружаем курсы…') : totalMessage(data, result);
     const online = codes.filter(code => rates[code]);
     const manual = codes.filter(code => !rates[code] && isRate(data.rates[code]));
     const dates = [...new Set(online.map(code => rates[code].date))].sort();
     const dateLabel = dates.length === 1 ? showDate(dates[0])
       : dates.length > 1 ? `${showDate(dates[0])} — ${showDate(dates.at(-1))}` : '';
     const labels = [];
-    if (online.length) labels.push(`${state === 'failed' || state === 'reload' ? 'Сохранённые курсы Frankfurter' : 'Frankfurter'} · ${dateLabel}`);
-    if (manual.length) labels.push(`Ручной курс · ${manual.join(', ')}`);
-    if (state === 'failed' && !online.length) labels.push('Не удалось загрузить курсы.');
-    if (state === 'reload') labels.push('Перезагрузи «Кабинет» на странице chrome://extensions/ и открой новую вкладку.');
+    if (online.length) labels.push(`${state === 'failed' || state === 'reload' ? t('Сохранённые курсы Frankfurter') : 'Frankfurter'} · ${dateLabel}`);
+    if (manual.length) labels.push(`${t('Ручной курс')} · ${manual.join(', ')}`);
+    if (state === 'failed' && !online.length) labels.push(t('Не удалось загрузить курсы.'));
+    if (state === 'reload') labels.push(t('Перезагрузи «Кабинет» на странице chrome://extensions/ и открой новую вкладку.'));
     source.textContent = labels.join(' · ');
     if (refresh) refresh.disabled = state === 'loading';
   }
@@ -74,8 +75,8 @@ function showTotal(data, day, amount, message, source, refresh) {
   return () => {active = false;};
 }
 
-const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', timeZone:'UTC'});
-const showShort = day => shortDate.format(new Date(`${day}T00:00:00Z`));
+const shortDate = formatter(lang => new Intl.DateTimeFormat(lang, {day:'numeric', month:'short', timeZone:'UTC'}));
+const showShort = day => shortDate().format(new Date(`${day}T00:00:00Z`));
 const amountText = value => String(value).replace('.', ',');
 
 /** Screen actions. Every dialog follows the same pattern as Chrome's «Добавить ярлык». */
@@ -84,7 +85,7 @@ function savingsActions(ctx, render, getDay) {
   function save(patch, message, undo) {
     ctx.update({...data(), ...patch}, {render:false, silent:true});
     render();
-    if (message) ctx.feedback?.(message, undo ? {label:'Отменить', run:undo} : undefined);
+    if (message) ctx.feedback?.(message, undo ? {label:t('Отменить'), run:undo} : undefined);
   }
   const patchAccount = (id, fields) => data().accounts.map(item => item.id === id ? {...item, ...fields} : item);
   const account = id => data().accounts.find(item => item.id === id);
@@ -92,27 +93,27 @@ function savingsActions(ctx, render, getDay) {
   function editAccount(existing = null) {
     const current = data();
     const listId = 'savings-currencies-dialog';
-    const name = el('input', {value:existing?.name ?? '', placeholder:'Например, Резерв', maxlength:80, autocomplete:'off'});
+    const name = el('input', {value:existing?.name ?? '', maxlength:80, autocomplete:'off'});
     const currency = el('input', {value:existing?.currency ?? current.totalCurrency, maxlength:3, list:listId, placeholder:'EUR', autocapitalize:'characters', spellcheck:'false'});
     const color = el('input', {type:'color', value:existing?.color ?? defaultColors[current.accounts.length % defaultColors.length]});
     if (existing?.balances.length) currency.readOnly = true;
     openDialog({
-      title:existing ? 'Изменить счёт' : 'Новый счёт',
+      title:existing ? t('Изменить счёт') : t('Новый счёт'),
       body:[el('datalist', {id:listId}, commonCurrencies.map(code => el('option', {value:code}))),
-        field('Название', name),
-        el('div', {class:'savings-dialog-row'}, field('Валюта', currency), field('Цвет', color)),
-        existing?.balances.length ? el('p', {class:'muted'}, 'Валюту нельзя поменять, пока у счёта есть записи.') : null],
-      submitLabel:existing ? 'Сохранить' : 'Добавить',
-      remove:existing ? {label:'Удалить счёт', run:() => removeAccount(existing.id)} : null,
+        field(t('Название'), name),
+        el('div', {class:'savings-dialog-row'}, field(t('Валюта'), currency), field(t('Цвет'), color)),
+        existing?.balances.length ? el('p', {class:'muted'}, t('Валюту нельзя поменять, пока у счёта есть записи.')) : null],
+      submitLabel:existing ? t('Сохранить') : t('Добавить'),
+      remove:existing ? {label:t('Удалить счёт'), run:() => removeAccount(existing.id)} : null,
       onSubmit:() => {
         const code = currency.value.trim().toUpperCase();
-        if (!name.value.trim()) return 'Введите название счёта.';
-        if (!isCurrency(code)) return 'Укажите трёхбуквенный код валюты, например EUR.';
+        if (!name.value.trim()) return t('Введите название счёта.');
+        if (!isCurrency(code)) return t('Укажите трёхбуквенный код валюты, например EUR.');
         const fields = {name:name.value.trim(), currency:code, color:color.value};
-        if (existing) {save({accounts:patchAccount(existing.id, fields)}, 'Счёт изменён.');return;}
-        if (data().accounts.length >= maxAccounts) return `Можно завести до ${maxAccounts} счетов.`;
+        if (existing) {save({accounts:patchAccount(existing.id, fields)});return;}
+        if (data().accounts.length >= maxAccounts) return t('Можно завести до {n} счетов.', {n: maxAccounts});
         const id = crypto.randomUUID();
-        save({accounts:[...data().accounts, {...fields, id, balances:[]}]}, 'Счёт добавлен.');
+        save({accounts:[...data().accounts, {...fields, id, balances:[]}]});
         record(id);
       },
     });
@@ -122,7 +123,7 @@ function savingsActions(ctx, render, getDay) {
     const list = data().accounts, index = list.findIndex(item => item.id === id);
     if (index < 0) return;
     const removed = list[index];
-    save({accounts:list.filter(item => item.id !== id)}, `Счёт «${removed.name}» удалён вместе с записями.`, () => {
+    save({accounts:list.filter(item => item.id !== id)}, t('Счёт «{name}» удалён вместе с записями.', {name: removed.name}), () => {
       const current = data().accounts;
       if (current.some(item => item.id === id) || current.length >= maxAccounts) return;
       const next = current.slice();next.splice(Math.min(index, next.length), 0, removed);save({accounts:next});
@@ -140,26 +141,26 @@ function savingsActions(ctx, render, getDay) {
     const note = el('p', {class:'muted savings-replace'});
     const check = () => {
       const existing = account(id)?.balances.find(entry => entry.date === date.value);
-      note.textContent = existing && preset.date !== date.value ? `За ${showDate(date.value)} уже записано ${money(existing.amount, target.currency)}. Запись будет заменена.` : '';
+      note.textContent = existing && preset.date !== date.value ? t('За {date} уже записано {amount}. Запись будет заменена.', {date: showDate(date.value), amount: money(existing.amount, target.currency)}) : '';
     };
     date.addEventListener('input', check);check();
     openDialog({
-      title:preset.date ? 'Изменить запись' : 'Записать остаток',
+      title:preset.date ? t('Изменить запись') : t('Записать остаток'),
       className:'savings-record-dialog',
       body:[el('p', {class:'savings-dialog-account'}, el('span', {class:'savings-dot', style:`--account-color:${target.color}`}), target.name, el('span', {class:'muted'}, ' · ' + target.currency)),
-        el('div', {class:'savings-dialog-row'}, field('Дата', date), field('Сумма, ' + target.currency, amount)), note],
-      submitLabel:'Сохранить',
+        el('div', {class:'savings-dialog-row'}, field(t('Дата'), date), field(t('Сумма, {currency}', {currency: target.currency}), amount)), note],
+      submitLabel:t('Сохранить'),
       focus:amount,
       onSubmit:() => {
         const value = parseDecimal(amount.value);
-        if (!isBalanceDate(date.value)) return 'Укажите дату.';
-        if (!isBalanceAmount(value)) return 'Введите сумму, например 1200 или 1200,50.';
+        if (!isBalanceDate(date.value)) return t('Укажите дату.');
+        if (!isBalanceAmount(value)) return t('Введите сумму, например 1200 или 1200,50.');
         const current = account(id);
         if (!current) return;
         let balances = current.balances.filter(entry => entry.date !== date.value && entry.date !== preset.date);
-        if (balances.length >= maxBalances) return `Достигнут лимит записей: ${maxBalances}.`;
+        if (balances.length >= maxBalances) return t('Достигнут лимит записей: {n}.', {n: maxBalances});
         balances = [...balances, {date:date.value, amount:value}];
-        save({accounts:patchAccount(id, {balances})}, preset.date ? 'Запись изменена.' : 'Остаток записан.');
+        save({accounts:patchAccount(id, {balances})});
       },
     });
   }
@@ -176,22 +177,22 @@ function savingsActions(ctx, render, getDay) {
         el('time', {datetime:entry.date}, showDate(entry.date)),
         el('span', {}, money(entry.amount, current.currency)),
         el('span', {class:'savings-history-actions'},
-          el('button', {type:'button', class:'icon-button', 'aria-label':'Изменить запись за ' + showDate(entry.date), title:'Изменить',
+          el('button', {type:'button', class:'icon-button', 'aria-label':t('Изменить запись за {date}', {date: showDate(entry.date)}), title:t('Изменить'),
             onClick:() => {view.close();record(id, entry);}}, icon('edit')),
-          el('button', {type:'button', class:'icon-button danger', 'aria-label':'Удалить запись за ' + showDate(entry.date), title:'Удалить',
+          el('button', {type:'button', class:'icon-button danger', 'aria-label':t('Удалить запись за {date}', {date: showDate(entry.date)}), title:t('Удалить'),
             onClick:() => {
               save({accounts:patchAccount(id, {balances:account(id).balances.filter(item => item.date !== entry.date)})},
-                `Запись за ${showDate(entry.date)} удалена.`, () => {
+                t('Запись за {date} удалена.', {date: showDate(entry.date)}), () => {
                   const now = account(id);
                   if (!now || now.balances.some(item => item.date === entry.date) || now.balances.length >= maxBalances) return;
                   save({accounts:patchAccount(id, {balances:[...now.balances, entry]})});
                   paint();
                 });
               paint();
-            }}, icon('trash'))))) : [el('li', {class:'muted savings-history-empty'}, 'Записей пока нет.')]));
+            }}, icon('trash'))))) : [el('li', {class:'muted savings-history-empty'}, t('Записей пока нет.'))]));
     };
-    const view = openDialog({title:'История · ' + target.name, body:[list,
-      el('button', {type:'button', class:'add-row-button', onClick:() => {view.close();record(id);}}, el('span', {class:'add-row-icon', 'aria-hidden':'true'}, icon('plus')), 'Записать остаток')],
+    const view = openDialog({title:t('История') + ' · ' + target.name, body:[list,
+      el('button', {type:'button', class:'add-row-button', onClick:() => {view.close();record(id);}}, el('span', {class:'add-row-icon', 'aria-hidden':'true'}, icon('plus')), t('Записать остаток'))],
       submitLabel:null, className:'savings-history-dialog'});
     paint();
   }
@@ -201,25 +202,24 @@ function savingsActions(ctx, render, getDay) {
     const listId = 'savings-currencies-rates';
     const currency = el('input', {value:current.totalCurrency, maxlength:3, list:listId, placeholder:'EUR', autocapitalize:'characters', spellcheck:'false'});
     const codes = [...new Set(current.accounts.map(item => item.currency))].sort().filter(code => code !== current.totalCurrency);
-    const inputs = codes.map(code => ({code, input:el('input', {inputmode:'decimal', maxlength:28, value:current.rates[code] === undefined ? '' : amountText(current.rates[code]), placeholder:'авто'})}));
+    const inputs = codes.map(code => ({code, input:el('input', {inputmode:'decimal', maxlength:28, value:current.rates[code] === undefined ? '' : amountText(current.rates[code]), placeholder:t('авто')})}));
     openDialog({
-      title:'Валюта и курсы',
+      title:tk('Валюта и курсы'),
       body:[el('datalist', {id:listId}, commonCurrencies.map(code => el('option', {value:code}))),
-        field('Валюта итога', currency),
-        inputs.length ? el('div', {class:'savings-rate-fields'}, inputs.map(({code, input}) => field(`1 ${code} в ${current.totalCurrency}`, input))) : null,
-        el('p', {class:'muted'}, inputs.length ? 'Курсы загружаются с Frankfurter автоматически. Свой курс нужен, только если для валюты нет курса на нужную дату.' : 'Курсы понадобятся, когда появятся счета в других валютах.')],
-      submitLabel:'Сохранить',
+        field(t('Валюта итога'), currency),
+        inputs.length ? el('div', {class:'savings-rate-fields'}, inputs.map(({code, input}) => field(t('1 {code} в {total}', {code, total: current.totalCurrency}), input))) : null],
+      submitLabel:t('Сохранить'),
       onSubmit:() => {
         const totalCurrency = currency.value.trim().toUpperCase();
-        if (!isCurrency(totalCurrency)) return 'Укажите трёхбуквенный код валюты.';
+        if (!isCurrency(totalCurrency)) return t('Укажите трёхбуквенный код валюты.');
         const next = {...data().rates};
         for (const {code, input} of inputs) {
           if (!input.value.trim()) {delete next[code];continue;}
           const rate = parseDecimal(input.value);
-          if (!isRate(rate)) return `Укажите положительный курс для ${code}.`;
+          if (!isRate(rate)) return t('Укажите положительный курс для {code}.', {code});
           next[code] = rate;
         }
-        save({totalCurrency, rates:rebaseRates(next, data().totalCurrency, totalCurrency)}, 'Настройки валюты сохранены.');
+        save({totalCurrency, rates:rebaseRates(next, data().totalCurrency, totalCurrency)});
       },
     });
   }
@@ -227,7 +227,7 @@ function savingsActions(ctx, render, getDay) {
   function reorder(order) {
     const before = data().accounts, next = reorderAccounts(before, order);
     if (next === before) {render();return;}
-    save({accounts:next}, 'Порядок счетов изменён.', () => restoreOrder(before));
+    save({accounts:next}, t('Порядок счетов изменён.'), () => restoreOrder(before));
   }
 
   function shift(id, step) {
@@ -245,23 +245,23 @@ function savingsActions(ctx, render, getDay) {
   function menu(item) {
     const list = data().accounts, index = list.findIndex(other => other.id === item.id);
     return {title:item.name, items:[
-      {label:'Записать остаток', icon:'plus', run:() => record(item.id)},
-      {label:'История', icon:'history', disabled:!item.balances.length, run:() => history(item.id)},
-      {label:'Изменить', icon:'edit', run:() => editAccount(item)},
+      {label:t('Записать остаток'), icon:'plus', run:() => record(item.id)},
+      {label:t('История'), icon:'history', disabled:!item.balances.length, run:() => history(item.id)},
+      {label:t('Изменить'), icon:'edit', run:() => editAccount(item)},
       ...(list.length > 1 ? [
-        {label:'Выше', icon:'arrow-up', disabled:index <= 0, run:() => shift(item.id, -1)},
-        {label:'Ниже', icon:'arrow-down', disabled:index < 0 || index >= list.length - 1, run:() => shift(item.id, 1)},
+        {label:t('Выше'), icon:'arrow-up', disabled:index <= 0, run:() => shift(item.id, -1)},
+        {label:t('Ниже'), icon:'arrow-down', disabled:index < 0 || index >= list.length - 1, run:() => shift(item.id, 1)},
       ] : []),
-      {label:'Удалить', icon:'trash', danger:true, run:() => removeAccount(item.id)},
+      {label:t('Удалить'), icon:'trash', danger:true, run:() => removeAccount(item.id)},
     ]};
   }
   return {editAccount, record, history, rates, menu, reorder};
 }
 
 export const savings = {
-  type:'savings', version:1, title:'Накопления', icon:'savings', tone:'sage', size:{w:320,h:220},
+  type:'savings', version:1, title:tk('Накопления'), icon:'savings', tone:'sage', size:{w:320,h:220},
   minSize:{w:240,h:185},
-  description:'Остатки по счетам на разные даты и общий итог в выбранной валюте.',
+  description:tk('Остатки по счетам на разные даты и общий итог в выбранной валюте.'),
   createData:()=>({totalCurrency:'EUR', accounts:[], rates:{}}),
   validate:validateSavings,
   renderCard({node,open}) {
@@ -274,9 +274,9 @@ export const savings = {
       return el('span', {class:'savings-mini'}, el('span', {class:'savings-dot', style:`--account-color:${item.color}`}),
         el('span', {class:'savings-mini-name'}, item.name), el('span', {class:'savings-mini-amount'}, balance ? money(balance.amount, item.currency) : '—'));
     });
-    const element = el('button', {class:'savings-preview', onClick:open, 'aria-label':'Открыть накопления: '+node.title},
-      el('span', {class:'muted'}, 'Итого · '+data.totalCurrency), amount, message,
-      accounts.length ? el('span', {class:'savings-mini-list'}, accounts, data.accounts.length > 3 ? el('span', {class:'muted savings-mini-more'}, `и ещё ${data.accounts.length - 3}`) : null) : null,
+    const element = el('button', {class:'savings-preview', onClick:open, 'aria-label':t('Открыть накопления: {title}', {title: node.title})},
+      el('span', {class:'muted'}, t('Итого') + ' · ' + data.totalCurrency), amount, message,
+      accounts.length ? el('span', {class:'savings-mini-list'}, accounts, data.accounts.length > 3 ? el('span', {class:'muted savings-mini-more'}, t('и ещё {n}', {n: data.accounts.length - 3})) : null) : null,
       source);
     const dispose = showTotal(data, today, amount, message, source);
     return {element, dispose};
@@ -291,28 +291,28 @@ export const savings = {
       const amount = el('p', {class:'savings-total', 'aria-live':'polite'});
       const message = el('p', {class:'muted savings-rate-message', role:'status'});
       const source = el('p', {class:'muted savings-rate-message savings-rate-source'});
-      const refresh = el('button', {type:'button', class:'text-button'}, 'Обновить курсы');
-      const asOf = el('input', {type:'date', value:day, 'aria-label':'Итог на дату', onChange:event => {
+      const refresh = el('button', {type:'button', class:'text-button'}, t('Обновить курсы'));
+      const asOf = el('input', {type:'date', value:day, 'aria-label':t('Итог на дату'), onChange:event => {
         if (!isBalanceDate(event.target.value)) {event.target.value = day;return;}
         day = event.target.value;render();root.querySelector('.savings-asof input')?.focus({preventScroll:true});
       }});
-      const summary = el('section', {class:'savings-summary', 'aria-label':'Общий итог'},
-        el('div', {}, el('h2', {}, `Итого · ${data.totalCurrency}`), amount, message, source, refresh),
+      const summary = el('section', {class:'savings-summary', 'aria-label':t('Общий итог')},
+        el('div', {}, el('h2', {}, t('Итого') + ' · ' + data.totalCurrency), amount, message, source, refresh),
         el('div', {class:'savings-summary-side'},
-          data.accounts.length ? el('label', {class:'field savings-asof'}, el('span', {}, 'На дату'), asOf) : null,
-          day !== today ? el('button', {type:'button', class:'text-button', onClick:() => {day = today;render();}}, 'Сегодня') : null,
-          el('button', {type:'button', class:'button', onClick:api.rates}, icon('sliders'), 'Валюта и курсы')));
+          data.accounts.length ? el('label', {class:'field savings-asof'}, el('span', {}, t('На дату')), asOf) : null,
+          day !== today ? el('button', {type:'button', class:'text-button', onClick:() => {day = today;render();}}, t('Сегодня')) : null,
+          el('button', {type:'button', class:'button', onClick:api.rates}, icon('sliders'), t('Валюта и курсы'))));
       stopRates = showTotal(data, day, amount, message, source, refresh);
-      const list = el('ul', {class:'savings-list', 'aria-label':'Счета'}, data.accounts.map((item, index) => {
+      const list = el('ul', {class:'savings-list', 'aria-label':t('Счета')}, data.accounts.map((item, index) => {
         const balance = balanceOn(item, day);
-        const more = moreButton('Действия со счётом: ' + item.name, () => api.menu(item));
+        const more = moreButton(t('Действия со счётом: {name}', {name: item.name}), () => api.menu(item));
         const row = el('li', {class:'savings-row', 'data-index':index, 'data-account':item.id},
           el('span', {class:'savings-dot', style:`--account-color:${item.color}`, 'aria-hidden':'true'}),
-          el('button', {type:'button', class:'savings-row-main', title:'История записей', onClick:() => item.balances.length ? api.history(item.id) : api.record(item.id)},
+          el('button', {type:'button', class:'savings-row-main', onClick:() => item.balances.length ? api.history(item.id) : api.record(item.id)},
             el('strong', {}, item.name),
-            el('small', {class:'muted'}, item.currency + ' · ' + (balance ? (balance.date === day ? (day === today ? 'запись сегодня' : 'запись на эту дату') : 'запись от ' + showShort(balance.date)) : 'нет записей'))),
+            el('small', {class:'muted'}, item.currency + ' · ' + (balance ? (balance.date === day ? (day === today ? t('запись сегодня') : t('запись на эту дату')) : t('запись от {date}', {date: showShort(balance.date)})) : t('нет записей')))),
           el('span', {class:'savings-row-amount'}, balance ? money(balance.amount, item.currency) : '—'),
-          el('button', {type:'button', class:'button savings-row-record', onClick:() => api.record(item.id), 'aria-label':'Записать остаток: ' + item.name}, icon('plus'), el('span', {}, 'Записать')),
+          el('button', {type:'button', class:'button savings-row-record', onClick:() => api.record(item.id), 'aria-label':t('Записать остаток: {name}', {name: item.name})}, icon('plus'), el('span', {}, t('Записать'))),
           more);
         // On touch a hold belongs to sortable: hold and drag moves the row, hold and let go opens the menu.
         contextMenu(row, more, () => api.menu(item), {touch:false});
@@ -324,9 +324,9 @@ export const savings = {
         if (item && more) openMenu(more, api.menu(item));
       }}}).dispose;
       root.replaceChildren(summary,
-        data.accounts.length ? list : el('p', {class:'muted savings-empty'}, 'Заведите счета — например, «Резерв» или «Валютный» — и записывайте остатки. Итог посчитается сам, даже в разных валютах.'),
+        ...(data.accounts.length ? [list] : []),
         data.accounts.length < maxAccounts ? el('button', {type:'button', class:'add-row-button savings-add', onClick:() => api.editAccount()},
-          el('span', {class:'add-row-icon', 'aria-hidden':'true'}, icon('plus')), 'Добавить счёт') : el('p', {class:'muted'}, `Можно завести до ${maxAccounts} счетов.`));
+          el('span', {class:'add-row-icon', 'aria-hidden':'true'}, icon('plus')), t('Добавить счёт')) : el('p', {class:'muted'}, t('Можно завести до {n} счетов.', {n: maxAccounts})));
     }
     render();
     return {element:root, dispose:() => {stopRates?.();stopSort?.();}};

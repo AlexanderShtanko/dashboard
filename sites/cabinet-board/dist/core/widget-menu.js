@@ -2,10 +2,11 @@ import {icon} from './icons.js';
 import {el} from './dom.js';
 import {swallowTap} from './ui.js';
 import {CARD_COLORS,cardColor} from './colors.js';
+import {t} from './i18n.js';
 
 /** Body-level menu: canvas zoom, rotation and clipping must not affect it. */
 export function createWidgetMenu(onAction){
-  const menu=el('div',{id:'widget-menu',class:'widget-menu',role:'menu','aria-label':'Действия с виджетом',hidden:true});
+  const menu=el('div',{id:'widget-menu',class:'widget-menu',role:'menu','aria-label':t('Действия с виджетом'),hidden:true});
   document.body.append(menu);
   let anchor=null;
   function close(restoreFocus=false){
@@ -13,7 +14,7 @@ export function createWidgetMenu(onAction){
     const previous=anchor;
     menu.hidden=true;anchor=null;
     menu.replaceChildren();
-    menu.setAttribute('aria-label','Действия с виджетом');
+    menu.setAttribute('aria-label',t('Действия с виджетом'));
     previous?.setAttribute('aria-expanded','false');
     if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});
   }
@@ -22,29 +23,29 @@ export function createWidgetMenu(onAction){
     if(anchor===button&&!menu.hidden){close(true);return;}
     close();anchor=button;
     button.setAttribute('aria-expanded','true');
-    menu.setAttribute('aria-label','Действия: '+node.title);
+    menu.setAttribute('aria-label',t('Действия: {title}',{title:node.title}));
     // Order: open, change the card, arrange it, protect it, delete it.
     const entries=[
-      canOpen&&!screen?['open',node.type==='folder'?'Открыть папку':'Открыть','open']:null,
-      ['rename','Переименовать','edit'],
-      list||screen?null:['settings','Размер и поворот','sliders'],
-      ['duplicate','Дублировать','duplicate'],
+      canOpen&&!screen?['open',t(node.type==='folder'?'Открыть папку':'Открыть'),'open']:null,
+      ['rename',t('Переименовать'),'edit'],
+      list||screen?null:['settings',t('Размер и поворот'),'sliders'],
+      ['duplicate',t('Дублировать'),'duplicate'],
       '-',
       outLabel?['out',outLabel,'out']:null,
-      ['move','Переместить в папку…','folder'],
-      list&&!screen&&!first?['up','Выше в списке','arrow-up']:null,
-      list&&!screen&&!last?['down','Ниже в списке','arrow-down']:null,
-      list||screen?null:['front','На передний план','front'],
+      ['move',t('Переместить в папку…'),'folder'],
+      list&&!screen&&!first?['up',t('Выше в списке'),'arrow-up']:null,
+      list&&!screen&&!last?['down',t('Ниже в списке'),'arrow-down']:null,
+      list||screen?null:['front',t('На передний план'),'front'],
       '-',
       ...(node.pinProtected?[
-        ['lock','Заблокировать','lock'],
-        ['unprotect','Снять защиту PIN','lock']
-      ]:[['protect','Защитить PIN-кодом','lock']]),
-      ['delete','Удалить','trash']
+        ['lock',t('Заблокировать'),'lock'],
+        ['unprotect',t('Снять защиту PIN'),'lock']
+      ]:[['protect',t('Защитить PIN-кодом'),'lock']]),
+      ['delete',t('Удалить'),'trash']
     ].filter(Boolean);
     const current=cardColor(node.color);
-    const swatches=el('div',{class:'swatch-row',role:'group','aria-label':'Цвет карточки'},...CARD_COLORS.map(([key,label])=>
-      el('button',{type:'button',class:'swatch','data-color':key,title:label,'aria-label':'Цвет: '+label,'aria-pressed':String(key===current),
+    const swatches=el('div',{class:'swatch-row',role:'group','aria-label':t('Цвет карточки')},...CARD_COLORS.map(([key,label])=>
+      el('button',{type:'button',class:'swatch','data-color':key,title:t(label),'aria-label':t('Цвет: {name}',{name:t(label)}),'aria-pressed':String(key===current),
         onClick:()=>{close();onAction('color',node.id,key);}},key===current?icon('check'):null)));
     menu.replaceChildren(el('div',{class:'widget-menu-title',role:'presentation'},node.title),swatches,...entries.map(entry=>{
       if(entry==='-')return el('hr',{class:'widget-menu-divider'});

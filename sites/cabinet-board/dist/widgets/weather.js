@@ -2,12 +2,13 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {isWeather, describe, temperature, dayLabel, placeKey} from './weather-data.js';
 import {cachedForecast, fetchForecast, searchPlaces, FRESH_FOR} from './weather-api.js';
+import {t,tk} from '../core/i18n.js';
 
 // Weather for one chosen city: now and the days ahead. The city is saved with the board,
 // the forecast is fetched from Open-Meteo and kept only in this device's cache.
 
 const failure = problem => problem?.code === 'EXTENSION_RELOAD_REQUIRED' ? problem.message
-  : problem?.name === 'TimeoutError' || problem instanceof TypeError ? 'Нет связи с сервисом погоды.' : problem?.message || 'Не удалось загрузить погоду.';
+  : problem?.name === 'TimeoutError' || problem instanceof TypeError ? t('Нет связи с сервисом погоды.') : problem?.message || t('Не удалось загрузить погоду.');
 
 function dayItem(day, today) {
   const look = describe(day.code);
@@ -50,27 +51,27 @@ function loader(ctx, paint) {
 }
 
 export const weather = {
-  type:'weather', version:1, title:'Погода',
-  description:'Погода в вашем городе: сейчас и на ближайшие дни.',
+  type:'weather', version:1, title:tk('Погода'),
+  description:tk('Погода в вашем городе: сейчас и на ближайшие дни.'),
   icon:'partly', size:{w:290,h:250},
   createData:() => ({place:null}),
   validate:isWeather,
   renderCard(ctx) {
     const element = el('div', {class:'weather-card'});
     if (!ctx.node.data.place) {
-      element.append(el('button', {type:'button', class:'weather-empty', onClick:ctx.open}, icon('pin'), el('span', {}, 'Выбрать город')));
+      element.append(el('button', {type:'button', class:'weather-empty', onClick:ctx.open}, icon('pin'), el('span', {}, t('Выбрать город'))));
       return {element};
     }
     const data = loader(ctx, ({place, forecast, error}) => {
       if (!forecast) {
         element.replaceChildren(el('strong', {class:'weather-place'}, place.name),
-          el('p', {class:'muted weather-note', role:'status'}, error || 'Загружаем погоду…'),
-          error ? el('button', {type:'button', class:'text-button', onClick:() => data.load(true)}, 'Повторить') : null);
+          el('p', {class:'muted weather-note', role:'status'}, error || t('Загружаем погоду…')),
+          error ? el('button', {type:'button', class:'text-button', onClick:() => data.load(true)}, t('Повторить')) : null);
         return;
       }
-      const feels = forecast.current.feels === null ? '' : 'Ощущается как ' + temperature(forecast.current.feels);
+      const feels = forecast.current.feels === null ? '' : t('Ощущается как {t}', {t: temperature(forecast.current.feels)});
       element.replaceChildren(nowBlock(place, forecast),
-        el('p', {class:'muted weather-note', role:'status'}, error ? 'Не обновилось: ' + error : feels),
+        el('p', {class:'muted weather-note', role:'status'}, error ? t('Не обновилось: {error}', {error}) : feels),
         el('ul', {class:'weather-days'}, forecast.days.slice(1, 5).map(day => dayItem(day, forecast.today))));
     });
     data.load();
@@ -80,25 +81,25 @@ export const weather = {
     const body = el('div', {class:'weather-body'});
     const results = el('ul', {class:'weather-results'});
     const status = el('p', {class:'muted weather-search-status', role:'status'});
-    const input = el('input', {type:'search', maxlength:80, placeholder:'Найти город', 'aria-label':'Найти город', autocomplete:'off', enterkeyhint:'search'});
+    const input = el('input', {type:'search', maxlength:80, placeholder:t('Найти город'), 'aria-label':t('Найти город'), autocomplete:'off', enterkeyhint:'search'});
     let searching = null;
     const data = loader(ctx, ({place, forecast, loading, error}) => {
       if (!forecast) {
-        body.replaceChildren(el('h2', {class:'weather-place'}, place.name), el('p', {class:'muted', role:'status'}, error || 'Загружаем погоду…'),
-          error ? el('button', {type:'button', class:'button', onClick:() => data.load(true)}, 'Повторить') : null);
+        body.replaceChildren(el('h2', {class:'weather-place'}, place.name), el('p', {class:'muted', role:'status'}, error || t('Загружаем погоду…')),
+          error ? el('button', {type:'button', class:'button', onClick:() => data.load(true)}, t('Повторить')) : null);
         return;
       }
       const now = forecast.current;
-      const facts = [now.feels === null ? null : ['Ощущается', temperature(now.feels)],
-        now.wind === null ? null : ['Ветер', Math.round(now.wind) + ' м/с'],
-        now.humidity === null ? null : ['Влажность', Math.round(now.humidity) + '%']].filter(Boolean);
+      const facts = [now.feels === null ? null : [t('Ощущается'), temperature(now.feels)],
+        now.wind === null ? null : [t('Ветер'), t('{n} м/с', {n: Math.round(now.wind)})],
+        now.humidity === null ? null : [t('Влажность'), Math.round(now.humidity) + '%']].filter(Boolean);
       body.replaceChildren(nowBlock(place, forecast),
         place.region ? el('p', {class:'muted weather-region'}, place.region) : null,
         el('dl', {class:'weather-facts'}, facts.map(([name, value]) => el('div', {}, el('dt', {class:'muted'}, name), el('dd', {}, value)))),
-        el('h2', {}, 'На неделю'),
+        el('h2', {}, t('На неделю')),
         el('ul', {class:'weather-days weather-days-list'}, forecast.days.map(day => dayItem(day, forecast.today))),
-        el('p', {class:'muted weather-note', role:'status'}, error ? 'Не обновилось: ' + error : loading ? 'Обновляем…' : ''),
-        el('button', {type:'button', class:'text-button', onClick:() => data.load(true)}, 'Обновить'));
+        el('p', {class:'muted weather-note', role:'status'}, error ? t('Не обновилось: {error}', {error}) : loading ? t('Обновляем…') : ''),
+        el('button', {type:'button', class:'text-button', onClick:() => data.load(true)}, t('Обновить')));
     });
     function choose(place) {
       ctx.update({...ctx.latest().data, place}, {render:false});
@@ -109,13 +110,13 @@ export const weather = {
       searching?.abort();
       const query = input.value.trim();
       results.replaceChildren();
-      if (query.length < 2) { status.textContent = query ? 'Введите хотя бы две буквы.' : '';return; }
+      if (query.length < 2) { status.textContent = '';return; }
       const controller = searching = new AbortController();
-      status.textContent = 'Ищем…';
+      status.textContent = t('Ищем…');
       try {
         const places = await searchPlaces(query, {signal:controller.signal});
         if (controller.signal.aborted) return;
-        status.textContent = places.length ? '' : 'Ничего не нашли. Попробуйте написать название иначе.';
+        status.textContent = places.length ? '' : t('Ничего не нашли.');
         results.replaceChildren(...places.map(place => el('li', {}, el('button', {type:'button', class:'weather-result', onClick:() => choose(place)},
           icon('pin'), el('span', {}, el('strong', {}, place.name), place.region ? el('small', {class:'muted'}, place.region) : null)))));
       } catch (problem) {
@@ -126,9 +127,8 @@ export const weather = {
     input.addEventListener('input', () => { clearTimeout(debounce);debounce = setTimeout(search, 350); });
     const form = el('form', {class:'weather-search', role:'search', onSubmit:event => { event.preventDefault();clearTimeout(debounce);search(); }},
       icon('search'), input);
-    if (!ctx.node.data.place) body.append(el('p', {class:'muted'}, 'Найдите свой город, и на карточке появится погода.'));
     const root = el('div', {class:'weather-layout'}, form, status, results, body,
-      el('p', {class:'muted weather-credit'}, 'Данные о погоде: ', el('a', {href:'https://open-meteo.com/', target:'_blank', rel:'noopener noreferrer'}, 'Open-Meteo')));
+      el('p', {class:'muted weather-credit'}, t('Данные о погоде: '), el('a', {href:'https://open-meteo.com/', target:'_blank', rel:'noopener noreferrer'}, 'Open-Meteo')));
     data.load();
     return {element:root, dispose:() => { clearTimeout(debounce);searching?.abort();data.dispose(); }};
   },

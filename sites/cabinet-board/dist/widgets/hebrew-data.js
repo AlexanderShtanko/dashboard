@@ -4,6 +4,7 @@
 // Days are counted as fixed day numbers ("R.D."): 1 = 1 January of year 1 (proleptic Gregorian), Sunday = 0 mod 7.
 // Data format v1: {israel:boolean, city?:string} — portions as read in Israel or in the diaspora; city (an IANA zone
 // from PLACES) whose sunset starts the Hebrew day, when the owner picked one.
+import {t,tk} from '../core/i18n.js';
 
 const EPOCH = -1373427; // R.D. of 1 Tishrei AM 1
 const UNIX_RD = 719163; // R.D. of 1970-01-01
@@ -71,7 +72,7 @@ export function fromHebrew(year, month, day) {
     if (item.month === key) return rd + day - 1;
     rd += item.days;
   }
-  throw new Error('Неизвестный месяц: ' + month);
+  throw new Error(t('Неизвестный месяц: {month}', {month}));
 }
 /** {year, month, day, index} of a fixed day; index is the month's position inside its year. */
 export function toHebrew(rd) {
@@ -83,18 +84,18 @@ export function toHebrew(rd) {
     if (rd < start + item.days) return {year, month:item.month, day:rd - start + 1, index};
     start += item.days;index++;
   }
-  throw new Error('Дата вне календаря');
+  throw new Error(t('Дата вне календаря'));
 }
 
 // ---- Names -------------------------------------------------------------------------------------
 export const MONTHS = {
-  tishrei:{ru:'Тишрей', of:'тишрея', he:'תשרי'}, cheshvan:{ru:'Хешван', of:'хешвана', he:'חשון'},
-  kislev:{ru:'Кислев', of:'кислева', he:'כסלו'}, tevet:{ru:'Тевет', of:'тевета', he:'טבת'},
-  shevat:{ru:'Шват', of:'швата', he:'שבט'}, adar:{ru:'Адар', of:'адара', he:'אדר'},
-  adar1:{ru:'Адар I', of:'адара I', he:'אדר א׳'}, adar2:{ru:'Адар II', of:'адара II', he:'אדר ב׳'},
-  nisan:{ru:'Нисан', of:'нисана', he:'ניסן'}, iyar:{ru:'Ияр', of:'ияра', he:'אייר'},
-  sivan:{ru:'Сиван', of:'сивана', he:'סיון'}, tammuz:{ru:'Тамуз', of:'тамуза', he:'תמוז'},
-  av:{ru:'Ав', of:'ава', he:'אב'}, elul:{ru:'Элул', of:'элула', he:'אלול'},
+  tishrei:{ru:tk('Тишрей'), of:tk('тишрея'), he:'תשרי'}, cheshvan:{ru:tk('Хешван'), of:tk('хешвана'), he:'חשון'},
+  kislev:{ru:tk('Кислев'), of:tk('кислева'), he:'כסלו'}, tevet:{ru:tk('Тевет'), of:tk('тевета'), he:'טבת'},
+  shevat:{ru:tk('Шват'), of:tk('швата'), he:'שבט'}, adar:{ru:tk('Адар'), of:tk('адара'), he:'אדר'},
+  adar1:{ru:tk('Адар I'), of:tk('адара I'), he:'אדר א׳'}, adar2:{ru:tk('Адар II'), of:tk('адара II'), he:'אדר ב׳'},
+  nisan:{ru:tk('Нисан'), of:tk('нисана'), he:'ניסן'}, iyar:{ru:tk('Ияр'), of:tk('ияра'), he:'אייר'},
+  sivan:{ru:tk('Сиван'), of:tk('сивана'), he:'סיון'}, tammuz:{ru:tk('Тамуз'), of:tk('тамуза'), he:'תמוז'},
+  av:{ru:tk('Ав'), of:tk('ава'), he:'אב'}, elul:{ru:tk('Элул'), of:tk('элула'), he:'אלול'},
 };
 
 /** Hebrew numerals: 5 → ה׳, 15 → ט״ו, 787 → תשפ״ז (thousands dropped, as in dates). */
@@ -108,9 +109,9 @@ export function gematria(number) {
   return text.length === 1 ? text + '׳' : text.slice(0, -1) + '״' + text.slice(-1);
 }
 
-export const dateText = ({year, month, day}) => `${day} ${MONTHS[month].of} ${year}`;
+export const dateText = ({year, month, day}) => `${day} ${t(MONTHS[month].of)} ${year}`;
 export const hebrewDateText = ({year, month, day}) => `${gematria(day)} ${MONTHS[month].he} ${gematria(year)}`;
-export const monthTitle = ({year, month}) => `${MONTHS[month].ru} ${year}`;
+export const monthTitle = ({year, month}) => `${t(MONTHS[month].ru)} ${year}`;
 
 // ---- Holidays ----------------------------------------------------------------------------------
 /** Holidays of a Hebrew year: [{rd, name, kind}], kind = 'yomtov' | 'holiday' | 'fast' | 'minor' | 'roshchodesh'. */
@@ -122,43 +123,43 @@ export function holidaysOf(year, israel = false) {
     if (weekday(rd) === SHABBAT) rd++; // a fast that falls on Shabbat moves to Sunday
     list.push({rd, name, kind:'fast'});
   };
-  add('tishrei', 1, 'Рош ха-Шана', 'yomtov');add('tishrei', 2, 'Рош ха-Шана', 'yomtov');
-  fast('tishrei', 3, 'Пост Гедальи');
-  add('tishrei', 10, 'Йом Кипур', 'yomtov');
-  add('tishrei', 15, 'Суккот', 'yomtov');
-  if (!israel) add('tishrei', 16, 'Суккот', 'yomtov');
-  for (let day = israel ? 16 : 17; day <= 20; day++) add('tishrei', day, 'Холь ха-моэд Суккот');
-  add('tishrei', 21, 'Ошана Раба');
-  if (israel) add('tishrei', 22, 'Шмини Ацерет и Симхат Тора', 'yomtov');
-  else { add('tishrei', 22, 'Шмини Ацерет', 'yomtov');add('tishrei', 23, 'Симхат Тора', 'yomtov'); }
-  for (let day = 1; day <= 8; day++) list.push({rd:fromHebrew(year, 'kislev', 25) + day - 1, name:`Ханука: ${day}-я свеча`, kind:'holiday'});
-  fast('tevet', 10, 'Пост 10 тевета');
-  add('shevat', 15, 'Ту би-Шват', 'minor');
-  if (isLeapYear(year)) add('adar1', 14, 'Пурим Катан', 'minor');
+  add('tishrei', 1, tk('Рош ха-Шана'), 'yomtov');add('tishrei', 2, tk('Рош ха-Шана'), 'yomtov');
+  fast('tishrei', 3, tk('Пост Гедальи'));
+  add('tishrei', 10, tk('Йом Кипур'), 'yomtov');
+  add('tishrei', 15, tk('Суккот'), 'yomtov');
+  if (!israel) add('tishrei', 16, tk('Суккот'), 'yomtov');
+  for (let day = israel ? 16 : 17; day <= 20; day++) add('tishrei', day, tk('Холь ха-моэд Суккот'));
+  add('tishrei', 21, tk('Ошана Раба'));
+  if (israel) add('tishrei', 22, tk('Шмини Ацерет и Симхат Тора'), 'yomtov');
+  else { add('tishrei', 22, tk('Шмини Ацерет'), 'yomtov');add('tishrei', 23, tk('Симхат Тора'), 'yomtov'); }
+  for (let day = 1; day <= 8; day++) list.push({rd:fromHebrew(year, 'kislev', 25) + day - 1, name:`Ханука: ${day}-я свеча` /* hebrewName() translates it */, kind:'holiday'});
+  fast('tevet', 10, tk('Пост 10 тевета'));
+  add('shevat', 15, tk('Ту би-Шват'), 'minor');
+  if (isLeapYear(year)) add('adar1', 14, tk('Пурим Катан'), 'minor');
   { // the Fast of Esther moves back to Thursday, not forward
     let rd = fromHebrew(year, 'adar', 13);
     if (weekday(rd) === SHABBAT) rd -= 2;
-    list.push({rd, name:'Пост Эстер', kind:'fast'});
+    list.push({rd, name:tk('Пост Эстер'), kind:'fast'});
   }
-  add('adar', 14, 'Пурим');add('adar', 15, 'Шушан Пурим', 'minor');
-  add('nisan', 15, 'Песах', 'yomtov');
-  if (!israel) add('nisan', 16, 'Песах', 'yomtov');
-  for (let day = israel ? 16 : 17; day <= 20; day++) add('nisan', day, 'Холь ха-моэд Песах');
-  add('nisan', 21, 'Песах: седьмой день', 'yomtov');
-  if (!israel) add('nisan', 22, 'Песах: восьмой день', 'yomtov');
-  add('iyar', 18, 'Лаг ба-Омер', 'minor');
-  add('sivan', 6, 'Шавуот', 'yomtov');
-  if (!israel) add('sivan', 7, 'Шавуот', 'yomtov');
-  fast('tammuz', 17, 'Пост 17 тамуза');
-  fast('av', 9, 'Тиша бе-Ав');
-  add('av', 15, 'Ту бе-Ав', 'minor');
-  add('elul', 29, 'Канун Рош ха-Шана', 'minor');
+  add('adar', 14, tk('Пурим'));add('adar', 15, tk('Шушан Пурим'), 'minor');
+  add('nisan', 15, tk('Песах'), 'yomtov');
+  if (!israel) add('nisan', 16, tk('Песах'), 'yomtov');
+  for (let day = israel ? 16 : 17; day <= 20; day++) add('nisan', day, tk('Холь ха-моэд Песах'));
+  add('nisan', 21, tk('Песах: седьмой день'), 'yomtov');
+  if (!israel) add('nisan', 22, tk('Песах: восьмой день'), 'yomtov');
+  add('iyar', 18, tk('Лаг ба-Омер'), 'minor');
+  add('sivan', 6, tk('Шавуот'), 'yomtov');
+  if (!israel) add('sivan', 7, tk('Шавуот'), 'yomtov');
+  fast('tammuz', 17, tk('Пост 17 тамуза'));
+  fast('av', 9, tk('Тиша бе-Ав'));
+  add('av', 15, tk('Ту бе-Ав'), 'minor');
+  add('elul', 29, tk('Канун Рош ха-Шана'), 'minor');
   // Rosh Chodesh: the 30th of a full month and the 1st of the next (not for Tishrei).
   const months = monthsOf(year);
   let rd = newYear(year);
   months.forEach((item, index) => {
     if (index) {
-      const name = 'Рош Ходеш ' + MONTHS[item.month].ru;
+      const name = 'Рош Ходеш ' + MONTHS[item.month].ru; // hebrewName() translates it
       if (months[index - 1].days === 30) list.push({rd:rd - 1, name, kind:'roshchodesh'});
       list.push({rd, name, kind:'roshchodesh'});
     }
@@ -184,24 +185,24 @@ function festival(rd, israel) {
 
 // ---- Weekly Torah portion ----------------------------------------------------------------------
 export const PARASHOT = [
-  ['Берешит', 'בראשית'], ['Ноах', 'נח'], ['Лех-Леха', 'לך לך'], ['Вайера', 'וירא'], ['Хаей Сара', 'חיי שרה'],
-  ['Толдот', 'תולדות'], ['Вайеце', 'ויצא'], ['Вайишлах', 'וישלח'], ['Вайешев', 'וישב'], ['Микец', 'מקץ'],
-  ['Вайигаш', 'ויגש'], ['Вайехи', 'ויחי'], ['Шмот', 'שמות'], ['Ваэра', 'וארא'], ['Бо', 'בא'],
-  ['Бешалах', 'בשלח'], ['Итро', 'יתרו'], ['Мишпатим', 'משפטים'], ['Трума', 'תרומה'], ['Тецаве', 'תצוה'],
-  ['Ки Тиса', 'כי תשא'], ['Вайакгель', 'ויקהל'], ['Пкудей', 'פקודי'], ['Вайикра', 'ויקרא'], ['Цав', 'צו'],
-  ['Шмини', 'שמיני'], ['Тазриа', 'תזריע'], ['Мецора', 'מצורע'], ['Ахарей Мот', 'אחרי מות'], ['Кдошим', 'קדושים'],
-  ['Эмор', 'אמור'], ['Бегар', 'בהר'], ['Бехукотай', 'בחוקתי'], ['Бемидбар', 'במדבר'], ['Насо', 'נשא'],
-  ['Беаалотха', 'בהעלתך'], ['Шлах', 'שלח'], ['Корах', 'קרח'], ['Хукат', 'חקת'], ['Балак', 'בלק'],
-  ['Пинхас', 'פינחס'], ['Матот', 'מטות'], ['Масэй', 'מסעי'], ['Дварим', 'דברים'], ['Ваэтханан', 'ואתחנן'],
-  ['Экев', 'עקב'], ['Реэ', 'ראה'], ['Шофтим', 'שופטים'], ['Ки Теце', 'כי תצא'], ['Ки Таво', 'כי תבוא'],
-  ['Ницавим', 'נצבים'], ['Вайелех', 'וילך'], ['Аазину', 'האזינו'],
+  [tk('Берешит'), 'בראשית'], [tk('Ноах'), 'נח'], [tk('Лех-Леха'), 'לך לך'], [tk('Вайера'), 'וירא'], [tk('Хаей Сара'), 'חיי שרה'],
+  [tk('Толдот'), 'תולדות'], [tk('Вайеце'), 'ויצא'], [tk('Вайишлах'), 'וישלח'], [tk('Вайешев'), 'וישב'], [tk('Микец'), 'מקץ'],
+  [tk('Вайигаш'), 'ויגש'], [tk('Вайехи'), 'ויחי'], [tk('Шмот'), 'שמות'], [tk('Ваэра'), 'וארא'], [tk('Бо'), 'בא'],
+  [tk('Бешалах'), 'בשלח'], [tk('Итро'), 'יתרו'], [tk('Мишпатим'), 'משפטים'], [tk('Трума'), 'תרומה'], [tk('Тецаве'), 'תצוה'],
+  [tk('Ки Тиса'), 'כי תשא'], [tk('Вайакгель'), 'ויקהל'], [tk('Пкудей'), 'פקודי'], [tk('Вайикра'), 'ויקרא'], [tk('Цав'), 'צו'],
+  [tk('Шмини'), 'שמיני'], [tk('Тазриа'), 'תזריע'], [tk('Мецора'), 'מצורע'], [tk('Ахарей Мот'), 'אחרי מות'], [tk('Кдошим'), 'קדושים'],
+  [tk('Эмор'), 'אמור'], [tk('Бегар'), 'בהר'], [tk('Бехукотай'), 'בחוקתי'], [tk('Бемидбар'), 'במדבר'], [tk('Насо'), 'נשא'],
+  [tk('Беаалотха'), 'בהעלתך'], [tk('Шлах'), 'שלח'], [tk('Корах'), 'קרח'], [tk('Хукат'), 'חקת'], [tk('Балак'), 'בלק'],
+  [tk('Пинхас'), 'פינחס'], [tk('Матот'), 'מטות'], [tk('Масэй'), 'מסעי'], [tk('Дварим'), 'דברים'], [tk('Ваэтханан'), 'ואתחנן'],
+  [tk('Экев'), 'עקב'], [tk('Реэ'), 'ראה'], [tk('Шофтим'), 'שופטים'], [tk('Ки Теце'), 'כי תצא'], [tk('Ки Таво'), 'כי תבוא'],
+  [tk('Ницавим'), 'נצבים'], [tk('Вайелех'), 'וילך'], [tk('Аазину'), 'האזינו'],
 ];
 const VAYAKHEL = 21, TAZRIA = 26, ACHAREI = 28, BEHAR = 31, CHUKAT = 38, MATOT = 41, NITZAVIM = 50;
 
 /** Gives `parts` (lists of portion numbers) to `slots` (fixed days), joining pairs from `pairs` in that order. */
 function fill(out, first, last, slots, pairs) {
   const join = new Set(pairs.slice(0, last - first + 1 - slots.length));
-  if (slots.length > last - first + 1 || join.size < last - first + 1 - slots.length) throw new Error(`Не удалось разложить главы ${first}–${last}`);
+  if (slots.length > last - first + 1 || join.size < last - first + 1 - slots.length) throw new Error(t('Не удалось разложить главы {first}–{last}', {first, last}));
   let index = first;
   for (const rd of slots) {
     const portion = join.has(index) ? [index, index + 1] : [index];
@@ -247,7 +248,7 @@ function cycle(year, israel) {
 export function parashaFor(rd, israel = false) {
   const shabbat = rd + (SHABBAT - weekday(rd));
   if (festival(shabbat, israel)) {
-    const name = holidaysOn(shabbat, israel).find(item => item.kind === 'yomtov' || item.name.startsWith('Холь'))?.name ?? 'Праздник';
+    const name = holidaysOn(shabbat, israel).find(item => item.kind === 'yomtov' || item.name.startsWith('Холь'))?.name ?? tk('Праздник');
     return {rd:shabbat, festival:name.replace(/:.*$/, '')};
   }
   const {year} = toHebrew(shabbat);
@@ -318,4 +319,18 @@ export function hebrewDay(now, place) {
   const civil = rdFromDate(now);
   const time = sunset(civil, PLACES[place] ?? PLACES[DEFAULT_PLACE]);
   return {rd:time !== null && now.getTime() >= time ? civil + 1 : civil, civil, sunset:time};
+}
+
+/**
+ * A holiday or portion name from this module in the interface language. The names above stay in Russian:
+ * the rest of the code compares them (Холь ха-моэд, Рош Ходеш…), so they are translated only when shown.
+ */
+export function hebrewName(name) {
+  const candle = /^Ханука: (\d+)-я свеча$/.exec(name);
+  if (candle) return t('Ханука: {n}-я свеча', {n: candle[1]});
+  const month = /^Рош Ходеш (.+)$/.exec(name);
+  if (month) return t('Рош Ходеш {month}', {month: t(month[1])});
+  const shabbat = /^Шаббат (.+)$/.exec(name);
+  if (shabbat) return t('Шаббат {name}', {name: hebrewName(shabbat[1])});
+  return name.split(' — ').map(part => t(part)).join(' — ');
 }

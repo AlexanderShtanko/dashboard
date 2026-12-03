@@ -1,5 +1,6 @@
 // Pure helpers for the weather widget: reading Open-Meteo answers and wording them. No DOM, no network.
 // Data format v1: {place:null | {name,region,lat,lon}}. The forecast itself is never saved with the board.
+import {t,tk} from '../core/i18n.js';
 
 export const isPlace = place => !!place && typeof place === 'object' &&
   typeof place.name === 'string' && place.name.length >= 1 && place.name.length <= 80 &&
@@ -9,29 +10,29 @@ export const isWeather = data => !!data && (data.place === null || isPlace(data.
 
 // WMO weather codes, as Open-Meteo returns them.
 const CODES = [
-  [[0], 'Ясно', 'sun'], [[1], 'Малооблачно', 'partly'], [[2], 'Переменная облачность', 'partly'], [[3], 'Пасмурно', 'cloud'],
-  [[45, 48], 'Туман', 'fog'], [[51, 53, 55], 'Морось', 'drizzle'], [[56, 57], 'Ледяная морось', 'drizzle'],
-  [[61], 'Небольшой дождь', 'rain'], [[63], 'Дождь', 'rain'], [[65], 'Сильный дождь', 'rain'], [[66, 67], 'Ледяной дождь', 'rain'],
-  [[71], 'Небольшой снег', 'snow'], [[73], 'Снег', 'snow'], [[75], 'Сильный снег', 'snow'], [[77], 'Снежная крупа', 'snow'],
-  [[80, 81], 'Ливень', 'rain'], [[82], 'Сильный ливень', 'rain'], [[85, 86], 'Снегопад', 'snow'],
-  [[95], 'Гроза', 'thunder'], [[96, 99], 'Гроза с градом', 'thunder'],
+  [[0], tk('Ясно'), 'sun'], [[1], tk('Малооблачно'), 'partly'], [[2], tk('Переменная облачность'), 'partly'], [[3], tk('Пасмурно'), 'cloud'],
+  [[45, 48], tk('Туман'), 'fog'], [[51, 53, 55], tk('Морось'), 'drizzle'], [[56, 57], tk('Ледяная морось'), 'drizzle'],
+  [[61], tk('Небольшой дождь'), 'rain'], [[63], tk('Дождь'), 'rain'], [[65], tk('Сильный дождь'), 'rain'], [[66, 67], tk('Ледяной дождь'), 'rain'],
+  [[71], tk('Небольшой снег'), 'snow'], [[73], tk('Снег'), 'snow'], [[75], tk('Сильный снег'), 'snow'], [[77], tk('Снежная крупа'), 'snow'],
+  [[80, 81], tk('Ливень'), 'rain'], [[82], tk('Сильный ливень'), 'rain'], [[85, 86], tk('Снегопад'), 'snow'],
+  [[95], tk('Гроза'), 'thunder'], [[96, 99], tk('Гроза с градом'), 'thunder'],
 ];
 /** Words and an icon name for a weather code. Clear nights get a moon. */
 export function describe(code, isDay = true) {
   const found = CODES.find(([codes]) => codes.includes(code));
-  if (!found) return {text:'Нет данных', icon:'cloud'};
-  return {text:found[1], icon:found[2] === 'sun' && !isDay ? 'moon' : found[2]};
+  if (!found) return {text:t('Нет данных'), icon:'cloud'};
+  return {text:t(found[1]), icon:found[2] === 'sun' && !isDay ? 'moon' : found[2]};
 }
 /** "+3°", "−12°", "0°". */
 export function temperature(value) {
   const rounded = Math.round(value);
   return (rounded > 0 ? '+' : rounded < 0 ? '−' : '') + Math.abs(rounded) + '°';
 }
-const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const WEEKDAYS = [tk('вс'), tk('пн'), tk('вт'), tk('ср'), tk('чт'), tk('пт'), tk('сб')];
 /** "Сегодня", "Завтра", then short weekdays. Dates are YYYY-MM-DD in the place's own time zone. */
 export function dayLabel(date, today) {
   const diff = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
-  return diff === 0 ? 'Сегодня' : diff === 1 ? 'Завтра' : WEEKDAYS[new Date(date + 'T00:00:00Z').getUTCDay()];
+  return diff === 0 ? t('Сегодня') : diff === 1 ? t('Завтра') : t(WEEKDAYS[new Date(date + 'T00:00:00Z').getUTCDay()]);
 }
 
 const isDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -40,7 +41,7 @@ const num = value => (Number.isFinite(value) ? value : null);
 export function parseForecast(json) {
   const current = json?.current, daily = json?.daily;
   if (!current || !Number.isFinite(current.temperature_2m) || !Number.isFinite(current.weather_code) || !Array.isArray(daily?.time)) {
-    throw new Error('Не удалось прочитать прогноз.');
+    throw new Error(t('Не удалось прочитать прогноз.'));
   }
   const days = daily.time.map((date, index) => ({date, code:daily.weather_code?.[index], max:daily.temperature_2m_max?.[index],
     min:daily.temperature_2m_min?.[index], rain:num(daily.precipitation_probability_max?.[index])}))

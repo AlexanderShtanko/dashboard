@@ -1,3 +1,4 @@
+import {t,tk} from '../core/i18n.js';
 // Pure helpers for the scrum board widget (tests/kanban.test.mjs).
 // Data format v1: {columns:[{id,title,cards:[{id,text,color?}]}]}; color is a card colour key from core/colors.js. Every helper returns new data and
 // returns the same object when nothing changes, so callers can skip a save.
@@ -6,9 +7,9 @@ export const MAX_COLUMNS=12;
 export const MAX_CARDS=500;
 export const MAX_CARD_LENGTH=1000;
 export const MAX_COLUMN_TITLE=60;
-export const DEFAULT_COLUMNS=['Нужно сделать','В работе','Готово'];
+export const DEFAULT_COLUMNS=[tk('Нужно сделать'),tk('В работе'),tk('Готово')];
 
-export const createBoard=(makeId=()=>crypto.randomUUID())=>({columns:DEFAULT_COLUMNS.map(title=>({id:makeId(),title,cards:[]}))});
+export const createBoard=(makeId=()=>crypto.randomUUID())=>({columns:DEFAULT_COLUMNS.map(title=>({id:makeId(),title:t(title),cards:[]}))});
 export const cardCount=data=>data.columns.reduce((sum,column)=>sum+column.cards.length,0);
 export const findColumn=(data,id)=>data.columns.find(column=>column.id===id)||null;
 /** {column, columnIndex, index, card} of a card, or null. */
