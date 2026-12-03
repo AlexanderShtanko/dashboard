@@ -203,9 +203,9 @@ function stopStatus(){const toast=$('#status');clearTimeout(statusTimeout);toast
 // A snackbar like in Google apps: a short message and, optionally, one action such as «Отменить».
 function status(text,act){
   const toast=$('#status');clearTimeout(statusTimeout);
+  if(text===QUIET_SAVE){toast.classList.remove('visible','has-action');return;}
   toast.replaceChildren(el('span',{class:'toast-text'},text));
   toast.classList.toggle('has-action',!!act);
-  if(text===QUIET_SAVE){toast.classList.remove('visible');return;}
   if(act)toast.append(el('button',{type:'button',class:'toast-action',onClick:()=>{stopStatus();attempt(act.run);}},act.label||t('Отменить')));
   toast.classList.add('visible');
   if(!store.error)statusTimeout=setTimeout(()=>toast.classList.remove('visible','has-action'),act?7000:4500);
