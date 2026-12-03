@@ -8,6 +8,10 @@ It is plain JavaScript (ES modules) with no build step and no runtime dependenci
 
 **Other features:** English and Russian interface, light and dark themes, card colors and backgrounds, search across all cards (Ctrl + K), PIN protection for single cards, board export and import as JSON, and sync between computers through Chrome sync and Google Drive.
 
+![Cabinet board in the light theme with a patterned background: Google search, clock, tasks, scrum board, note, daily habits, savings and a folder](docs/screenshots/board-light.jpg)
+
+![The same board in the dark theme with the "Space" background](docs/screenshots/board-dark.jpg)
+
 > The detailed developer notes in [`sites/cabinet-board/README.md`](sites/cabinet-board/README.md) are in Russian. This file covers everything you need to run the project yourself.
 
 ## Contents
