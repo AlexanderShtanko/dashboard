@@ -1,7 +1,8 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {isHebrewCalendar, rdFromDate, dateFromRd, weekday, toHebrew, monthDays, shiftMonth, monthTitle,
-  dateText, hebrewDateText, gematria, holidaysOf, holidaysOn, parashaFor, SHABBAT, PLACES, placeOf, hebrewDay} from './hebrew-data.js';
+  dateText, hebrewDateText, gematria, holidaysOf, holidaysOn, parashaFor, SHABBAT, PLACES, placeOf, hebrewDay, hebrewName} from './hebrew-data.js';
+import {t, tk, plural, formatter, locale, capitalize} from '../core/i18n.js';
 import {CITIES, zoneLabel} from './clock-data.js';
 
 // Hebrew calendar: today's Hebrew date and this week's Torah portion on the card,
@@ -9,27 +10,28 @@ import {CITIES, zoneLabel} from './clock-data.js';
 // All dates are computed in the browser, nothing is requested from the network.
 // The Hebrew day starts at sunset in the chosen city (by default the device's time zone).
 
-const civilLong = new Intl.DateTimeFormat('ru', {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'});
-const civilShort = new Intl.DateTimeFormat('ru', {day:'numeric', month:'long', timeZone:'UTC'});
-const civilMonth = new Intl.DateTimeFormat('ru', {month:'long', timeZone:'UTC'});
-const civilYear = new Intl.DateTimeFormat('ru', {year:'numeric', timeZone:'UTC'});
+const civilLongF = formatter(lang => new Intl.DateTimeFormat(lang, {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'}));
+const civilShortF = formatter(lang => new Intl.DateTimeFormat(lang, {day:'numeric', month:'long', timeZone:'UTC'}));
+const civilMonthF = formatter(lang => new Intl.DateTimeFormat(lang, {month:'long', timeZone:'UTC'}));
+const civilYearF = formatter(lang => new Intl.DateTimeFormat(lang, {year:'numeric', timeZone:'UTC'}));
+const timeFormatF = formatter(lang => new Intl.DateTimeFormat(lang, {hour:'2-digit', minute:'2-digit'}));
+const civilLong = {format: date => civilLongF().format(date)}, civilShort = {format: date => civilShortF().format(date)};
+const civilMonth = {format: date => civilMonthF().format(date)}, civilYear = {format: date => civilYearF().format(date)};
+const timeFormat = {format: date => timeFormatF().format(date)};
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const timeFormat = new Intl.DateTimeFormat('ru', {hour:'2-digit', minute:'2-digit'});
 /** The Hebrew day now: {rd, civil, sunset}, rd being the next civil day once the sun has set. */
 const currentDay = ctx => hebrewDay(new Date(), placeOf(ctx.latest().data, localZone()));
 const cityName = ctx => zoneLabel(placeOf(ctx.latest().data, localZone()));
 function sunsetText(ctx, {rd, civil, sunset}) {
   if (sunset === null) return '';
   const time = timeFormat.format(new Date(sunset));
-  return rd === civil ? `Закат в ${time} (${cityName(ctx)}) — с ним начнётся новый день` : `После заката в ${time} — уже новый день`;
+  return rd === civil ? t('Закат в {time} ({city})', {time, city: cityName(ctx)}) : t('После заката в {time}', {time});
 }
-const capitalize = text => text.charAt(0).toLocaleUpperCase('ru') + text.slice(1);
 const baseName = name => name.replace(/:.*$/, '');
 const inDays = count => {
-  if (count === 1) return 'завтра';
-  if (count === 2) return 'послезавтра';
-  const mod10 = count % 10, mod100 = count % 100;
-  return `через ${count} ` + (mod10 === 1 && mod100 !== 11 ? 'день' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'дня' : 'дней');
+  if (count === 1) return t('завтра');
+  if (count === 2) return t('послезавтра');
+  return t('через {n} {days}', {n: count, days: plural(count, 'день|дня|дней')});
 };
 
 /** Holidays of today and the next one coming (Rosh Chodesh and minor dates are left out of "next"). */
@@ -42,13 +44,13 @@ function nextHoliday(rd, israel) {
 
 function portionBlock(rd, israel, {screen = false} = {}) {
   const reading = parashaFor(rd, israel);
-  const when = reading.rd === rd ? 'Сегодня, шаббат' : 'Шаббат, ' + civilShort.format(dateFromRd(reading.rd));
+  const when = reading.rd === rd ? t('Сегодня, шаббат') : t('Шаббат, {date}', {date: civilShort.format(dateFromRd(reading.rd))});
   return el('div', {class:'hebrew-portion'},
-    el('span', {class:'hebrew-label'}, screen ? 'Недельная глава' : 'Глава недели'),
+    el('span', {class:'hebrew-label'}, screen ? t('Недельная глава') : t('Глава недели')),
     reading.festival
-      ? el('strong', {class:'hebrew-portion-name'}, reading.festival)
-      : el('strong', {class:'hebrew-portion-name'}, reading.name, el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, reading.he)),
-    el('span', {class:'hebrew-muted'}, reading.festival ? when + ' — праздничное чтение' : when));
+      ? el('strong', {class:'hebrew-portion-name'}, hebrewName(reading.festival))
+      : el('strong', {class:'hebrew-portion-name'}, hebrewName(reading.name), el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, reading.he)),
+    el('span', {class:'hebrew-muted'}, reading.festival ? when + ' — ' + t('праздничное чтение') : when));
 }
 
 /** Re-renders when the Hebrew day changes at sunset (checked every 30 s and when the tab comes back). */
@@ -71,9 +73,9 @@ function card(ctx) {
         el('strong', {class:'hebrew-date'}, dateText(date).replace(/ \d+$/, '')),
         el('span', {class:'hebrew-muted'}, date.year + ' · ', el('span', {lang:'he', dir:'rtl'}, hebrewDateText(date))),
         now.sunset !== null ? el('span', {class:'hebrew-muted hebrew-sunset'}, sunsetText(ctx, now)) : null),
-      holidays.length ? el('div', {class:'hebrew-chips'}, holidays.map(name => el('span', {class:'hebrew-chip'}, name))) : null,
+      holidays.length ? el('div', {class:'hebrew-chips'}, holidays.map(name => el('span', {class:'hebrew-chip'}, hebrewName(name)))) : null,
       portionBlock(rd, israel),
-      next ? el('p', {class:'hebrew-next hebrew-muted'}, `${baseName(next.name)} — ${inDays(next.rd - rd)}`) : null].filter(Boolean));
+      next ? el('p', {class:'hebrew-next hebrew-muted'}, `${hebrewName(baseName(next.name))} — ${inDays(next.rd - rd)}`) : null].filter(Boolean));
   }
   render();
   return {element, dispose:watchDay(ctx, render)};
@@ -98,18 +100,18 @@ function screen(ctx) {
       : capitalize(civilMonth.format(firstCivil)) + (sameYear ? '' : ' ' + civilYear.format(firstCivil)) + ' — ' + civilMonth.format(lastCivil) + ' ' + civilYear.format(lastCivil);
     const isCurrent = shown.year === current.year && shown.month === current.month;
 
-    const grid = el('div', {class:'hebrew-grid', role:'grid', 'aria-label':'Календарь: ' + monthTitle(shown)});
-    for (const label of ['вс','пн','вт','ср','чт','пт','сб'])
-      grid.append(el('span', {class:'hebrew-weekday' + (label === 'сб' ? ' is-shabbat' : ''), 'aria-hidden':'true'}, label));
+    const grid = el('div', {class:'hebrew-grid', role:'grid', 'aria-label':t('Календарь: {month}', {month: monthTitle(shown)})});
+    for (const [index, label] of [tk('вс'), tk('пн'), tk('вт'), tk('ср'), tk('чт'), tk('пт'), tk('сб')].entries())
+      grid.append(el('span', {class:'hebrew-weekday' + (index === 6 ? ' is-shabbat' : ''), 'aria-hidden':'true'}, t(label)));
     for (const {rd:day, day:number} of days) {
       const items = byDay.get(day) ?? [];
       const main = items.find(item => item.kind !== 'roshchodesh') ?? items[0];
       const shabbat = weekday(day) === SHABBAT;
       const reading = shabbat ? parashaFor(day, israel) : null;
-      const caption = main ? baseName(main.name).replace('Холь ха-моэд ', 'Х. ха-моэд ').replace(/^Рош Ходеш .*/, 'Рош Ходеш') : reading && !reading.festival ? reading.name : '';
+      const caption = hebrewName(main ? baseName(main.name).replace('Холь ха-моэд ', 'Х. ха-моэд ').replace(/^Рош Ходеш .*/, 'Рош Ходеш') : reading && !reading.festival ? reading.name : '');
       const civil = dateFromRd(day);
       const kind = main?.kind ?? '';
-      const title = [civilLong.format(civil), ...items.map(item => item.name), reading && !reading.festival ? 'Глава: ' + reading.name : ''].filter(Boolean).join('\n');
+      const title = [civilLong.format(civil), ...items.map(item => hebrewName(item.name)), reading && !reading.festival ? t('Глава: {name}', {name: hebrewName(reading.name)}) : ''].filter(Boolean).join('\n');
       const cell = el('div', {role:'gridcell', title,
         class:'hebrew-day' + (shabbat ? ' is-shabbat' : '') + (kind ? ' is-' + kind : '') + (day === rd ? ' is-today' : ''),
         'aria-current':day === rd ? 'date' : null, 'aria-label':`${number} ${dateText(toHebrew(day)).split(' ')[1]}, ${title.replaceAll('\n', ', ')}`},
@@ -142,42 +144,42 @@ function screen(ctx) {
     };
     const agenda = el('ul', {class:'hebrew-agenda'}, list.map(item => el('li', {class:'is-' + item.kind},
       el('span', {class:'hebrew-agenda-dot', 'aria-hidden':'true'}),
-      el('span', {class:'hebrew-agenda-name'}, item.name, item.he ? el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, item.he) : null),
+      el('span', {class:'hebrew-agenda-name'}, hebrewName(item.name), item.he ? el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, item.he) : null),
       el('span', {class:'hebrew-muted'}, span(item)))));
 
     const israelBox = el('input', {type:'checkbox', class:'task-check', checked:israel,
       onChange:() => { ctx.update({...ctx.latest().data, israel:israelBox.checked}, {render:false});render(); }});
     const device = PLACES[localZone()] ? localZone() : null;
-    const city = el('select', {class:'hebrew-city-select', 'aria-label':'Город для времени заката',
+    const city = el('select', {class:'hebrew-city-select', 'aria-label':t('Город для времени заката'),
       onChange:() => {
         const {city:_, ...data} = ctx.latest().data;
         ctx.update(city.value ? {...data, city:city.value} : data, {render:false});render();
       }},
-      el('option', {value:''}, device ? `Как на устройстве: ${zoneLabel(device)}` : `По умолчанию: ${zoneLabel(placeOf({}, ''))}`),
-      [...CITIES].filter(([tz]) => PLACES[tz]).sort((a, b) => a[1].localeCompare(b[1], 'ru'))
+      el('option', {value:''}, device ? t('Как на устройстве: {city}', {city: zoneLabel(device)}) : t('По умолчанию: {city}', {city: zoneLabel(placeOf({}, ''))})),
+      [...CITIES].filter(([tz]) => PLACES[tz]).map(([tz, label]) => [tz, t(label)]).sort((a, b) => a[1].localeCompare(b[1], locale()))
         .map(([tz, label]) => el('option', {value:tz}, label)));
     city.value = PLACES[ctx.latest().data.city] ? ctx.latest().data.city : '';
     root.replaceChildren(...[
       el('div', {class:'hebrew-head'},
         el('div', {class:'hebrew-today'},
           el('strong', {class:'hebrew-date'}, dateText(current)),
-          el('span', {class:'hebrew-muted'}, capitalize(civilLong.format(dateFromRd(now.civil))) + (rd === now.civil ? '' : ', вечер') + ' · ', el('span', {lang:'he', dir:'rtl'}, hebrewDateText(current))),
+          el('span', {class:'hebrew-muted'}, capitalize(civilLong.format(dateFromRd(now.civil))) + (rd === now.civil ? '' : ', ' + t('вечер')) + ' · ', el('span', {lang:'he', dir:'rtl'}, hebrewDateText(current))),
           now.sunset !== null ? el('span', {class:'hebrew-muted hebrew-sunset'}, sunsetText(ctx, now)) : null),
         portionBlock(rd, israel, {screen:true})),
       el('section', {class:'hebrew-month'},
         el('div', {class:'hebrew-month-controls'},
-          el('button', {type:'button', class:'icon-button', 'aria-label':'Предыдущий месяц', title:'Предыдущий месяц', onClick:() => move(-1)}, icon('chevron-left')),
+          el('button', {type:'button', class:'icon-button', 'aria-label':t('Предыдущий месяц'), title:t('Предыдущий месяц'), onClick:() => move(-1)}, icon('chevron-left')),
           el('div', {class:'hebrew-month-label'}, el('strong', {}, monthTitle(shown)), el('span', {class:'hebrew-muted'}, range)),
-          el('button', {type:'button', class:'icon-button', 'aria-label':'Следующий месяц', title:'Следующий месяц', onClick:() => move(1)}, icon('chevron-right')),
-          el('button', {type:'button', class:'text-button hebrew-now', disabled:isCurrent, onClick:() => { shown = {year:current.year, month:current.month};render(); }}, 'Сегодня')),
+          el('button', {type:'button', class:'icon-button', 'aria-label':t('Следующий месяц'), title:t('Следующий месяц'), onClick:() => move(1)}, icon('chevron-right')),
+          el('button', {type:'button', class:'text-button hebrew-now', disabled:isCurrent, onClick:() => { shown = {year:current.year, month:current.month};render(); }}, t('Сегодня'))),
         grid,
-        list.length ? el('h2', {}, 'В этом месяце') : null,
+        list.length ? el('h2', {}, t('В этом месяце')) : null,
         agenda),
       el('section', {class:'hebrew-settings'},
-        el('h2', {}, 'Настройки'),
-        el('label', {class:'hebrew-city'}, el('span', {}, 'Закат по городу'), city),
-        el('label', {class:'clock-option'}, israelBox, el('span', {}, 'Главы Торы — как читают в Израиле')),
-        el('p', {class:'hebrew-muted hebrew-note'}, 'Еврейский день начинается с заходом солнца: после заката здесь уже следующая дата, а в пятницу вечером — шаббат.'))].filter(Boolean));
+        el('h2', {}, t('Настройки')),
+        el('label', {class:'hebrew-city'}, el('span', {}, t('Закат по городу')), city),
+        el('label', {class:'clock-option'}, israelBox, el('span', {}, t('Главы Торы — как читают в Израиле')))
+        )].filter(Boolean));
   }
   render();
   root.addEventListener('keydown', event => {
@@ -189,8 +191,8 @@ function screen(ctx) {
 }
 
 export const hebrew = {
-  type:'hebrew', version:1, title:'Еврейский календарь',
-  description:'Сегодняшняя дата по еврейскому календарю и недельная глава Торы, а на отдельном экране — календарь на месяц.',
+  type:'hebrew', version:1, title:tk('Еврейский календарь'),
+  description:tk('Еврейская дата, недельная глава Торы и календарь на месяц.'),
   icon:'hebrew', size:{w:300,h:280},
   createData:() => ({israel:false}),
   validate:isHebrewCalendar,

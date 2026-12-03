@@ -1,22 +1,23 @@
 // Pure helpers for the clock widget: time zones, labels and formatting. No DOM here.
 // Data format v1: {seconds:boolean, zones:[{tz,label}]}. The big clock is always the device's own time.
+import {t,tk,locale,capitalize} from '../core/i18n.js';
 export const MAX_ZONES = 6;
 
 /** Cities offered when adding a clock. Any other valid IANA zone ("Asia/Almaty") is accepted too. */
 export const CITIES = [
-  ['Europe/Kaliningrad','Калининград'],['Europe/Moscow','Москва'],['Europe/Samara','Самара'],['Asia/Yekaterinburg','Екатеринбург'],
-  ['Asia/Omsk','Омск'],['Asia/Novosibirsk','Новосибирск'],['Asia/Krasnoyarsk','Красноярск'],['Asia/Irkutsk','Иркутск'],
-  ['Asia/Yakutsk','Якутск'],['Asia/Vladivostok','Владивосток'],['Asia/Kamchatka','Петропавловск-Камчатский'],
-  ['Europe/Minsk','Минск'],['Europe/Kyiv','Киев'],['Asia/Almaty','Алматы'],['Asia/Tashkent','Ташкент'],['Asia/Tbilisi','Тбилиси'],
-  ['Asia/Yerevan','Ереван'],['Asia/Baku','Баку'],['Europe/Istanbul','Стамбул'],['Asia/Nicosia','Никосия'],['Europe/Athens','Афины'],
-  ['Europe/Helsinki','Хельсинки'],['Europe/Warsaw','Варшава'],['Europe/Berlin','Берлин'],['Europe/Prague','Прага'],['Europe/Vienna','Вена'],
-  ['Europe/Rome','Рим'],['Europe/Paris','Париж'],['Europe/Amsterdam','Амстердам'],['Europe/Madrid','Мадрид'],['Europe/Belgrade','Белград'],
-  ['Europe/Lisbon','Лиссабон'],['Europe/London','Лондон'],['Asia/Jerusalem','Тель-Авив'],['Asia/Dubai','Дубай'],['Asia/Kolkata','Дели'],
-  ['Asia/Bangkok','Бангкок'],['Asia/Singapore','Сингапур'],['Asia/Hong_Kong','Гонконг'],['Asia/Shanghai','Пекин'],['Asia/Seoul','Сеул'],
-  ['Asia/Tokyo','Токио'],['Australia/Sydney','Сидней'],['Pacific/Auckland','Окленд'],['America/Sao_Paulo','Сан-Паулу'],
-  ['America/Argentina/Buenos_Aires','Буэнос-Айрес'],['America/New_York','Нью-Йорк'],['America/Toronto','Торонто'],['America/Chicago','Чикаго'],
-  ['America/Mexico_City','Мехико'],['America/Denver','Денвер'],['America/Los_Angeles','Лос-Анджелес'],['America/Vancouver','Ванкувер'],
-  ['Pacific/Honolulu','Гонолулу'],['UTC','UTC'],
+  ['Europe/Kaliningrad',tk('Калининград')],['Europe/Moscow',tk('Москва')],['Europe/Samara',tk('Самара')],['Asia/Yekaterinburg',tk('Екатеринбург')],
+  ['Asia/Omsk',tk('Омск')],['Asia/Novosibirsk',tk('Новосибирск')],['Asia/Krasnoyarsk',tk('Красноярск')],['Asia/Irkutsk',tk('Иркутск')],
+  ['Asia/Yakutsk',tk('Якутск')],['Asia/Vladivostok',tk('Владивосток')],['Asia/Kamchatka',tk('Петропавловск-Камчатский')],
+  ['Europe/Minsk',tk('Минск')],['Europe/Kyiv',tk('Киев')],['Asia/Almaty',tk('Алматы')],['Asia/Tashkent',tk('Ташкент')],['Asia/Tbilisi',tk('Тбилиси')],
+  ['Asia/Yerevan',tk('Ереван')],['Asia/Baku',tk('Баку')],['Europe/Istanbul',tk('Стамбул')],['Asia/Nicosia',tk('Никосия')],['Europe/Athens',tk('Афины')],
+  ['Europe/Helsinki',tk('Хельсинки')],['Europe/Warsaw',tk('Варшава')],['Europe/Berlin',tk('Берлин')],['Europe/Prague',tk('Прага')],['Europe/Vienna',tk('Вена')],
+  ['Europe/Rome',tk('Рим')],['Europe/Paris',tk('Париж')],['Europe/Amsterdam',tk('Амстердам')],['Europe/Madrid',tk('Мадрид')],['Europe/Belgrade',tk('Белград')],
+  ['Europe/Lisbon',tk('Лиссабон')],['Europe/London',tk('Лондон')],['Asia/Jerusalem',tk('Тель-Авив')],['Asia/Dubai',tk('Дубай')],['Asia/Kolkata',tk('Дели')],
+  ['Asia/Bangkok',tk('Бангкок')],['Asia/Singapore',tk('Сингапур')],['Asia/Hong_Kong',tk('Гонконг')],['Asia/Shanghai',tk('Пекин')],['Asia/Seoul',tk('Сеул')],
+  ['Asia/Tokyo',tk('Токио')],['Australia/Sydney',tk('Сидней')],['Pacific/Auckland',tk('Окленд')],['America/Sao_Paulo',tk('Сан-Паулу')],
+  ['America/Argentina/Buenos_Aires',tk('Буэнос-Айрес')],['America/New_York',tk('Нью-Йорк')],['America/Toronto',tk('Торонто')],['America/Chicago',tk('Чикаго')],
+  ['America/Mexico_City',tk('Мехико')],['America/Denver',tk('Денвер')],['America/Los_Angeles',tk('Лос-Анджелес')],['America/Vancouver',tk('Ванкувер')],
+  ['Pacific/Honolulu',tk('Гонолулу')],['UTC','UTC'],
 ];
 
 export function isTimeZone(tz) {
@@ -29,22 +30,28 @@ export const isClock = data => !!data && typeof data.seconds === 'boolean' && Ar
 const clean = text => String(text ?? '').trim().toLowerCase().replaceAll('ё', 'е');
 /** Label of a zone: the city from the list, otherwise the last part of the IANA name. */
 export function zoneLabel(tz) {
-  return CITIES.find(([zone]) => zone === tz)?.[1] ?? tz.split('/').pop().replaceAll('_', ' ');
+  const city = CITIES.find(([zone]) => zone === tz)?.[1];
+  return city ? t(city) : tz.split('/').pop().replaceAll('_', ' ');
+}
+/** The name of a saved city in the current language; a name the owner typed stays as it is. */
+export function cityName(zone) {
+  return CITIES.some(([tz, label]) => tz === zone.tz && label === zone.label) ? t(zone.label) : zone.label;
 }
 /** Turns what the owner typed ("Токио", "токи", "Asia/Tokyo") into {tz,label}, or null. */
 export function findZone(query) {
   const text = clean(query);
   if (!text) return null;
-  const city = CITIES.find(([, label]) => clean(label) === text) ?? CITIES.find(([, label]) => clean(label).startsWith(text))
+  const names = ([, label]) => [clean(label), clean(t(label))];
+  const city = CITIES.find(item => names(item).includes(text)) ?? CITIES.find(item => names(item).some(name => name.startsWith(text)))
     ?? CITIES.find(([tz]) => clean(tz) === text);
   if (city) return {tz:city[0], label:city[1]};
   const typed = String(query).trim();
   return typed.includes('/') && isTimeZone(typed) ? {tz:typed, label:zoneLabel(typed)} : null;
 }
 export function addZone(data, zone) {
-  if (!isZone(zone)) throw new Error('Не нашли такой город. Выберите его из списка.');
-  if (data.zones.some(item => item.tz === zone.tz)) throw new Error('Этот город уже есть на карточке.');
-  if (data.zones.length >= MAX_ZONES) throw new Error(`На карточке помещается до ${MAX_ZONES} городов.`);
+  if (!isZone(zone)) throw new Error(t('Не нашли такой город. Выберите его из списка.'));
+  if (data.zones.some(item => item.tz === zone.tz)) throw new Error(t('Этот город уже есть на карточке.'));
+  if (data.zones.length >= MAX_ZONES) throw new Error(t('На карточке помещается до {n} городов.', {n: MAX_ZONES}));
   return {...data, zones:[...data.zones, {tz:zone.tz, label:zone.label}]};
 }
 export const removeZone = (data, tz) => ({...data, zones:data.zones.filter(zone => zone.tz !== tz)});
@@ -60,8 +67,7 @@ export function timeText(date, tz, seconds = false) {
   return two(p.hour) + ':' + two(p.minute) + (seconds ? ':' + two(p.second) : '');
 }
 export function dateText(date, tz) {
-  const text = new Intl.DateTimeFormat('ru-RU', {timeZone:tz, weekday:'long', day:'numeric', month:'long'}).format(date);
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return capitalize(new Intl.DateTimeFormat(locale(), {timeZone:tz, weekday:'long', day:'numeric', month:'long'}).format(date));
 }
 /** Minutes a zone is ahead of UTC at this moment. */
 export function offsetMinutes(date, tz) {
@@ -73,9 +79,9 @@ export function differenceText(date, tz, localTz) {
   const diff = offsetMinutes(date, tz) - offsetMinutes(date, localTz);
   const a = parts(date, tz), b = parts(date, localTz);
   const days = Math.round((Date.UTC(a.year, a.month - 1, a.day) - Date.UTC(b.year, b.month - 1, b.day)) / 86400000);
-  const day = days > 0 ? 'завтра' : days < 0 ? 'вчера' : '';
-  if (!diff) return 'то же время';
+  const day = days > 0 ? t('завтра') : days < 0 ? t('вчера') : '';
+  if (!diff) return t('то же время');
   const abs = Math.abs(diff), hours = Math.floor(abs / 60), minutes = abs % 60;
-  const amount = (diff > 0 ? '+' : '−') + (minutes ? `${hours}:${String(minutes).padStart(2, '0')}` : `${hours} ч`);
+  const amount = (diff > 0 ? '+' : '−') + (minutes ? `${hours}:${String(minutes).padStart(2, '0')}` : t('{n} ч', {n: hours}));
   return day ? `${amount}, ${day}` : amount;
 }

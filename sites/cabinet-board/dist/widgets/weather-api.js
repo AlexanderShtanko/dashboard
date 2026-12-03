@@ -1,3 +1,4 @@
+import {t,getLang} from '../core/i18n.js';
 import {isPlace, parseForecast, parsePlaces, placeKey} from './weather-data.js';
 
 // Weather comes from Open-Meteo (open-meteo.com): free, no key, no account.
@@ -32,10 +33,10 @@ function reloadNeeded() {
   const policy = globalThis.chrome?.runtime?.getManifest?.()?.content_security_policy?.extension_pages;
   return !!policy && /connect-src/.test(policy) && !policy.includes('open-meteo.com');
 }
-const reloadError = () => Object.assign(new Error('Обновите расширение на chrome://extensions, чтобы погода заработала.'), {code:'EXTENSION_RELOAD_REQUIRED'});
+const reloadError = () => Object.assign(new Error(t('Обновите расширение на chrome://extensions, чтобы погода заработала.')), {code:'EXTENSION_RELOAD_REQUIRED'});
 
 export function fetchForecast(place, {force = false} = {}) {
-  if (!isPlace(place)) return Promise.reject(new Error('Сначала выберите город.'));
+  if (!isPlace(place)) return Promise.reject(new Error(t('Сначала выберите город.')));
   const cached = cachedForecast(place);
   if (cached?.fresh && !force) return Promise.resolve(cached.forecast);
   if (reloadNeeded()) return Promise.reject(reloadError());
@@ -46,7 +47,7 @@ export function fetchForecast(place, {force = false} = {}) {
       wind_speed_unit:'ms', current:'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m',
       daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'});
     pending.set(key, fetch(url, {...request, signal:AbortSignal.timeout(8000)})
-      .then(response => { if (!response.ok) throw new Error('Сервис погоды сейчас недоступен.'); return response.json(); })
+      .then(response => { if (!response.ok) throw new Error(t('Сервис погоды сейчас недоступен.')); return response.json(); })
       .then(json => { const forecast = parseForecast(json); saveForecast(place, forecast); return forecast; })
       .finally(() => pending.delete(key)));
   }
@@ -57,8 +58,8 @@ export async function searchPlaces(query, {signal} = {}) {
   if (name.length < 2) return [];
   if (reloadNeeded()) throw reloadError();
   const url = new URL(searchUrl);
-  url.search = new URLSearchParams({name, count:'6', language:'ru', format:'json'});
+  url.search = new URLSearchParams({name, count:'6', language:getLang(), format:'json'});
   const response = await fetch(url, {...request, signal:signal ?? AbortSignal.timeout(8000)});
-  if (!response.ok) throw new Error('Поиск городов сейчас недоступен.');
+  if (!response.ok) throw new Error(t('Поиск городов сейчас недоступен.'));
   return parsePlaces(await response.json());
 }

@@ -1,6 +1,7 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {focusState,startFocus,pauseFocus,resetFocus,addMinutes,setLength,clock,focusLabel,PRESETS} from './focus-data.js';
+import {t,tk} from '../core/i18n.js';
 
 // A focus timer you can run straight from the card. The end of a session is shown on the card
 // and announced with a soft chime in the visible tab. Data format v1: {task,minutes,remaining,endsAt}.
@@ -41,17 +42,17 @@ function controls(ctx, paint, {large = false} = {}) {
   const reset = el('button', {type:'button', class:'focus-reset' + (large ? ' button' : ''), 'data-no-card-drag':true,
     onClick:() => save(resetFocus(ctx.latest().data))});
   const plus = el('button', {type:'button', class:'focus-plus' + (large ? ' button' : ''), 'data-no-card-drag':true,
-    'aria-label':'Добавить 5 минут', title:'Добавить 5 минут',
-    onClick:() => save(addMinutes(ctx.latest().data, 5))}, large ? '+5 мин' : '+5');
-  reset.replaceChildren(icon('reset'), large ? 'Сбросить' : '');
-  reset.setAttribute('aria-label', 'Сбросить таймер');reset.title = 'Сбросить';
+    'aria-label':t('Добавить 5 минут'), title:t('Добавить 5 минут'),
+    onClick:() => save(addMinutes(ctx.latest().data, 5))}, large ? t('+5 мин') : '+5');
+  reset.replaceChildren(icon('reset'), large ? t('Сбросить') : '');
+  reset.setAttribute('aria-label', t('Сбросить таймер'));reset.title = t('Сбросить');
   function update(state) {
-    const label = state.running ? 'Пауза' : state.finished ? 'Ещё раз' : state.started ? 'Продолжить' : 'Начать';
+    const label = state.running ? t('Пауза') : state.finished ? t('Ещё раз') : state.started ? t('Продолжить') : t('Начать');
     if (main.dataset.label !== label) {
       main.dataset.label = label;
       main.dataset.state = state.running ? 'pause' : 'play';
       main.replaceChildren(icon(state.running ? 'pause' : 'play'), large ? label : '');
-      main.setAttribute('aria-label', label + (state.running ? ' таймер' : ' фокус-сессию'));
+      main.setAttribute('aria-label', label);
       main.title = label;
     }
     // On the card only two buttons at a time: running → pause and +5; paused or finished → play and reset.
@@ -62,8 +63,8 @@ function controls(ctx, paint, {large = false} = {}) {
 }
 
 export const focus = {
-  type:'focus', version:1, title:'Время для главного',
-  description:'Таймер для одной задачи: запускается прямо с карточки, сигналит в конце.',
+  type:'focus', version:1, title:tk('Время для главного'),
+  description:tk('Таймер для одной задачи, сигналит в конце.'),
   icon:'focus', tone:'sage', size:{w:290,h:240},
   createData:() => ({task:'', minutes:25, remaining:1500, endsAt:null}),
   validate:d => typeof d.task === 'string' && d.task.length <= 500 && Number.isFinite(d.minutes) && d.minutes >= 1 && d.minutes <= 180 && Number.isFinite(d.remaining) && d.remaining >= 0 && d.remaining <= 10800 && (d.endsAt === null || Number.isFinite(d.endsAt)),
@@ -82,7 +83,7 @@ export const focus = {
       const text = clock(state.seconds);
       if (time.textContent !== text) time.textContent = text;
       time.classList.toggle('is-long', text.length > 5);
-      task.textContent = data.task || 'Выбрать одно дело';
+      task.textContent = data.task || t('Выбрать одно дело');
       task.title = data.task || '';
       task.classList.toggle('is-empty', !data.task);
       ring.style.setProperty('--progress', (state.progress * 100).toFixed(2));
@@ -103,7 +104,7 @@ export const focus = {
   },
   renderScreen(ctx) {
     const root = el('div', {class:'focus-layout'});
-    const task = el('input', {class:'focus-task-input', value:ctx.node.data.task, placeholder:'На чём сосредоточиться?', maxlength:500, 'aria-label':'Задача для фокуса'});
+    const task = el('input', {class:'focus-task-input', value:ctx.node.data.task, placeholder:t('На чём сосредоточиться?'), maxlength:500, 'aria-label':t('Задача для фокуса')});
     let debounce;
     const saveTask = () => {
       clearTimeout(debounce);
@@ -114,12 +115,12 @@ export const focus = {
     task.addEventListener('keydown', event => {if (event.key === 'Enter') {saveTask();task.blur();}});
 
     const ring = dial('focus-ring');
-    const timer = el('div', {class:'focus-clock', role:'timer', 'aria-label':'Оставшееся время'});
+    const timer = el('div', {class:'focus-clock', role:'timer', 'aria-label':t('Оставшееся время')});
     const status = el('p', {class:'focus-finished', role:'status'});
     ring.append(el('div', {class:'focus-ring-inner'}, timer, status));
 
-    const custom = el('input', {type:'number', min:1, max:180, class:'focus-custom', 'aria-label':'Своя длительность, минут'});
-    const presets = el('div', {class:'focus-presets', role:'group', 'aria-label':'Длительность'});
+    const custom = el('input', {type:'number', min:1, max:180, class:'focus-custom', 'aria-label':t('Своя длительность, минут')});
+    const presets = el('div', {class:'focus-presets', role:'group', 'aria-label':t('Длительность')});
     const applyLength = minutes => {ctx.update(setLength(ctx.latest().data, minutes), {render:false, silent:true});paint();};
     custom.addEventListener('change', () => {
       const minutes = Math.round(Number(custom.value));
@@ -146,13 +147,13 @@ export const focus = {
       if (key !== presetKey) {
         presetKey = key;
         const locked = state.running || state.started;
-        presets.replaceChildren(el('span', {class:'muted'}, locked ? 'Длительность меняется после сброса' : 'Длительность'),
+        presets.replaceChildren(el('span', {class:'muted'}, t('Длительность')),
           ...PRESETS.map(minutes => el('button', {type:'button', class:'focus-chip', disabled:locked, 'aria-pressed':String(data.minutes === minutes),
-            onClick:() => applyLength(minutes)}, minutes + ' мин')),
-          el('label', {class:'focus-chip focus-chip-custom' + (PRESETS.includes(data.minutes) ? '' : ' is-active')}, custom, el('span', {}, 'мин')));
+            onClick:() => applyLength(minutes)}, t('{n} мин', {n: minutes}))),
+          el('label', {class:'focus-chip focus-chip-custom' + (PRESETS.includes(data.minutes) ? '' : ' is-active')}, custom, el('span', {}, t('мин'))));
         custom.disabled = locked;
         if (document.activeElement !== custom) custom.value = PRESETS.includes(data.minutes) ? '' : data.minutes;
-        custom.placeholder = 'своё';
+        custom.placeholder = t('своё');
       }
       if (previous?.running && state.finished) chime();
       previous = state;

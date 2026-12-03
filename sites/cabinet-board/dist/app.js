@@ -3,7 +3,7 @@ import {BoardStore,KEY} from './core/store.js';
 import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
-import {seed} from './seed.js';
+import {makeSeed} from './seed.js';
 import {createWidgetMenu} from './core/widget-menu.js';
 import {createHoldGesture} from './core/hold-gesture.js';
 import {icon} from './core/icons.js';
@@ -16,14 +16,22 @@ import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {createSnow} from './core/snow.js';
+import {t,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
 const storage=await openStorage([KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
 const cameras=createCameraMemory(storage);
 const snow=createSnow(); // The live snow background; idle unless the board's background is 'snow'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
-const store=new BoardStore(registry,seed,storage);
-storage.onWriteError=message=>{store.error='Не сохранено: '+message;saved();};
+// The language is saved with the board; it is read before the board is built, so even the first board speaks it.
+// A board saved before languages existed is Russian; a brand-new one follows the browser.
+const langOf=(raw,saved)=>raw===null||raw===undefined?browserLang():saved??'ru';
+setLang((()=>{const raw=storage.getItem(KEY);try{return langOf(raw,JSON.parse(raw||'null')?.lang);}catch{return 'ru';}})());
+localizeDom();
+const store=new BoardStore(registry,makeSeed(),storage);
+store.firstLang=getLang(); // Written into the board with its first save, so a new board keeps the language it started in.
+storage.onWriteError=message=>{store.error=t('Не сохранено: {message}',{message});saved();};
 const board=$('#board'),world=$('#world');
 world.addEventListener('animationend',event=>{
   if(!event.target.matches('.widget'))return;
@@ -36,7 +44,7 @@ let confirmAction,hasNavigated=false,inspectorVisible=false,statusTimeout;
 let editingId=null,seenCards=new Set(),suppressClickUntil=0;
 const unlocked=new Set(),externalProtected=new Set();
 const pinDialog=createPinDialog(storage,$('#pin-dialog'),lockCards);
-const lockedTitle='Закрытая карточка';
+const lockedTitle=()=>t('Закрытая карточка');
 const dragExclusions='input,textarea,select,label,[contenteditable],[data-no-card-drag],.widget-options,.card-edit-done,.unlock-card';
 // On the canvas the whole face of a card closed with a PIN is its handle: drag moves it, a click asks for the PIN.
 const canGrab=target=>!target.closest(dragExclusions)||!list&&!!target.closest('.widget.locked-card');
@@ -47,7 +55,7 @@ function requirePin(title,complete,save=false){
   attempt(()=>pinDialog.show(title,save,()=>attempt(complete)));
 }
 function unlockCard(id){
-  requirePin('Открыть карточку',()=>{
+  requirePin(t('Открыть карточку'),()=>{
     for(const node of store.ancestors(id))if(isProtected(node))unlocked.add(node.id);
     if(board.hidden)navigate();
     else {
@@ -71,7 +79,7 @@ function updatePinControls(){
   const canLock=unlocked.size>0;
   $('#pin-lock-all').hidden=!canLock;
   $('#detail-lock').hidden=!canLock;
-  $('#pin-settings-label').textContent=attempt(()=>storage.getItem(PIN_KEY))?'Изменить PIN':'Настроить PIN';
+  $('#pin-settings-label').textContent=attempt(()=>storage.getItem(PIN_KEY))?t('Изменить PIN'):t('Настроить PIN');
 }
 const hold=createHoldGesture({
   activate:(id,pointer)=>{
@@ -79,18 +87,17 @@ const hold=createHoldGesture({
     const frame=all('.widget').find(frame=>frame.dataset.id===id);
     if(list){const button=frame?.querySelector('.widget-options');if(button)cardMenu(button,id);return;}
     // A card closed with a PIN can be carried to a new place, but not opened, resized or edited.
-    if(!lockFor(id))beginEditing(id,{showInspector:false,announce:false});
+    if(!lockFor(id))beginEditing(id,{showInspector:false});
     if(frame)startCardDrag(frame,pointer);
   },
   feedback:(id,active)=>all('.widget').find(frame=>frame.dataset.id===id)?.classList.toggle('holding',active),
 });
-function beginEditing(id,{showInspector=true,announce=true}={}){
+function beginEditing(id,{showInspector=true}={}){
   if(!store.get(id)||lockFor(id))return;
   widgetMenu.close();editingId=selected=id;inspectorVisible=showInspector;highlight();inspect();
   const frame=all('.widget').find(frame=>frame.dataset.id===id);
   frame?.classList.remove('edit-enter');void frame?.offsetWidth;frame?.classList.add('edit-enter');
   frame?.querySelector('[data-drag]')?.focus({preventScroll:true});
-  if(announce)status(coarsePointer()?'Двигай карточку пальцем. Углы меняют размер, круг — поворот. Галочка — готово.':'Углы меняют размер, круг — поворот. Esc или галочка — готово.');
 }
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
 for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
@@ -102,7 +109,7 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(action==='color'){attempt(()=>store.setColor(id,cardColor(value)));return;}
   if(action==='lock'){lockCards(id);return;}
   if(action==='protect'){
-    requirePin('Защитить карточку',()=>{
+    requirePin(t('Защитить карточку'),()=>{
       if(!store.get(id))return;
       unlocked.delete(id);
       store.setProtection(id,true);
@@ -111,7 +118,7 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
     return;
   }
   if(action==='unprotect'){
-    requirePin('Снять защиту PIN',()=>{
+    requirePin(t('Снять защиту PIN'),()=>{
       store.setProtection(id,false);
       if(!externalProtected.has(id))unlocked.delete(id);
       updatePinControls();
@@ -125,7 +132,7 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(action==='settings'){beginEditing(id,{showInspector:!coarsePointer()});return;}
   if(action==='up'||action==='down'){attempt(()=>store.shift(id,action==='up'?-1:1));all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
   // On a widget screen the board is hidden: the copy is offered to open, and a deleted widget leads back.
-  if(route.kind==='widget'&&action==='duplicate'){const copy=attempt(()=>store.duplicate(id));if(copy)status('Копия создана.',{label:'Открыть',run:()=>openNode(copy)});return;}
+  if(route.kind==='widget'&&action==='duplicate'){const copy=attempt(()=>store.duplicate(id));if(copy)status(t('Копия создана.'),{label:t('Открыть'),run:()=>openNode(copy)});return;}
   if(route.kind==='widget'&&action==='delete'){deleteScreen(id);return;}
   const controls={move:'#move',duplicate:'#duplicate',front:'#front',delete:'#delete'};
   if(controls[action])$(controls[action]).click();
@@ -135,8 +142,8 @@ function deleteScreen(id){
   const back=backTarget();
   if(!attempt(()=>{store.remove(id);return true;}))return;
   const mark=store.history.at(-1);selected=null;go(back);
-  status('«'+node.title+'» — удалено.',{label:'Отменить',run:()=>{
-    if(store.history.at(-1)!==mark){status('После удаления были другие изменения. Отмена по шагам — в меню.');return;}
+  status(t('«{title}» — удалено.',{title:node.title}),{label:t('Отменить'),run:()=>{
+    if(store.history.at(-1)!==mark){status(t('После удаления были другие изменения. Отмена по шагам — в меню.'));return;}
     store.undo();openNode(id);
   }});
 }
@@ -149,7 +156,7 @@ function screenMenu(button){
 function outLabel(node){
   const folder=store.get(node.parentId);if(!folder)return '';
   const up=store.get(folder.parentId);
-  return up?'Вынести в «'+up.title+'»':'Вынести на доску';
+  return up?t('Вынести в «{title}»',{title:up.title}):t('Вынести на доску');
 }
 // A card closed with its own PIN may be carried out of an open folder without opening it (carryLocked):
 // only its place changes, and its name is not shown. A card inside a closed folder stays put.
@@ -159,8 +166,9 @@ function moveTo(id,dest,position,{carryLocked=false}={}){
   if(!attempt(()=>{store.move(id,dest,position);return true;}))return false;
   const mark=store.history.at(-1),target=dest?store.get(dest)?.title:null;
   selected=null;finishEditing();if(!board.hidden)renderBoard();
-  status('«'+(closed?lockedTitle:node.title)+'» — '+(target?'теперь в «'+target+'».':'теперь на доске.'),{label:'Отменить',run:()=>{
-    if(store.history.at(-1)!==mark){status('После переноса были другие изменения. Отмена по шагам — в меню.');return;}
+  const title=closed?lockedTitle():node.title;
+  status(target?t('«{title}» — теперь в «{target}».',{title,target}):t('«{title}» — теперь на доске.',{title}),{label:t('Отменить'),run:()=>{
+    if(store.history.at(-1)!==mark){status(t('После переноса были другие изменения. Отмена по шагам — в меню.'));return;}
     store.undo();
   }});
   return true;
@@ -182,21 +190,23 @@ function dropChild(id,clientX,clientY){
 function renameCard(id){
   const node=store.get(id);if(!node)return;
   const input=el('input',{value:node.title,maxlength:160,enterkeyhint:'done',autocomplete:'off'});
-  openDialog({title:'Название карточки',body:[field('Название',input)],submitLabel:'Сохранить',onSubmit:()=>{
-    const title=input.value.trim();if(!title)return 'Введи название.';
+  openDialog({title:t('Название карточки'),body:[field(t('Название'),input)],submitLabel:t('Сохранить'),onSubmit:()=>{
+    const title=input.value.trim();if(!title)return t('Введи название.');
     attempt(()=>store.update(id,{title}));
     if(route.kind==='widget')heading();
   }});
   input.select();
 }
+// Saving is silent: a card that saves itself only hides an older message.
+const QUIET_SAVE=Symbol('saved');
 function stopStatus(){const toast=$('#status');clearTimeout(statusTimeout);toast.classList.remove('visible','has-action');toast.textContent='';}
 // A snackbar like in Google apps: a short message and, optionally, one action such as «Отменить».
 function status(text,act){
   const toast=$('#status');clearTimeout(statusTimeout);
   toast.replaceChildren(el('span',{class:'toast-text'},text));
   toast.classList.toggle('has-action',!!act);
-  if(text==='Сохранено в этом браузере.'||text==='Сохраняю…'){toast.classList.remove('visible');return;}
-  if(act)toast.append(el('button',{type:'button',class:'toast-action',onClick:()=>{stopStatus();attempt(act.run);}},act.label||'Отменить'));
+  if(text===QUIET_SAVE){toast.classList.remove('visible');return;}
+  if(act)toast.append(el('button',{type:'button',class:'toast-action',onClick:()=>{stopStatus();attempt(act.run);}},act.label||t('Отменить')));
   toast.classList.add('visible');
   if(!store.error)statusTimeout=setTimeout(()=>toast.classList.remove('visible','has-action'),act?7000:4500);
 }
@@ -211,7 +221,7 @@ let shownSyncProblem='';
 function saved(){
   updateCloudControls();
   const error=store.error,sync=error?null:syncInfo(),problem=['too-big','error','signed-out'].includes(sync?.state);
-  $('#save-status').textContent=error?'Не сохранено':sync?.state==='synced'?'Сохранено и синхронизировано':sync?.state==='pending'?'Сохранено, синхронизация…':sync?.state==='signed-out'?'Сохранено, нужен вход в Google':problem?'Сохранено только на этом устройстве':'Сохранено в браузере';
+  $('#save-status').textContent=t(error?'Не сохранено':sync?.state==='synced'?'Сохранено и синхронизировано':sync?.state==='pending'?'Сохранено, синхронизация…':sync?.state==='signed-out'?'Сохранено, нужен вход в Google':problem?'Сохранено только на этом устройстве':'Сохранено в браузере');
   $('#save-status').classList.toggle('error',!!error||problem);
   if(error)status(error);
   else if(problem&&sync.message!==shownSyncProblem){shownSyncProblem=sync.message;status(sync.message);}
@@ -226,33 +236,33 @@ function mount(result,container,screen=false){if(result?.element){container.appe
 // update(data,{render:false}) lets a card redraw itself, so typing or ticking a box keeps focus.
 let quietUpdate=false;
 function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
-  children:id=>store.children(id).map(child=>lockFor(child.id)?{id:child.id,type:null,title:lockedTitle,locked:true}:child),
+  children:id=>store.children(id).map(child=>lockFor(child.id)?{id:child.id,type:null,title:lockedTitle(),locked:true}:child),
   open:()=>openNode(node.id),openChild:id=>{if(lockFor(id))unlockCard(id);else openNode(id);},moveChildOut:id=>moveOut(id),dropChild,
-  update:(data,options={})=>attempt(()=>{quietUpdate=options.render===false;try{store.update(node.id,{data});}finally{quietUpdate=false;}if(!store.error&&!options.silent)status('Сохранено в этом браузере.');}),
+  update:(data,options={})=>attempt(()=>{quietUpdate=options.render===false;try{store.update(node.id,{data});}finally{quietUpdate=false;}if(!store.error&&!options.silent)status(QUIET_SAVE);}),
   feedback:status};}
 function sidebar(){
   const navigation=$('#navigation');
   const row=(glyph,label,run,cls='')=>el('button',{type:'button',class:'nav-button '+cls,onClick:run},el('span',{class:'menu-item-icon','aria-hidden':'true'},icon(glyph)),el('span',{},label));
-  navigation.replaceChildren(row('board','Моя доска',()=>go(),route.kind==='board'&&!route.id?'active':''));
+  navigation.replaceChildren(row('board',t('Моя доска'),()=>go(),route.kind==='board'&&!route.id?'active':''));
   for(const folder of store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id))){
     const depth=store.ancestors(folder.id).length-1,button=row('folder',folder.title,()=>go(folder.id),route.id===folder.id?'active':'');
     button.style.paddingLeft=(12+Math.min(depth+1,6)*14)+'px';navigation.append(button);
   }
-  navigation.append(row('plus','Новая папка',()=>addType('folder'),'new-folder'));
+  navigation.append(row('plus',t('Новая папка'),()=>addType('folder'),'new-folder'));
 }
 function heading(){
   const node=route.id?store.get(route.id):null;
   const locked=lockFor(route.id);
-  $('#page-title').textContent=locked?lockedTitle:route.kind==='widget'?node?.title||'':'';
+  $('#page-title').textContent=locked?lockedTitle():route.kind==='widget'?node?.title||'':'';
   const editable=route.kind==='widget'&&!!node&&!locked;
   $('#detail-options').hidden=!editable;$('#page-title').classList.toggle('renamable',editable);
-  if(editable){$('#page-title').title='Переименовать';$('#detail-options').setAttribute('aria-label','Параметры: '+node.title);$('#detail-content').dataset.color=cardColor(node.color);}else $('#page-title').removeAttribute('title');
-  const target=store.get(backTarget()),backLabel=target&&!lockFor(target.id)?target.title:'Моя доска';
-  $('#back').replaceChildren(icon('arrow-left'));$('#back').setAttribute('aria-label','Назад: '+backLabel);$('#back').title='Назад: '+backLabel;
+  if(editable){$('#page-title').title=t('Переименовать');$('#detail-options').setAttribute('aria-label',t('Параметры: {title}',{title:node.title}));$('#detail-content').dataset.color=cardColor(node.color);}else $('#page-title').removeAttribute('title');
+  const target=store.get(backTarget()),backLabel=target&&!lockFor(target.id)?target.title:t('Моя доска');
+  $('#back').replaceChildren(icon('arrow-left'));$('#back').setAttribute('aria-label',t('Назад: {title}',{title:backLabel}));$('#back').title=t('Назад: {title}',{title:backLabel});
   // Path bar of a folder: an up arrow, then the path with chevrons; the last crumb is the folder itself.
   const crumbs=$('#breadcrumbs');
-  const up=el('button',{type:'button',class:'icon-button crumb-back','aria-label':'Назад',title:'Назад',onClick:()=>go(node?.parentId??null)},icon('arrow-left'));
-  const root=action('Моя доска',()=>go(),'crumb');root.dataset.dest='';
+  const up=el('button',{type:'button',class:'icon-button crumb-back','aria-label':t('Назад'),title:t('Назад'),onClick:()=>go(node?.parentId??null)},icon('arrow-left'));
+  const root=action(t('Моя доска'),()=>go(),'crumb');root.dataset.dest='';
   crumbs.replaceChildren(up,root);
   if(node&&!locked&&route.kind==='board')for(const ancestor of store.ancestors(node.id)){
     const crumb=action(ancestor.title,()=>go(ancestor.id),'crumb');if(ancestor.id!==node.id)crumb.dataset.dest=ancestor.id;else crumb.setAttribute('aria-current','page');
@@ -291,7 +301,7 @@ let renderedParent;
 function renderBoard(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();disposeCards();const scrolled=list?board.scrollTop:0;world.replaceChildren();const children=store.children(currentParent);
   if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
-  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#board-help').textContent=boardHelp();$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
+  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
   for(const [index,node] of children.entries()){
     if(lockFor(node.id)){
       // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
@@ -299,8 +309,8 @@ function renderBoard(){
       const locked=registry.get(node.type),veil=el('div',{class:'locked-blur','aria-hidden':'true',inert:true},
         el('header',{class:'widget-header'},el('span',{class:'widget-drag'},symbol(locked?.icon),el('span',{},node.title))));
       const hidden=el('div',{class:'widget-content'});try{if(locked)mount(locked.renderCard(ctx(node)),hidden);}catch{}veil.append(hidden);
-      const frame=el('article',{class:'widget locked-card','data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':lockedTitle},veil,
-        el('button',{class:'unlock-card',type:'button','aria-label':lockedTitle+'. Открыть по PIN',title:'Открыть по PIN',onClick:()=>unlockCard(node.id)},el('span',{class:'lock-badge'},icon('lock'))));
+      const frame=el('article',{class:'widget locked-card','data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':lockedTitle()},veil,
+        el('button',{class:'unlock-card',type:'button','aria-label':lockedTitle()+'. '+t('Открыть по PIN'),title:t('Открыть по PIN'),onClick:()=>unlockCard(node.id)},el('span',{class:'lock-badge'},icon('lock'))));
       paintLayout(frame,node.layout);frame.style.zIndex=index;world.append(frame);
       continue;
     }
@@ -308,18 +318,18 @@ function renderBoard(){
     const opensDetails = node.type === 'folder' || Boolean(def?.renderScreen);
     const dragHandle = el('button', {
       class:'widget-drag', 'data-drag':true,
-      'aria-label':(opensDetails ? 'Открыть: ' : 'Выбрать: ') + node.title,
+      'aria-label':t(opensDetails ? 'Открыть: {title}' : 'Выбрать: {title}',{title:node.title}),
       title:node.title,
       onClick:()=>{
         if (opensDetails && editingId !== node.id) {openNode(node.id);return;}
         selected=node.id;inspect();highlight();
       },
     }, symbol(def?.icon), el('span',{},node.title));
-    const options=el('button',{class:'widget-options',type:'button','aria-label':'Параметры '+node.title,'aria-haspopup':'menu','aria-controls':'widget-menu','aria-expanded':'false',onClick:event=>cardMenu(event.currentTarget,node.id)},icon('more'));
-    const done=el('button',{class:'card-edit-done',type:'button',hidden:true,'aria-label':'Закончить редактирование '+node.title,onClick:finishEditing},icon('check'));
+    const options=el('button',{class:'widget-options',type:'button','aria-label':t('Параметры: {title}',{title:node.title}),'aria-haspopup':'menu','aria-controls':'widget-menu','aria-expanded':'false',onClick:event=>cardMenu(event.currentTarget,node.id)},icon('more'));
+    const done=el('button',{class:'card-edit-done',type:'button',hidden:true,'aria-label':t('Закончить редактирование: {title}',{title:node.title}),onClick:finishEditing},icon('check'));
     const header=el('header',{class:'widget-header'},dragHandle,options,done);frame.append(header);
-    const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},'Модуль «'+node.type+'» не подключён. Данные сохранены.'));}catch(error){content.append(el('p',{class:'muted'},'Не удалось открыть виджет. '+error.message));}frame.append(content);
-    const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':'Повернуть '+node.title}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':'Изменить размер '+node.title}));world.append(frame);
+    const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
+    const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));world.append(frame);
   }
   seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintCamera();saved();
   // Redrawing the list must not throw the reader back to the top.
@@ -331,15 +341,15 @@ function renderScreen(){
   const node=store.get(route.id);if(!node){go();return;}
   const content=$('#detail-content');content.replaceChildren();content.dataset.color=lockFor(node.id)?'':cardColor(node.color);
   if(lockFor(node.id)){
-    content.append(el('div',{class:'protected-route'},icon('lock'),action('Открыть по PIN',()=>unlockCard(node.id),'button primary')));
+    content.append(el('div',{class:'protected-route'},icon('lock'),action(t('Открыть по PIN'),()=>unlockCard(node.id),'button primary')));
     $('#page-title').focus({preventScroll:true});
     return;
   }
   const def=registry.get(node.type);
   try{
     if(def?.renderScreen)mount(def.renderScreen(ctx(node)),content,true);
-    else content.append(el('p',{class:'empty-copy'},'У этого виджета пока нет отдельного экрана.'));
-  }catch(error){content.append(el('p',{class:'empty-copy'},'Не удалось открыть экран: '+error.message));}
+    else content.append(el('p',{class:'empty-copy'},t('У этого виджета пока нет отдельного экрана.')));
+  }catch(error){content.append(el('p',{class:'empty-copy'},t('Не удалось открыть экран: {message}',{message:error.message})));}
   $('.main').scrollTop=0;
   $('#page-title').focus({preventScroll:true});
 }
@@ -348,7 +358,7 @@ function navigate(){
   if(hasNavigated)rememberCamera();hasNavigated=true;
   disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();const previous=arrived?route:null;arrived=true;route=parseRoute();selected=null;
   if(route.kind==='board')cameFrom=null;else if(previous?.kind==='board')cameFrom={id:previous.id};
-  const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status('Эта папка или виджет больше не существует.');history.replaceState(null,'','#/board');route={kind:'board',id:null};}
+  const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState(null,'','#/board');route={kind:'board',id:null};}
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id;$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
   if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
@@ -368,17 +378,30 @@ function paintBackground(){
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
   all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
-const bgSwatch=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:label,'aria-label':'Фон: '+label,'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))});
+// Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
+$('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
+function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));}
+/** Switches the page to the board's language. True when it changed: then everything drawn is drawn again. */
+function applyLang(){
+  const changed=setLang(langOf(store.savedSnapshot,store.state.lang));paintLang();if(!changed)return false;
+  localizeDom();buildSwatches();buildCatalog();updateFullscreen();updatePinControls();
+  return true;
+}
+const bgSwatch=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:t(label),'aria-label':t('Фон: {name}',{name:t(label)}),'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))});
+function buildSwatches(){
 $('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(bgSwatch));
 $('#bg-ornaments').replaceChildren(...BOARD_ORNAMENTS.map(bgSwatch));
 $('#bg-doodles').replaceChildren(...BOARD_DOODLES.map(bgSwatch));
 $('#bg-live').replaceChildren(...BOARD_LIVE.map(bgSwatch));
+}
+buildSwatches();
 all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
 // Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
 if(store.state.theme===undefined&&store.savedSnapshot&&!store.readOnly&&['light','dark'].includes(window.cabinetTheme?.mode)){store.setTheme(window.cabinetTheme.mode);store.history.pop();}
 window.addEventListener('cabinet-theme',paintBackground);
 paintBackground();
 function refresh(){
+  if(applyLang()){paintBackground();navigate();return;}
   paintBackground();
   sidebar();heading();updatePinControls();$('#undo').disabled=!store.history.length;
   if(!board.hidden&&!lockFor(route.id)&&!quietUpdate)renderBoard();
@@ -390,11 +413,7 @@ function restoreCamera(){
   const saved=list?null:cameras.get(currentParent,board.clientWidth,board.clientHeight);
   camera=saved||{x:0,y:0,z:1};renderBoard();if(!saved)requestAnimationFrame(fit);
 }
-function cardCount(count){const m10=count%10,m100=count%100;return count+' '+(m10===1&&m100!==11?'карточка':m10>=2&&m10<=4&&(m100<12||m100>14)?'карточки':'карточек');}
-function boardHelp(){
-  if(list)return coarsePointer()?'Удержи карточку или нажми ⋯, чтобы открыть её меню. В режиме «Доска» карточки можно свободно раскладывать.':'Действия с карточкой — в меню ⋯. В режиме «Доска» карточки можно свободно раскладывать.';
-  return coarsePointer()?'Поле двигается одним пальцем, масштаб — двумя. Удержи карточку, чтобы передвинуть её. Размер и поворот — в меню ⋯.':'Тяни карточку мышью, поле — за свободное место или с пробелом. Ctrl + колесо меняет масштаб. Размер и поворот — в меню ⋯.';
-}
+function cardCount(count){return count+' '+plural(count,'карточка|карточки|карточек');}
 function fit(){
   if(list||board.hidden)return;
   const w=board.clientWidth,h=board.clientHeight,phone=w<700;
@@ -405,11 +424,15 @@ function fit(){
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
 function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=clamp(target,ZOOM_MIN,ZOOM_MAX),wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={z,x:x-wx*z,y:y-wy*z};paintCamera();rememberCamera();}
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
-function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'center',behavior:'smooth'}));status('Карточка добавлена.');}
-const catalogItems=new Map(registry.list().map(def=>[def,
-  el('button',{class:'catalog-item',onClick:()=>addType(def.type)},
-    symbol(def.icon),el('strong',{},def.catalogTitle||def.title),el('p',{},def.description))]));
-$('#catalog-grid').replaceChildren(...catalogItems.values());
+function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
+let catalogItems;
+function buildCatalog(){
+  catalogItems=new Map(registry.list().map(def=>[def,
+    el('button',{class:'catalog-item',onClick:()=>addType(def.type)},
+      symbol(def.icon),el('strong',{},t(def.catalogTitle||def.title)),el('p',{},t(def.description)))]));
+  $('#catalog-grid').replaceChildren(...catalogItems.values());
+}
+buildCatalog();
 all('.search-box-icon').forEach(span=>span.replaceChildren(icon('search')));
 // Catalog filter: narrows the widget list as you type; Enter adds the first one left.
 function filterCatalogView(){const shown=new Set(filterCatalog([...catalogItems.keys()],$('#catalog-filter').value));for(const [def,item] of catalogItems)item.hidden=!shown.has(def);$('#catalog-empty').hidden=shown.size>0;return shown;}
@@ -430,7 +453,7 @@ function marked(text,query){
 }
 function searchOption(result,index,query){
   const {node,path,text}=result,def=registry.get(node.type);
-  const where=['Моя доска',...path].join(' › ');
+  const where=[t('Моя доска'),...path].join(' › ');
   return el('div',{class:'search-result',role:'option',id:'search-option-'+index,'aria-selected':String(index===searchActive),
     onPointerdown:event=>event.preventDefault(),onClick:()=>revealCard(node.id)},
     symbol(node.type==='folder'?'folder':def?.icon),
@@ -451,9 +474,7 @@ function runSearch(){
   searchActive=0;
   $('#search-results').replaceChildren(...searchFound.map((result,index)=>searchOption(result,index,query)));
   input.setAttribute('aria-expanded',String(searchFound.length>0));
-  const closed=store.state.nodes.some(node=>lockFor(node.id));
-  note.textContent=!query.trim()?'Ищет по названиям и содержимому карточек на всех досках и в папках.'+(closed?' Карточки под PIN-кодом не просматриваются.':'')
-    :searchFound.length?'':'Ничего не нашлось.'+(closed?' Карточки под PIN-кодом не просматриваются.':'');
+  note.textContent=query.trim()&&!searchFound.length?t('Ничего не нашлось.'):'';
   note.hidden=!note.textContent;
   paintSearchActive();
 }
@@ -500,12 +521,12 @@ function showCard(id){
   flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
 }
 $('#board-menu').onclick=()=>$('#board-options').showModal();
-$('#pin-settings').onclick=()=>requirePin('Изменить PIN',()=>status('PIN сохранён.'),true);
+$('#pin-settings').onclick=()=>requirePin(t('Изменить PIN'),()=>status(t('PIN сохранён.')),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
 $('#detail-lock').replaceChildren(icon('lock'));
-function updateFullscreen(){const active=!!document.fullscreenElement,button=$('#fullscreen');button.setAttribute('aria-pressed',String(active));button.title=active?'Выйти из полноэкранного режима (Esc)':'На весь экран';button.querySelector('.quick-action-icon').replaceChildren(icon(active?'collapse':'expand'));button.querySelector('.quick-action-label').textContent=active?'Обычный экран':'На весь экран';}
+function updateFullscreen(){const active=!!document.fullscreenElement,button=$('#fullscreen');button.setAttribute('aria-pressed',String(active));button.title=active?t('Выйти из полноэкранного режима (Esc)'):'';button.querySelector('.quick-action-icon').replaceChildren(icon(active?'collapse':'expand'));button.querySelector('.quick-action-label').textContent=active?t('Обычный экран'):t('На весь экран');}
 $('#fullscreen').hidden=!document.documentElement.requestFullscreen||coarsePointer()||matchMedia('(display-mode: standalone)').matches;
-$('#fullscreen').onclick=async()=>{$('#board-options').close();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.');}catch{status('Браузер не разрешил полноэкранный режим. Открой кабинет в отдельном браузере или используй F11.');}updateFullscreen();};
+$('#fullscreen').onclick=async()=>{$('#board-options').close();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status(t('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.'));}catch{status(t('Браузер не разрешил полноэкранный режим. Открой кабинет в отдельном браузере или используй F11.'));}updateFullscreen();};
 document.addEventListener('fullscreenchange',updateFullscreen);updateFullscreen();
 let lastBoardSize;
 new ResizeObserver(()=>{if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
@@ -514,11 +535,11 @@ all('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.t
 $('#view-canvas').onclick=()=>{list=false;$('#board-options').close();restoreCamera();};$('#view-list').onclick=()=>{list=true;$('#board-options').close();renderBoard();};
 $('#zoom-in').onclick=()=>zoom(1.2);
 // The zoom value can be typed: 150, 150% or 1.5x. Enter applies it, Esc puts the current value back.
-{const field=$('#zoom-value'),show=()=>{field.value=Math.round(camera.z*100)+'%';},apply=()=>{const z=parseZoom(field.value);if(z===null){show();status('Масштаб — число от '+ZOOM_MIN*100+' до '+ZOOM_MAX*100+' %.');return;}zoomTo(z);show();};
+{const field=$('#zoom-value'),show=()=>{field.value=Math.round(camera.z*100)+'%';},apply=()=>{const z=parseZoom(field.value);if(z===null){show();status(t('Масштаб — число от {min} до {max} %.',{min:ZOOM_MIN*100,max:ZOOM_MAX*100}));return;}zoomTo(z);show();};
 field.onfocus=()=>{field.value=String(Math.round(camera.z*100));field.select();};
 field.onchange=apply;field.onblur=show;
 field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
-$('#undo').onclick=()=>{attempt(()=>store.undo());if(selected&&!store.get(selected)){selected=null;inspect();}$('#board-options').close();status('Последнее изменение отменено.');};
+$('#undo').onclick=()=>{attempt(()=>store.undo());if(selected&&!store.get(selected)){selected=null;inspect();}$('#board-options').close();status(t('Последнее изменение отменено.'));};
 $('#close-inspector').onclick=finishEditing;
 $('#item-title').onchange=e=>attempt(()=>store.update(selected,{title:e.target.value}));
 for(const [id,key] of [['item-width','w'],['item-height','h'],['item-angle','rotation']])$('#'+id).onchange=e=>{const node=store.get(selected),value=e.target.valueAsNumber;if(!node||!Number.isFinite(value)){inspect();return;}const min=registry.get(node.type)?.minSize||{w:220,h:170};attempt(()=>store.update(selected,{layout:{[key]:key==='rotation'?normalizeAngle(value):clamp(value,min[key],1600)}}));};
@@ -531,12 +552,12 @@ $('#delete').onclick=()=>{
   const inside=node.type==='folder'&&store.children(node.id).length;
   if(!attempt(()=>{store.remove(node.id);return true;}))return;
   const mark=store.history.at(-1);selected=null;finishEditing();renderBoard();
-  status('«'+node.title+'» — удалено.'+(inside?' Карточки из папки остались на доске.':''),{label:'Отменить',run:()=>{
-    if(store.history.at(-1)!==mark){status('После удаления были другие изменения. Отмена по шагам — в меню.');return;}
+  status(t(inside?'«{title}» — удалено. Карточки из папки остались на доске.':'«{title}» — удалено.',{title:node.title}),{label:t('Отменить'),run:()=>{
+    if(store.history.at(-1)!==mark){status(t('После удаления были другие изменения. Отмена по шагам — в меню.'));return;}
     store.undo();
   }});
 };
-$('#move').onclick=()=>{const node=store.get(selected);if(!node)return;const holder=$('#move-destinations');holder.replaceChildren();const destinations=[{id:null,title:'Моя доска'},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(node.id,n.id))];for(const dest of destinations){const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{const id=node.id;attempt(()=>store.move(id,dest.id));$('#move-dialog').close();selected=null;renderBoard();status('Карточка перемещена: '+dest.title+'.');},'destination');button.disabled=dest.id===node.parentId;holder.append(button);}$('#move-dialog').showModal();};
+$('#move').onclick=()=>{const node=store.get(selected);if(!node)return;const holder=$('#move-destinations');holder.replaceChildren();const destinations=[{id:null,title:t('Моя доска')},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(node.id,n.id))];for(const dest of destinations){const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{const id=node.id;attempt(()=>store.move(id,dest.id));$('#move-dialog').close();selected=null;renderBoard();status(t('Карточка перемещена: {title}.',{title:dest.title}));},'destination');button.disabled=dest.id===node.parentId;holder.append(button);}$('#move-dialog').showModal();};
 $('#back').onclick=()=>go(backTarget());
 $('#detail-options').replaceChildren(icon('more'));
 $('#detail-options').onclick=event=>screenMenu(event.currentTarget);
@@ -544,13 +565,13 @@ $('#page-title').onclick=()=>{if(route.kind==='widget'&&store.get(route.id)&&!lo
 function exportBoard(){
   let content=store.export();if(store.readOnly){try{content=storage.getItem(KEY)||content;}catch{}}
   const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=el('a',{href:url,download:'cabinet-board-'+new Date().toISOString().slice(0,10)+'.json'});
-  a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);status('Копия доски экспортирована.');
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);status(t('Копия доски экспортирована.'));
 }
 $('#export').onclick=()=>attempt(()=>{
-  if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin('Подтвердить экспорт',exportBoard);
+  if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Подтвердить экспорт'),exportBoard);
   else exportBoard();
 });
-$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status('Файл слишком большой. Максимум — 5 МБ.');return;}try{const data=JSON.parse(await file.text());confirm('Заменить текущую доску?', 'Перед импортом можно закрыть это окно и экспортировать текущую доску. Замена доступна для отмены в этой вкладке.','Импортировать',()=>{disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit();status('Доска импортирована.');});}catch(error){status('Не удалось прочитать файл: '+error.message);}};
+$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit();status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
 // Two fingers on the board: pinch to zoom and move the field at the same time.
 const touches=new Map();let pinch=null;
 function pinchFrame(){const [a,b]=[touches.get(pinch.a),touches.get(pinch.b)],r=board.getBoundingClientRect();return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};}
@@ -660,7 +681,7 @@ function endDrag(event,cancel=false){
   }else if(!cancel&&changed){
     if(d.target){
       const moved=attempt(()=>{store.move(d.id,d.target);return true;});
-      if(moved){selected=null;status('Карточка перемещена в папку.');}
+      if(moved){selected=null;status(t('Карточка перемещена в папку.'));}
     }else attempt(()=>store.update(d.id,{layout:d.preview}));
   }
   // A saved layout re-renders through the store subscription. A cancelled or
@@ -715,8 +736,8 @@ function adoptExternal(){
     if(raw===null||raw===store.savedSnapshot)return;
     store.adopt(raw);
     if(route.id&&!store.get(route.id))navigate();
-    status('Доска обновлена: изменения из другой вкладки или с другого устройства.');
-  }catch(error){status('Не удалось загрузить изменения: '+error.message+' Обнови страницу.');}
+    status(t('Доска обновлена с другого устройства.'));
+  }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
 }
 storage.onExternalChange(event=>{
   if(event.key===SYNC_STATUS_KEY||event.key===DRIVE_STATUS_KEY||event.key===DRIVE_SETTINGS_KEY){saved();return;}
@@ -733,8 +754,8 @@ window.addEventListener('beforeunload',()=>{if(screenCleanup)screenCleanup();});
 window.addEventListener('pagehide',()=>cameras.flush());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cameras.flush();});
 cloud=setupCloud({storage,store,onLocalChange:key=>{if(key===KEY)adoptExternal();else if(key===PIN_KEY)lockCards();else if(key===DRIVE_STATUS_KEY||key===DRIVE_SETTINGS_KEY)saved();}});
-$('#drive-connect').onclick=$('#drive-signin').onclick=()=>cloud.connect().then(()=>{saved();status('Google Диск подключён. Синхронизирую…');}).catch(error=>status(error.message));
-$('#drive-disconnect').onclick=()=>cloud.disconnect().then(()=>{saved();status('Google Диск отключён. Доска остаётся на этом устройстве.');});
+$('#drive-connect').onclick=$('#drive-signin').onclick=()=>cloud.connect().then(()=>{saved();status(t('Google Диск подключён. Синхронизирую…'));}).catch(error=>status(error.message));
+$('#drive-disconnect').onclick=()=>cloud.disconnect().then(()=>{saved();status(t('Google Диск отключён. Доска остаётся на этом устройстве.'));});
 const cloudNotice=await cloud.start();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
 navigate();
