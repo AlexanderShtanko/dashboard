@@ -28,6 +28,7 @@ function shortcuts(ctx,{screen=false}={}){
   const grid=el('div',{class:'links-grid'+(screen?' links-grid-large':''),role:'list','aria-label':t('Ярлыки')});
   const root=el('div',{class:'links-shortcuts'},grid);
   let menu=null,menuCleanup=null,dialog=null,drag=null,press=null,suppressUntil=0;
+  const moving=new Map(); // tiles in their slide animation
   const items=()=>ctx.latest().data.items;
 
   function save(next,message){
@@ -170,7 +171,7 @@ function shortcuts(ctx,{screen=false}={}){
   function stopGestures(){
     if(press)clearTimeout(press.timer);press=null;
     if(drag){drag.node.classList.remove('dragging');grid.classList.remove('reordering');}
-    drag=null;listen(false);
+    drag=null;moving.clear();listen(false);
   }
   function onMove(event){
     if(press&&event.pointerId===press.pointerId){if(Math.hypot(event.clientX-press.x,event.clientY-press.y)>8)stopGestures();return;}
@@ -179,11 +180,18 @@ function shortcuts(ctx,{screen=false}={}){
       if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5)return;
       drag.active=true;drag.node.classList.add('dragging');grid.classList.add('reordering');closeMenu();
     }
-    const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('.link-tile');
-    if(!target||target===drag.node||target.parentNode!==grid||target.classList.contains('link-add'))return;
-    const tiles=[...grid.children];
-    const before=tiles.indexOf(target)<tiles.indexOf(drag.node);
-    animate(()=>grid.insertBefore(drag.node,before?target:target.nextSibling));
+    place(event.clientX,event.clientY);
+  }
+  // The tile under the pointer decides the slot: its left half puts the dragged tile before it,
+  // the right half after it. Tiles still sliding into place are skipped: their painted position
+  // is the old one, and reading it made tiles jump back and forth.
+  function place(x,y){
+    drag.lastX=x;drag.lastY=y;
+    const target=document.elementFromPoint(x,y)?.closest('.link-tile');
+    if(!target||target===drag.node||target.parentNode!==grid||target.classList.contains('link-add')||moving.has(target))return;
+    const r=target.getBoundingClientRect(),ref=x>r.left+r.width/2?target.nextSibling:target;
+    if(ref===drag.node||ref===drag.node.nextSibling)return;
+    animate(()=>grid.insertBefore(drag.node,ref));
   }
   function onUp(event){
     if(press&&event.pointerId===press.pointerId){stopGestures();return;}
@@ -209,7 +217,11 @@ function shortcuts(ctx,{screen=false}={}){
     change();
     for(const tile of tiles){
       const [x,y]=before.get(tile),dx=x-tile.offsetLeft,dy=y-tile.offsetTop;
-      if(dx||dy)tile.animate?.([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.7,.3,1)'});
+      if(!dx&&!dy)continue;
+      const slide=tile.animate?.([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.7,.3,1)'});
+      if(!slide)continue;
+      moving.set(tile,slide);
+      slide.onfinish=slide.oncancel=()=>{if(moving.get(tile)!==slide)return;moving.delete(tile);if(drag?.active)place(drag.lastX,drag.lastY);};
     }
   }
   grid.addEventListener('click',event=>{if(performance.now()<suppressUntil){event.preventDefault();event.stopPropagation();}},true);
