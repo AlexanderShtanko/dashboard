@@ -16,12 +16,14 @@ import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {createSnow} from './core/snow.js';
+import {createRain} from './core/rain.js';
 import {t,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
 const storage=await openStorage([KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
 const cameras=createCameraMemory(storage);
 const snow=createSnow(); // The live snow background; idle unless the board's background is 'snow'.
+const rain=createRain(); // Rain drops on glass; idle unless the background is 'rain'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
 // The language is saved with the board; it is read before the board is built, so even the first board speaks it.
@@ -372,7 +374,7 @@ function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet:
 function paintBackground(){
   applyBoardTheme();
   const key=boardBackground(store.state.background);
-  document.documentElement.dataset.bg=key;snow.set(key==='snow');
+  document.documentElement.dataset.bg=key;snow.set(key==='snow');rain.set(key==='rain');
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[key]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));

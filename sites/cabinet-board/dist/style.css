@@ -2091,6 +2091,17 @@ html[data-theme][data-bg=snow]:not([data-bg=wallpaper]) body{background:none;}
 #bg-live .swatch[data-bg=snow]{--swatch:radial-gradient(circle at 12% 30%,#fff 0 1.6px,#fff0 2.2px),radial-gradient(circle at 30% 70%,#fff 0 2.2px,#fff0 3px),radial-gradient(circle at 48% 22%,#fffc 0 1.2px,#fff0 1.8px),radial-gradient(circle at 63% 58%,#fff 0 1.8px,#fff0 2.6px),radial-gradient(circle at 80% 28%,#fffd 0 1.4px,#fff0 2px),radial-gradient(circle at 90% 78%,#fff 0 2.6px,#fff0 3.6px),radial-gradient(circle at 20% 88%,#fffa 0 1px,#fff0 1.6px),linear-gradient(180deg,#6f8ab6,#c3d1e8);}
 html[data-theme=dark] #bg-live .swatch[data-bg=snow]{--swatch:radial-gradient(circle at 12% 30%,#fff 0 1.6px,#fff0 2.2px),radial-gradient(circle at 30% 70%,#fff 0 2.2px,#fff0 3px),radial-gradient(circle at 48% 22%,#fffc 0 1.2px,#fff0 1.8px),radial-gradient(circle at 63% 58%,#fff 0 1.8px,#fff0 2.6px),radial-gradient(circle at 80% 28%,#fffd 0 1.4px,#fff0 2px),radial-gradient(circle at 90% 78%,#fff 0 2.6px,#fff0 3.6px),radial-gradient(circle at 20% 88%,#fffa 0 1px,#fff0 1.6px),linear-gradient(180deg,#050a17,#18284a);}
 @media(pointer:coarse){#bg-live .swatch{width:72px;height:40px;}}
+/* ───────── Live background: rain on glass (0.27.0) ─────────
+   Two canvases from core/rain.js: the blurred view behind the window and the drops on it.
+   The colour below is only what shows before the first frame. */
+html[data-bg=rain]{--bg:#b3c0cd;}
+html[data-theme=dark][data-bg=rain]{--bg:#0d0f22;}
+html[data-theme][data-bg=rain]{background:linear-gradient(180deg,#8ea4bc,#b4c3d1 35%,#98ad96 70%,#62806a) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=rain]{background:linear-gradient(180deg,#070b1a,#2a1a3a 70%,#1a1426) fixed;}
+html[data-theme][data-bg=rain]:not([data-bg=wallpaper]) body{background:none;}
+.rain-layer{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;}
+#bg-live .swatch[data-bg=rain]{--swatch:radial-gradient(circle at 18% 34%,#ffffffd0 0 2.6px,#fff0 3.4px),radial-gradient(circle at 40% 66%,#ffffffb0 0 3.6px,#fff0 4.6px),radial-gradient(ellipse 3px 4.5px at 66% 40%,#ffffffc0 0 70%,#fff0 100%),radial-gradient(circle at 84% 72%,#ffffff90 0 1.6px,#fff0 2.4px),radial-gradient(circle at 56% 18%,#ffffff90 0 1.4px,#fff0 2px),radial-gradient(circle at 28% 80%,#fff8 0 1.2px,#fff0 1.8px),radial-gradient(40% 60% at 75% 85%,#f3e3b580,#f3e3b500),radial-gradient(35% 50% at 25% 75%,#a9c79d90,#a9c79d00),linear-gradient(180deg,#9fb1c6,#b9c6d3 60%,#a9b7a6);}
+html[data-theme=dark] #bg-live .swatch[data-bg=rain]{--swatch:radial-gradient(circle at 18% 34%,#ffffffb0 0 2.6px,#fff0 3.4px),radial-gradient(circle at 40% 66%,#ffffff90 0 3.6px,#fff0 4.6px),radial-gradient(ellipse 3px 4.5px at 66% 40%,#ffffffa0 0 70%,#fff0 100%),radial-gradient(circle at 84% 72%,#ffffff80 0 1.6px,#fff0 2.4px),radial-gradient(circle at 56% 18%,#ffffff70 0 1.4px,#fff0 2px),radial-gradient(30% 45% at 78% 80%,#ffb35cb0,#ffb35c00),radial-gradient(25% 40% at 30% 85%,#ff4d5e90,#ff4d5e00),radial-gradient(22% 35% at 52% 60%,#7ec8ff80,#7ec8ff00),linear-gradient(180deg,#070b1a,#2a1a3a);}
 
 /* ───────── Dock: two buttons (menu + add) with hover motion; the rest lives in the menu ───────── */
 @keyframes dock-rise{from{translate:-50% 18px;opacity:0;}to{translate:-50% 0;opacity:1;}}
