@@ -204,6 +204,7 @@ export const EN = {
   'Фрукты': 'Fruit',
   'Погода': 'Weather',
   'Снегопад': 'Snowfall',
+  'Дождь на стекле': 'Rain on glass',
 
   // ── Saving, sync, Google Drive ──
   'Google Диск подключён. Синхронизирую…': 'Google Drive connected. Syncing…',

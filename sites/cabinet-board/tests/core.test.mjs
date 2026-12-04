@@ -101,7 +101,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes('#bg-live .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -119,6 +119,33 @@ test('snow background: a known key with its own sky, and flakes that fall and wr
   assert.ok(flake.y>y||flake.y<y-1000,'falls, or wraps back to the top');
   for(let i=0;i<400;i++)stepFlakes(big,SNOW_LAYERS,.05,i*.05,1920,1080);
   for(const layer of big)for(const f of layer){assert.ok(f.x>=0&&f.x<=1968&&f.y>=0&&f.y<=1128,'stays in the field');}
+});
+test('rain background: drops land, slide down, merge and leave a trail',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('rain'),'rain');assert.ok(BACKGROUND_THEME.rain&&BACKGROUND_THEME_DARK.rain);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=rain]')&&css.includes('#bg-live .swatch[data-bg=rain]')&&css.includes('.rain-layer{'));
+  const {makeDrops,stepDrops,sceneLights,RAIN}=await import('../dist/core/rain.js');
+  let seed=3;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const drops=makeDrops(1920,1080,rand);
+  assert.ok(drops.length>20&&drops.length<=110,'desktop count '+drops.length);
+  assert.ok(makeDrops(390,844,rand).length<drops.length,'a phone gets fewer drops');
+  // Two touching drops become one bigger drop that keeps the water.
+  const pair=[{x:100,y:100,r:6,vy:0,vx:0,moving:false,trail:0,sticky:0},{x:104,y:100,r:5,vy:0,vx:0,moving:false,trail:0,sticky:0}];
+  stepDrops(pair,.001,1920,1080,()=>.99);
+  assert.equal(pair.length,1);assert.ok(pair[0].r>6&&pair[0].r<Math.hypot(6,5));
+  // A heavy drop slides down, wiping the mist and leaving droplets behind; off the glass it is gone.
+  const heavy=[{x:500,y:100,r:20,vy:0,vx:0,moving:true,trail:0,sticky:0}];let trails=0,wipes=0;
+  for(let i=0;i<200;i++)stepDrops(heavy,.016,1920,1080,()=>.99,{trail:()=>trails++,wipe:()=>wipes++});
+  assert.ok(trails>3&&wipes>3,'trail '+trails+' wipe '+wipes);
+  assert.ok(heavy.every(drop=>drop.r<=RAIN.maxR));
+  for(let i=0;i<2000&&heavy.some(drop=>drop.moving);i++)stepDrops(heavy,.016,1920,1080,()=>.99);
+  assert.ok(heavy.every(drop=>!drop.moving),'the runner leaves the glass');
+  // Many steps keep the glass within its limit.
+  for(let i=0;i<600;i++)stepDrops(drops,.05,1920,1080,rand);
+  assert.ok(drops.length<=110&&drops.every(drop=>drop.r>0&&drop.r<=RAIN.maxR));
+  assert.ok(sceneLights(true).length>20&&sceneLights(false).length>20);
+  assert.deepEqual(sceneLights(true)[0],sceneLights(true)[0],'the view is the same every time');
 });
 test('a new board keeps the language it started in; an old board without one stays Russian', () => {
   const saved = new Map();
