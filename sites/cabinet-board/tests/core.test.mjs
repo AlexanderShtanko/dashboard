@@ -101,7 +101,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes('#bg-live .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -159,4 +159,39 @@ test('a new board keeps the language it started in; an old board without one sta
   old.firstLang = 'en';
   old.update('note-main', {title: 'Change'});
   assert.equal('lang' in old.state, false);
+});
+
+test('aquarium background: fish swim in their bands, turn round, school together, and the sand wraps',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('aquarium'),'aquarium');assert.ok(BACKGROUND_THEME.aquarium&&BACKGROUND_THEME_DARK.aquarium);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=aquarium]')&&css.includes('#bg-live .swatch[data-bg=aquarium]')&&css.includes('.aquarium-layer{'));
+  const {t,setLang}=await import('../dist/core/i18n.js');setLang('en');assert.equal(t('Аквариум'),'Aquarium');setLang('ru');
+  const {makeFish,stepFish,makeBubbles,stepBubbles,sandLine,FISH_LAYERS,FISH_KINDS,MARGIN}=await import('../dist/core/aquarium.js');
+  let seed=5;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const W=1920,H=1080,big=makeFish(W,H,rand),small=makeFish(390,844,rand);
+  assert.equal(big.length,FISH_LAYERS.length);
+  const total=layers=>layers.reduce((sum,layer)=>sum+layer.length,0);
+  assert.ok(total(big)>=30&&total(big)<=80,'desktop count '+total(big));
+  assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=1),'phone gets fewer fish, every layer present');
+  // Several kinds, a school of tetras, and near fish bigger and faster than far ones: that is the depth.
+  const kinds=new Set(big.flat().map(fish=>fish.kind));assert.ok(kinds.size>=4&&[...kinds].every(kind=>FISH_KINDS.includes(kind)));
+  assert.ok(big[0].filter(fish=>fish.kind==='tetra').length>=5);
+  const mean=(layer,key)=>layer.reduce((sum,fish)=>sum+fish[key],0)/layer.length;
+  for(let i=1;i<big.length;i++){assert.ok(mean(big[i],'len')>mean(big[i-1],'len'));assert.ok(mean(big[i],'v')>mean(big[i-1],'v'));}
+  const lone=big[1].find(fish=>fish.leader<0),x=lone.x;stepFish(big,FISH_LAYERS,.1,0,W,H,()=>.5);
+  assert.ok(lone.x!==x,'swims');
+  let turned=0;for(let i=0;i<2400;i++){const before=big[2].map(fish=>fish.dir);stepFish(big,FISH_LAYERS,.05,i*.05,W,H,rand);turned+=big[2].filter((fish,j)=>fish.dir!==before[j]).length;}
+  assert.ok(turned>0,'fish turn round now and then');
+  big.forEach((layer,index)=>{const [top,bottom]=FISH_LAYERS[index].band;
+    for(const fish of layer){assert.ok(fish.x>=0&&fish.x<=W+2*MARGIN,'stays in the field');assert.ok(fish.y>=H*top-.01&&fish.y<=H*bottom+.01,'stays in its band');assert.ok(Math.abs(fish.f)<=1);}});
+  // The school keeps together: every tetra stays near its leader.
+  for(const fish of big[0].filter(f=>f.leader>=0)){const lead=big[0][fish.leader],gap=Math.abs(((fish.x-lead.x)%(W+2*MARGIN)+W*1.5+3*MARGIN)%(W+2*MARGIN)-(W/2+MARGIN));
+    assert.ok(gap<lead.len*8,'school gap '+gap);}
+  const bubbles=makeBubbles(W,H,rand),b=bubbles.bubbles[0],y=b.y;stepBubbles(bubbles,.1,0,W,H,rand);
+  assert.ok(b.y<y,'bubbles rise');
+  for(let i=0;i<500;i++)stepBubbles(bubbles,.05,i*.05,W,H,rand);
+  assert.ok(bubbles.bubbles.every(bubble=>bubble.y>=-14&&bubble.y<=H));
+  // The sand repeats exactly every field width, so the strip has no seam.
+  const P=W+2*MARGIN;for(const x of [0,123,777])assert.ok(Math.abs(sandLine(x,P,900,16,2)-sandLine(x+P,P,900,16,2))<1e-6);
 });

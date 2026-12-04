@@ -2103,6 +2103,18 @@ html[data-theme][data-bg=rain]:not([data-bg=wallpaper]) body{background:none;}
 #bg-live .swatch[data-bg=rain]{--swatch:radial-gradient(circle at 18% 34%,#ffffffd0 0 2.6px,#fff0 3.4px),radial-gradient(circle at 40% 66%,#ffffffb0 0 3.6px,#fff0 4.6px),radial-gradient(ellipse 3px 4.5px at 66% 40%,#ffffffc0 0 70%,#fff0 100%),radial-gradient(circle at 84% 72%,#ffffff90 0 1.6px,#fff0 2.4px),radial-gradient(circle at 56% 18%,#ffffff90 0 1.4px,#fff0 2px),radial-gradient(circle at 28% 80%,#fff8 0 1.2px,#fff0 1.8px),radial-gradient(40% 60% at 75% 85%,#f3e3b580,#f3e3b500),radial-gradient(35% 50% at 25% 75%,#a9c79d90,#a9c79d00),linear-gradient(180deg,#9fb1c6,#b9c6d3 60%,#a9b7a6);}
 html[data-theme=dark] #bg-live .swatch[data-bg=rain]{--swatch:radial-gradient(circle at 18% 34%,#ffffffb0 0 2.6px,#fff0 3.4px),radial-gradient(circle at 40% 66%,#ffffff90 0 3.6px,#fff0 4.6px),radial-gradient(ellipse 3px 4.5px at 66% 40%,#ffffffa0 0 70%,#fff0 100%),radial-gradient(circle at 84% 72%,#ffffff80 0 1.6px,#fff0 2.4px),radial-gradient(circle at 56% 18%,#ffffff70 0 1.4px,#fff0 2px),radial-gradient(30% 45% at 78% 80%,#ffb35cb0,#ffb35c00),radial-gradient(25% 40% at 30% 85%,#ff4d5e90,#ff4d5e00),radial-gradient(22% 35% at 52% 60%,#7ec8ff80,#7ec8ff00),linear-gradient(180deg,#070b1a,#2a1a3a);}
 
+/* ───────── Live background: aquarium (0.29.0) ─────────
+   One canvas from core/aquarium.js: water, sand, weed, bubbles and fish in three depth layers.
+   The colour below is only what shows before the first frame. */
+html[data-bg=aquarium]{--bg:#3bb3cc;}
+html[data-theme=dark][data-bg=aquarium]{--bg:#0a2647;}
+html[data-theme][data-bg=aquarium]{background:linear-gradient(180deg,#a6ecf2,#3bb3cc 35%,#167c9b 75%,#e6d3a6 92%) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=aquarium]{background:linear-gradient(180deg,#0c3358,#061733 75%,#2a3249 92%) fixed;}
+html[data-theme][data-bg=aquarium]:not([data-bg=wallpaper]) body{background:none;}
+.aquarium-layer{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;}
+#bg-live .swatch[data-bg=aquarium]{--swatch:radial-gradient(ellipse 7px 3.5px at 30% 42%,#ff7a1c 0 80%,#ff7a1c00 100%),radial-gradient(ellipse 5px 2.5px at 70% 30%,#2f7cff 0 80%,#2f7cff00 100%),radial-gradient(ellipse 4px 2px at 62% 62%,#ffb43a 0 80%,#ffb43a00 100%),radial-gradient(circle at 84% 70%,#ffffffb0 0 1.4px,#fff0 2px),radial-gradient(circle at 86% 50%,#ffffff90 0 1px,#fff0 1.6px),linear-gradient(180deg,#8fe3ee,#2aa6c4 60%,#e6d3a6 86%);}
+html[data-theme=dark] #bg-live .swatch[data-bg=aquarium]{--swatch:radial-gradient(ellipse 7px 3.5px at 30% 42%,#c8611a 0 80%,#c8611a00 100%),radial-gradient(ellipse 5px 2.5px at 70% 30%,#3a7bff 0 80%,#3a7bff00 100%),radial-gradient(ellipse 4px 2px at 62% 62%,#c98a2a 0 80%,#c98a2a00 100%),radial-gradient(circle at 84% 70%,#aac8ff90 0 1.4px,#fff0 2px),linear-gradient(180deg,#0c3358,#061733 70%,#2a3249 88%);}
+
 /* ───────── Dock: two buttons (menu + add) with hover motion; the rest lives in the menu ───────── */
 @keyframes dock-rise{from{translate:-50% 18px;opacity:0;}to{translate:-50% 0;opacity:1;}}
 .workspace-dock{gap:8px;padding:6px;animation:dock-rise .45s cubic-bezier(.2,.9,.3,1.15) both;transition:box-shadow .3s ease;}
