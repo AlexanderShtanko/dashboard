@@ -52,7 +52,7 @@ function showTotal(data, day, amount, message, source, refresh) {
     if (online.length) labels.push(`${state === 'failed' || state === 'reload' ? t('Сохранённые курсы Frankfurter') : 'Frankfurter'} · ${dateLabel}`);
     if (manual.length) labels.push(`${t('Ручной курс')} · ${manual.join(', ')}`);
     if (state === 'failed' && !online.length) labels.push(t('Не удалось загрузить курсы.'));
-    if (state === 'reload') labels.push(t('Перезагрузи «Кабинет» на странице chrome://extensions/ и открой новую вкладку.'));
+    if (state === 'reload') labels.push(t('Перезагрузи «Personal board» на странице chrome://extensions/ и открой новую вкладку.'));
     source.textContent = labels.join(' · ');
     if (refresh) refresh.disabled = state === 'loading';
   }
