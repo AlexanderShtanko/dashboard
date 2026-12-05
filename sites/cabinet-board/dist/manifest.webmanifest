@@ -1,6 +1,6 @@
 {
-  "name": "Кабинет — личная доска",
-  "short_name": "Кабинет",
+  "name": "Personal board",
+  "short_name": "Personal board",
   "description": "Заметки, задачи, ссылки и папки. Синхронизируется с расширением Chrome через Google Диск.",
   "lang": "ru",
   "start_url": "./#/board",
