@@ -1,7 +1,7 @@
 // English for every Russian string of the interface (see core/i18n.js). tests/i18n.test.mjs checks that none is missing.
 export const EN = {
   // ── App, board, menu ──
-  'Кабинет — личная доска': 'Cabinet — personal board',
+  'Личная доска': 'Personal board',
   'Для работы доски нужен JavaScript.': 'The board needs JavaScript.',
   'Навигация по папкам': 'Folder navigation',
   'Доска с виджетами': 'Board with widgets',
@@ -112,7 +112,7 @@ export const EN = {
   'Не удалось открыть экран: {message}': 'Could not open the screen: {message}',
   'Эта папка или виджет больше не существует.': 'This folder or widget no longer exists.',
   'Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.': 'Full screen is not available in this browser. On a computer you can press F11.',
-  'Браузер не разрешил полноэкранный режим. Открой кабинет в отдельном браузере или используй F11.': 'The browser did not allow full screen. Open Cabinet in a separate browser or press F11.',
+  'Браузер не разрешил полноэкранный режим. Открой доску в отдельном браузере или используй F11.': 'The browser did not allow full screen. Open the board in a separate browser or press F11.',
   'Масштаб — число от {min} до {max} %.': 'Zoom is a number from {min} to {max} %.',
   'Последнее изменение отменено.': 'Last change undone.',
   'Копия доски экспортирована.': 'Board copy exported.',
@@ -504,7 +504,7 @@ export const EN = {
   'Сохранённые курсы Frankfurter': 'Saved Frankfurter rates',
   'Ручной курс': 'Manual rate',
   'Не удалось загрузить курсы.': 'Could not load the rates.',
-  'Перезагрузи «Кабинет» на странице chrome://extensions/ и открой новую вкладку.': 'Reload “Cabinet” on the chrome://extensions/ page and open a new tab.',
+  'Перезагрузи «Personal board» на странице chrome://extensions/ и открой новую вкладку.': 'Reload “Personal board” on the chrome://extensions/ page and open a new tab.',
   'Изменить счёт': 'Edit account',
   'Новый счёт': 'New account',
   'Валюта': 'Currency',
