@@ -1,57 +1,90 @@
 /**
- * Interface language: Russian (the source language of the code) or English.
+ * Interface language: Russian (the source language of the code), English, French, German, Greek or Hebrew.
  *
  * Strings stay in Russian in the code and are looked up in the English dictionary (i18n-en.js):
  *   t('Удалить')                       → 'Delete' in English
  *   t('Удалено: {n}.', {n: 3})         → placeholders in braces
  *   plural(5, 'карточка|карточки|карточек') → 'cards' (dictionary holds 'card|cards')
  *   tk('Белый')                         → only marks a key for a list defined at load time; translate it with t() where it is shown.
+ * The other languages (i18n-fr.js, i18n-de.js, i18n-el.js, i18n-he.js) translate the English text:
+ *   FR['Delete'] = 'Supprimer'. Where one English word stands for two Russian ones, the dictionary
+ *   also holds the Russian key: FR['Ясно'] = 'Dégagé' (the weather), while FR['Clear'] = 'Effacer'.
+ *   A string missing there falls back to English.
+ * Hebrew is written right to left: the page gets dir="rtl".
  * The choice is saved with the board (field `lang`), so it follows sync. Nothing saved: the browser language.
  */
 import {EN} from './i18n-en.js';
+import {FR} from './i18n-fr.js';
+import {DE} from './i18n-de.js';
+import {EL} from './i18n-el.js';
+import {HE} from './i18n-he.js';
 
-export const LANGS = [['en', 'English'], ['ru', 'Русский']];
-export const isLang = value => value === 'en' || value === 'ru';
+export const LANGS = [['en', 'English'], ['ru', 'Русский'], ['fr', 'Français'], ['de', 'Deutsch'], ['el', 'Ελληνικά'], ['he', 'עברית']];
+const DICTS = {fr: FR, de: DE, el: EL, he: HE};
+const LOCALES = {ru: 'ru-RU', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', el: 'el-GR', he: 'he-IL'};
+export const isLang = value => Object.hasOwn(LOCALES, value ?? '');
+/** Text direction of a language. */
+export const dirOf = lang => lang === 'he' ? 'rtl' : 'ltr';
 
 let current = 'ru';
 const listeners = new Set();
 
-/** The language of the browser: Russian for ru / uk / be, English otherwise. */
+/** The language of the browser: Russian for ru / uk / be, one of the others when it matches, English otherwise. */
 export function browserLang() {
   const list = globalThis.navigator?.languages?.length ? navigator.languages : [globalThis.navigator?.language || ''];
   for (const tag of list) {
     const code = String(tag).toLowerCase().split(/[-_]/)[0];
     if (['ru', 'uk', 'be'].includes(code)) return 'ru';
+    if (code === 'iw') return 'he';
+    if (isLang(code)) return code;
     if (code) return 'en';
   }
   return 'ru';
 }
 export const getLang = () => current;
 /** BCP 47 tag for Intl formatters. */
-export const locale = () => current === 'ru' ? 'ru-RU' : 'en-GB';
+export const locale = () => LOCALES[current];
+/** Puts the language and its direction on the page. */
+function markPage() {
+  const root = globalThis.document?.documentElement;
+  if (!root) return;
+  root.lang = current;
+  root.dir = dirOf(current);
+}
 export function setLang(next) {
   next = isLang(next) ? next : browserLang();
   if (next === current) return false;
   current = next;
-  if (globalThis.document?.documentElement) document.documentElement.lang = current;
+  markPage();
   for (const listener of listeners) listener(current);
   return true;
 }
 export function onLangChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 
 const fill = (text, vars) => vars ? text.replace(/\{(\w+)\}/g, (all, key) => key in vars ? String(vars[key]) : all) : text;
+/** The text in the current language; a string with no translation stays as it is (or English, for the dictionaries built on it). */
+function translate(text) {
+  if (current === 'ru') return text;
+  const en = Object.hasOwn(EN, text) ? EN[text] : text;
+  const dict = DICTS[current];
+  if (!dict) return en;
+  if (Object.hasOwn(dict, text)) return dict[text];
+  return Object.hasOwn(dict, en) ? dict[en] : en;
+}
 export function t(text, vars) {
-  return fill(current === 'en' && Object.hasOwn(EN, text) ? EN[text] : text, vars);
+  return fill(translate(text), vars);
 }
 export const tk = text => text;
 
-const ruRules = new Intl.PluralRules('ru'), enRules = new Intl.PluralRules('en');
-/** The word for a count: forms are 'one|few|many' in Russian and 'one|other' in English. */
+const rules = {};
+const rulesOf = lang => rules[lang] ??= new Intl.PluralRules(lang);
+/** The word for a count: forms are 'one|few|many' in Russian and 'one|other' in the other languages. */
 export function plural(n, forms) {
-  if (current === 'en') {
-    const [one, other = one] = (Object.hasOwn(EN, forms) ? EN[forms] : forms).split('|');
-    return enRules.select(n) === 'one' ? one : other;
+  if (current !== 'ru') {
+    const [one, other = one] = translate(forms).split('|');
+    return rulesOf(current).select(n) === 'one' ? one : other;
   }
+  const ruRules = rulesOf('ru');
   const [one, few = one, many = few] = forms.split('|');
   const rule = ruRules.select(n);
   return rule === 'one' ? one : rule === 'few' ? few : many;

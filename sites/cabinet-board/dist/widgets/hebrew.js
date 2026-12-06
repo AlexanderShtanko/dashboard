@@ -2,7 +2,9 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {isHebrewCalendar, rdFromDate, dateFromRd, weekday, toHebrew, monthDays, shiftMonth, monthTitle,
   dateText, hebrewDateText, gematria, holidaysOf, holidaysOn, parashaFor, SHABBAT, PLACES, placeOf, hebrewDay, hebrewName} from './hebrew-data.js';
-import {t, tk, plural, formatter, locale, capitalize} from '../core/i18n.js';
+import {t, tk, plural, formatter, locale, capitalize, getLang} from '../core/i18n.js';
+/** The original Hebrew next to a translated name; not needed when the interface is in Hebrew already. */
+const heNote = text => text && getLang() !== 'he' ? el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, text) : null;
 import {CITIES, zoneLabel} from './clock-data.js';
 
 // Hebrew calendar: today's Hebrew date and this week's Torah portion on the card,
@@ -49,7 +51,7 @@ function portionBlock(rd, israel, {screen = false} = {}) {
     el('span', {class:'hebrew-label'}, screen ? t('Недельная глава') : t('Глава недели')),
     reading.festival
       ? el('strong', {class:'hebrew-portion-name'}, hebrewName(reading.festival))
-      : el('strong', {class:'hebrew-portion-name'}, hebrewName(reading.name), el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, reading.he)),
+      : el('strong', {class:'hebrew-portion-name'}, hebrewName(reading.name), heNote(reading.he)),
     el('span', {class:'hebrew-muted'}, reading.festival ? when + ' — ' + t('праздничное чтение') : when));
 }
 
@@ -144,7 +146,7 @@ function screen(ctx) {
     };
     const agenda = el('ul', {class:'hebrew-agenda'}, list.map(item => el('li', {class:'is-' + item.kind},
       el('span', {class:'hebrew-agenda-dot', 'aria-hidden':'true'}),
-      el('span', {class:'hebrew-agenda-name'}, hebrewName(item.name), item.he ? el('span', {class:'hebrew-he', lang:'he', dir:'rtl'}, item.he) : null),
+      el('span', {class:'hebrew-agenda-name'}, hebrewName(item.name), heNote(item.he)),
       el('span', {class:'hebrew-muted'}, span(item)))));
 
     const israelBox = el('input', {type:'checkbox', class:'task-check', checked:israel,

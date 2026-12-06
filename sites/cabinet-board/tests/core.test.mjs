@@ -93,7 +93,8 @@ test('the language is saved with the board and follows sync; unknown values mean
   assert.equal(JSON.parse([...saved.values()][0]).lang, 'en');
   store.setLang('auto');
   assert.equal('lang' in store.state, false);
-  assert.equal('lang' in validateWorkspace({...seed, lang: 'de'}, registry), false);
+  assert.equal('lang' in validateWorkspace({...seed, lang: 'es'}, registry), false);
+  assert.equal(validateWorkspace({...seed, lang: 'he'}, registry).lang, 'he');
   const {mergeBoards} = await import('../dist/core/sync.js');
   const base = {...seed, lang: 'ru'};
   assert.equal(mergeBoards(base, {...seed, lang: 'en'}, base).lang, 'en');
