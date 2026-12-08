@@ -33,31 +33,63 @@ export function parseZoom(text,{min=ZOOM_MIN,max=ZOOM_MAX}={}){
   return clamp(value,min,max);
 }
 
+const SNAP_LINES={x:b=>[b.left,(b.left+b.right)/2,b.right],y:b=>[b.top,(b.top+b.bottom)/2,b.bottom]};
+const snapBox=l=>boundsOf([{layout:l}]);
+/**
+ * Guide lines for a card box `moved` against the boxes of other cards. `own` limits which of the card's
+ * lines count (indexes into left/centre/right or top/middle/bottom), e.g. only the edge being resized.
+ * {axis:'x', at, from, to, marks} is a vertical line at x = at, from y = from to y = to; `marks` are the
+ * anchor points on it (corners for an edge line, the centre for a centre line), one or two per card.
+ */
+export function snapGuides(moved,boxes,own={x:[0,1,2],y:[0,1,2]}){
+  const guides=[];
+  for(const axis of ['x','y']){
+    const [lo,hi]=axis==='x'?['top','bottom']:['left','right'];
+    const mine=SNAP_LINES[axis](moved),seen=new Set();
+    for(const i of own[axis]){
+      const at=mine[i];if(seen.has(Math.round(at*2)))continue;seen.add(Math.round(at*2));
+      const marks=[],add=(b,k)=>marks.push(k===1?(b[lo]+b[hi])/2:b[lo],...(k===1?[]:[b[hi]]));
+      const hits=[];
+      for(const other of boxes){const k=SNAP_LINES[axis](other).findIndex(t=>Math.abs(t-at)<.5);if(k>=0){hits.push(other);add(other,k);}}
+      if(!hits.length)continue;add(moved,i);
+      guides.push({axis,at,from:Math.min(moved[lo],...hits.map(b=>b[lo])),to:Math.max(moved[hi],...hits.map(b=>b[hi])),marks:[...new Set(marks.map(m=>Math.round(m*2)/2))]});
+    }
+  }
+  return guides;
+}
+const nearest=(mine,boxes,axis,threshold)=>{
+  let best=null;
+  for(const other of boxes)for(const m of mine)for(const theirs of SNAP_LINES[axis](other)){
+    const d=theirs-m;if(Math.abs(d)<=threshold&&(best===null||Math.abs(d)<Math.abs(best)))best=d;
+  }
+  return best;
+};
 /**
  * Magnet for a card being moved: its left / centre / right line sticks to the same lines of other cards,
  * and its top / middle / bottom likewise, when they are within `threshold` board pixels.
- * Rotated cards use their bounding box. Returns the snapped layout and the guide lines to draw:
- * {axis:'x', at, from, to} is a vertical line at x = at, from y = from to y = to (and the other way for 'y').
+ * Rotated cards use their bounding box. Returns the snapped layout and the guide lines to draw.
  */
 export function snapMove(layout,others,threshold){
-  const box=l=>boundsOf([{layout:l}]);
-  const lines={x:b=>[b.left,(b.left+b.right)/2,b.right],y:b=>[b.top,(b.top+b.bottom)/2,b.bottom]};
-  const self=box(layout),boxes=others.map(box),shift={x:0,y:0};
-  for(const axis of ['x','y']){
-    let best=null;
-    for(const other of boxes)for(const mine of lines[axis](self))for(const theirs of lines[axis](other)){
-      const d=theirs-mine;if(Math.abs(d)<=threshold&&(best===null||Math.abs(d)<Math.abs(best)))best=d;
-    }
-    if(best!==null)shift[axis]=best;
+  const self=snapBox(layout),boxes=others.map(snapBox),shift={x:0,y:0};
+  for(const axis of ['x','y'])shift[axis]=nearest(SNAP_LINES[axis](self),boxes,axis,threshold)??0;
+  const snapped={...layout,x:layout.x+shift.x,y:layout.y+shift.y};
+  return {layout:snapped,guides:snapGuides(snapBox(snapped),boxes)};
+}
+/**
+ * Magnet for a card being resized by a corner (sx, sy = ±1: which corner): the dragged right/left edge
+ * and bottom/top edge stick to other cards' lines within `threshold`; the opposite edges stay put.
+ * Rotated cards and proportional resizing (`lock`) only get guides, not a pull: there an edge cannot
+ * move alone. A pull that would make the card smaller than `min` is skipped.
+ */
+export function snapResize(layout,others,threshold,sx,sy,min={w:220,h:170},lock=false){
+  const boxes=others.map(snapBox),own={x:[sx>0?2:0],y:[sy>0?2:0]};
+  let snapped=layout;
+  if(!lock&&!(normalizeAngle(layout.rotation)%180)){
+    const self=snapBox(layout),edge={x:SNAP_LINES.x(self)[own.x[0]],y:SNAP_LINES.y(self)[own.y[0]]};
+    const dx=nearest([edge.x],boxes,'x',threshold)??0,dy=nearest([edge.y],boxes,'y',threshold)??0;
+    // A card turned by 180° has its width along x as well; only the box edges matter here.
+    const w=layout.w+sx*dx,h=layout.h+sy*dy;
+    snapped={...layout,...(dx&&w>=min.w&&w<=1600?{w,x:layout.x+dx/2}:{}),...(dy&&h>=min.h&&h<=1600?{h,y:layout.y+dy/2}:{})};
   }
-  const snapped={...layout,x:layout.x+shift.x,y:layout.y+shift.y},moved=box(snapped),guides=[];
-  for(const axis of ['x','y']){
-    if(!shift[axis]&&!boxes.some(other=>lines[axis](other).some(t=>lines[axis](moved).some(m=>Math.abs(t-m)<.5))))continue;
-    const [lo,hi]=axis==='x'?['top','bottom']:['left','right'];
-    for(const at of new Set(lines[axis](moved))){
-      const hits=boxes.filter(other=>lines[axis](other).some(t=>Math.abs(t-at)<.5));
-      if(hits.length)guides.push({axis,at,from:Math.min(moved[lo],...hits.map(b=>b[lo])),to:Math.max(moved[hi],...hits.map(b=>b[hi]))});
-    }
-  }
-  return {layout:snapped,guides};
+  return {layout:snapped,guides:snapGuides(snapBox(snapped),boxes,own)};
 }
