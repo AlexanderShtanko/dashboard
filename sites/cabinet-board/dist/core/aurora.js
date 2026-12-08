@@ -1,7 +1,7 @@
 // Live background "Северное сияние": slow green and violet ribbons of an aurora over a dark ridge of pines.
 // Each ribbon is a curtain: a wavy lower edge that drifts and folds, rays of light rising from it,
-// green at the bottom (with a pink fringe), fading to violet at the top. Calm on purpose: everything
-// moves in tens of seconds, never faster, so it does not pull the eye away from the cards.
+// green at the bottom (with a pink fringe), fading to violet at the top. Calm on purpose: the folds drift
+// and the rays shimmer at a slow, steady pace, so it lives but does not pull the eye from the cards.
 // Cheap by design: the curtains are drawn on a small canvas (a quarter of the screen) and stretched,
 // which also gives the soft glow for free; the sky, the far stars and the hills are cached; at most
 // 30 frames a second, nothing runs while the tab is hidden, and with "reduce motion" one still frame.
@@ -30,14 +30,14 @@ export function makeRibbons(rand=Math.random){
   return specs.map(spec=>({
     y:between(...spec.y,rand),len:between(...spec.len,rand),palette:spec.palette,bright:between(...spec.bright,rand),
     waves:[
-      {k:between(.6,1.1,rand),s:between(.025,.05,rand)*(rand()<.5?-1:1),a:between(.035,.06,rand),p:rand()*TAU},
-      {k:between(1.6,2.6,rand),s:between(.04,.08,rand)*(rand()<.5?-1:1),a:between(.02,.035,rand),p:rand()*TAU},
-      {k:between(4,6,rand),s:between(.07,.12,rand)*(rand()<.5?-1:1),a:between(.006,.012,rand),p:rand()*TAU}
+      {k:between(.6,1.1,rand),s:between(.12,.22,rand)*(rand()<.5?-1:1),a:between(.035,.06,rand),p:rand()*TAU},
+      {k:between(1.6,2.6,rand),s:between(.2,.35,rand)*(rand()<.5?-1:1),a:between(.02,.035,rand),p:rand()*TAU},
+      {k:between(4,6,rand),s:between(.35,.6,rand)*(rand()<.5?-1:1),a:between(.006,.012,rand),p:rand()*TAU}
     ],
     // Where along the screen the ribbon is bright: a slow travelling bump, so parts fade in and out.
-    env:{k:between(.5,.9,rand),s:between(.02,.04,rand)*(rand()<.5?-1:1),p:rand()*TAU},
-    rays:{k:between(18,30,rand),s:between(.15,.3,rand),p:rand()*TAU},
-    grow:{k:between(.9,1.6,rand),s:between(.03,.06,rand),p:rand()*TAU}
+    env:{k:between(.5,.9,rand),s:between(.08,.15,rand)*(rand()<.5?-1:1),p:rand()*TAU},
+    rays:{k:between(18,30,rand),s:between(.8,1.4,rand),p:rand()*TAU},
+    grow:{k:between(.9,1.6,rand),s:between(.15,.3,rand),p:rand()*TAU}
   }));
 }
 /** Height of the lower edge at u (0…1 across the screen) and time t, as a share of the screen height. */
@@ -49,7 +49,7 @@ export function ribbonLight(ribbon,u,t){
   const {env,rays}=ribbon;
   const bump=clamp(.5+.6*Math.sin(TAU*env.k*u+env.s*t+env.p))**1.6;
   const ray=.7+.3*Math.sin(TAU*rays.k*u+rays.s*t+rays.p)*Math.sin(TAU*rays.k*1.7*u-rays.s*.6*t);
-  const breathe=.88+.12*Math.sin(t*.11+env.p);
+  const breathe=.85+.15*Math.sin(t*.4+env.p);
   return clamp(ribbon.bright*bump*ray*breathe);
 }
 /** Curtain height at u, as a share of the screen height. */

@@ -212,8 +212,9 @@ test('northern lights background: ribbons fold slowly, glow within bounds and si
     for(let t=0;t<600;t+=37)for(let u=0;u<=1;u+=.05){
       const edge=ribbonEdge(ribbon,u,t),top=edge-ribbonLength(ribbon,u,t),light=ribbonLight(ribbon,u,t);
       assert.ok(edge>.08&&edge<.72,'edge '+edge);assert.ok(top>-.05,'curtain stays on screen');assert.ok(light>=0&&light<=1);}}
-  // Calm: in a second the edge moves less than half a percent of the screen.
-  for(const ribbon of ribbons)for(let u=0;u<=1;u+=.1)assert.ok(Math.abs(ribbonEdge(ribbon,u,10)-ribbonEdge(ribbon,u,11))<.005);
+  // Alive but calm: in a second the edge visibly moves somewhere, yet never more than 4% of the screen.
+  for(const ribbon of ribbons){let most=0;for(let u=0;u<=1;u+=.05){const d=Math.abs(ribbonEdge(ribbon,u,10)-ribbonEdge(ribbon,u,11));most=Math.max(most,d);assert.ok(d<.04);}
+    assert.ok(most>.004,'moves '+most);}
   // The hills are low: the aurora is always above them.
   for(const x of [0,300,900,1500])assert.ok(ridgeLine(x,900)>900*.8&&ridgeLine(x,900)<900);
 });
