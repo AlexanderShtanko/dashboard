@@ -206,6 +206,8 @@ export const EN = {
   'Снегопад': 'Snowfall',
   'Дождь на стекле': 'Rain on glass',
   'Аквариум': 'Aquarium',
+  'Северное сияние': 'Northern lights',
+  'Звёздное небо': 'Starry sky',
 
   // ── Saving, sync, Google Drive ──
   'Google Диск подключён. Синхронизирую…': 'Google Drive connected. Syncing…',

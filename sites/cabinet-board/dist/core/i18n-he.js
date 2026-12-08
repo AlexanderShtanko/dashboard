@@ -208,6 +208,8 @@ export const HE = {
   'Snowfall': 'שלג יורד',
   'Rain on glass': 'גשם על הזכוכית',
   'Aquarium': 'אקווריום',
+  'Northern lights': 'זוהר צפוני',
+  'Starry sky': 'שמיים זרועי כוכבים',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive מחובר. מסנכרן…',

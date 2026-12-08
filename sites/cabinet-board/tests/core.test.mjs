@@ -102,7 +102,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes('#bg-live .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -195,4 +195,48 @@ test('aquarium background: fish swim in their bands, turn round, school together
   assert.ok(bubbles.bubbles.every(bubble=>bubble.y>=-14&&bubble.y<=H));
   // The sand repeats exactly every field width, so the strip has no seam.
   const P=W+2*MARGIN;for(const x of [0,123,777])assert.ok(Math.abs(sandLine(x,P,900,16,2)-sandLine(x+P,P,900,16,2))<1e-6);
+});
+
+test('northern lights background: ribbons fold slowly, glow within bounds and sit above the hills',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('aurora'),'aurora');assert.ok(BACKGROUND_THEME.aurora&&BACKGROUND_THEME_DARK.aurora);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=aurora]')&&css.includes('#bg-live .swatch[data-bg=aurora]')&&css.includes('.aurora-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','Northern lights'],['fr','Aurore boréale'],['de','Polarlicht'],['el','Βόρειο σέλας'],['he','זוהר צפוני']]){setLang(lang);assert.equal(t('Северное сияние'),word);}
+  setLang('ru');
+  const {makeRibbons,ribbonEdge,ribbonLight,ribbonLength,ridgeLine,AURORA_PALETTES}=await import('../dist/core/aurora.js');
+  let seed=9;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const ribbons=makeRibbons(rand);assert.ok(ribbons.length>=3);
+  for(const ribbon of ribbons){assert.ok(AURORA_PALETTES[ribbon.palette]);
+    for(let t=0;t<600;t+=37)for(let u=0;u<=1;u+=.05){
+      const edge=ribbonEdge(ribbon,u,t),top=edge-ribbonLength(ribbon,u,t),light=ribbonLight(ribbon,u,t);
+      assert.ok(edge>.08&&edge<.72,'edge '+edge);assert.ok(top>-.05,'curtain stays on screen');assert.ok(light>=0&&light<=1);}}
+  // Calm: in a second the edge moves less than half a percent of the screen.
+  for(const ribbon of ribbons)for(let u=0;u<=1;u+=.1)assert.ok(Math.abs(ribbonEdge(ribbon,u,10)-ribbonEdge(ribbon,u,11))<.005);
+  // The hills are low: the aurora is always above them.
+  for(const x of [0,300,900,1500])assert.ok(ridgeLine(x,900)>900*.8&&ridgeLine(x,900)<900);
+});
+test('starry sky background: stars twinkle softly, shooting stars fly and burn out, and come rarely',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('stars'),'stars');assert.ok(BACKGROUND_THEME.stars&&BACKGROUND_THEME_DARK.stars);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=stars]')&&css.includes('#bg-live .swatch[data-bg=stars]')&&css.includes('.stars-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','Starry sky'],['fr','Ciel étoilé'],['de','Sternenhimmel'],['el','Έναστρος ουρανός'],['he','שמיים זרועי כוכבים']]){setLang(lang);assert.equal(t('Звёздное небо'),word);}
+  setLang('ru');
+  const {makeStars,twinkle,makeMeteor,stepMeteor,meteorLight,nextMeteor,STAR_LAYERS,MARGIN}=await import('../dist/core/stars.js');
+  let seed=3;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const big=makeStars(1920,1080,rand),small=makeStars(390,844,rand);
+  assert.equal(big.length,STAR_LAYERS.length);
+  const total=layers=>layers.reduce((sum,layer)=>sum+layer.length,0);
+  assert.ok(total(big)<=520&&total(big)>=200,'desktop '+total(big));assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=3));
+  for(const star of big.flat()){assert.ok(star.x>=0&&star.x<=1920+2*MARGIN&&star.y>=0&&star.y<=1080+2*MARGIN);
+    let low=1,high=0;for(let time=0;time<30;time+=.1){const a=twinkle(star,time);low=Math.min(low,a);high=Math.max(high,a);}
+    assert.ok(low>0&&high<=1,'never fully out');assert.ok(high-low>.01,'twinkles');}
+  const meteor=makeMeteor(1920,1080,rand),x=meteor.x,y=meteor.y;
+  assert.ok(stepMeteor(meteor,.1));assert.ok(meteor.y>y&&meteor.x!==x,'flies down and sideways');
+  let alive=true,steps=0;while(alive&&steps<200){alive=stepMeteor(meteor,1/60);steps++;assert.ok(meteorLight(meteor)>=0&&meteorLight(meteor)<=1);}
+  assert.ok(!alive&&steps<120,'burns out in under two seconds');
+  for(let i=0;i<50;i++){assert.ok(nextMeteor(true,rand)>=7);assert.ok(nextMeteor(false,rand)>=16);}
 });

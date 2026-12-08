@@ -18,6 +18,8 @@ import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {createSnow} from './core/snow.js';
 import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
+import {createAurora} from './core/aurora.js';
+import {createStars} from './core/stars.js';
 import {t,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
@@ -26,6 +28,8 @@ const cameras=createCameraMemory(storage);
 const snow=createSnow(); // The live snow background; idle unless the board's background is 'snow'.
 const rain=createRain(); // Rain drops on glass; idle unless the background is 'rain'.
 const aquarium=createAquarium(); // Fish in a lit tank; idle unless the background is 'aquarium'.
+const aurora=createAurora(); // Northern lights over pines; idle unless the background is 'aurora'.
+const stars=createStars(); // A twinkling night sky with shooting stars; idle unless the background is 'stars'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
 // The language is saved with the board; it is read before the board is built, so even the first board speaks it.
@@ -282,7 +286,7 @@ function backTarget(){
   const from=store.get(cameFrom.id);return from&&from.type==='folder'&&!lockFor(from.id)?from.id:parent;
 }
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
-function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);}
+function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
 /** Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held). */
 function paintGuides(guides){
@@ -379,7 +383,7 @@ function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet:
 function paintBackground(){
   applyBoardTheme();
   const key=boardBackground(store.state.background);
-  document.documentElement.dataset.bg=key;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');
+  document.documentElement.dataset.bg=key;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[key]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
