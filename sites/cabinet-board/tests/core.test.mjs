@@ -218,7 +218,7 @@ test('northern lights background: ribbons fold slowly, glow within bounds and si
   // The hills are low: the aurora is always above them.
   for(const x of [0,300,900,1500])assert.ok(ridgeLine(x,900)>900*.8&&ridgeLine(x,900)<900);
 });
-test('starry sky background: stars twinkle softly, shooting stars fly and burn out, and come rarely',async()=>{
+test('starry sky background: stars twinkle softly, shooting stars fly and burn out every few seconds',async()=>{
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('stars'),'stars');assert.ok(BACKGROUND_THEME.stars&&BACKGROUND_THEME_DARK.stars);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
@@ -231,13 +231,13 @@ test('starry sky background: stars twinkle softly, shooting stars fly and burn o
   const big=makeStars(1920,1080,rand),small=makeStars(390,844,rand);
   assert.equal(big.length,STAR_LAYERS.length);
   const total=layers=>layers.reduce((sum,layer)=>sum+layer.length,0);
-  assert.ok(total(big)<=520&&total(big)>=200,'desktop '+total(big));assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=3));
+  assert.ok(total(big)<=700&&total(big)>=300,'desktop '+total(big));assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=3));
   for(const star of big.flat()){assert.ok(star.x>=0&&star.x<=1920+2*MARGIN&&star.y>=0&&star.y<=1080+2*MARGIN);
     let low=1,high=0;for(let time=0;time<30;time+=.1){const a=twinkle(star,time);low=Math.min(low,a);high=Math.max(high,a);}
-    assert.ok(low>0&&high<=1,'never fully out');assert.ok(high-low>.01,'twinkles');}
+    assert.ok(low>0&&high<=1,'never fully out');assert.ok(high-low>.12,'twinkles visibly '+(high-low));}
   const meteor=makeMeteor(1920,1080,rand),x=meteor.x,y=meteor.y;
   assert.ok(stepMeteor(meteor,.1));assert.ok(meteor.y>y&&meteor.x!==x,'flies down and sideways');
   let alive=true,steps=0;while(alive&&steps<200){alive=stepMeteor(meteor,1/60);steps++;assert.ok(meteorLight(meteor)>=0&&meteorLight(meteor)<=1);}
   assert.ok(!alive&&steps<120,'burns out in under two seconds');
-  for(let i=0;i<50;i++){assert.ok(nextMeteor(true,rand)>=7);assert.ok(nextMeteor(false,rand)>=16);}
+  for(let i=0;i<50;i++){const d=nextMeteor(true,rand),l=nextMeteor(false,rand);assert.ok(d>=4&&d<=10);assert.ok(l>=8&&l<=18);}
 });

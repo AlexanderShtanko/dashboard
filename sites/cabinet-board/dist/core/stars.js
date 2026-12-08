@@ -1,5 +1,6 @@
 // Live background "Звёздное небо": a deep night sky with the Milky Way, stars that twinkle softly and
-// now and then a shooting star. Stars sit in three depth layers, so panning the board, moving the mouse,
+// shooting stars every few seconds; the whole sky drifts slowly sideways. Stars sit in three depth
+// layers, so the drift, panning the board, moving the mouse,
 // scrolling the list or tilting the phone moves the near ones a little more: quiet parallax.
 // Light theme: an early evening sky, deep blue above a warm sunset strip, with the first stars.
 // Cheap by design: the sky, the Milky Way and the faint dust of stars are cached; only a few hundred
@@ -9,12 +10,12 @@
 // depth: how strongly the layer follows a pan; n: stars per million px²; r: radius, px; a: brightness;
 // tw: how deep the twinkle goes (0 steady … 1 goes out); f: twinkle speed, rad/s.
 export const STAR_LAYERS=[
-  {depth:.05,n:190,r:[.55,1],a:[.35,.75],tw:.55,f:[.5,1.6]},
-  {depth:.12,n:60,r:[.9,1.5],a:[.55,.95],tw:.4,f:[.4,1.2]},
-  {depth:.24,n:12,r:[1.5,2.4],a:[.8,1],tw:.25,f:[.25,.7],spikes:true}
+  {depth:.05,n:260,r:[.55,1.05],a:[.4,.8],tw:.8,f:[1,3]},
+  {depth:.12,n:80,r:[.9,1.6],a:[.6,.95],tw:.7,f:[.8,2.4]},
+  {depth:.24,n:16,r:[1.5,2.5],a:[.85,1],tw:.55,f:[.5,1.4],spikes:true}
 ];
 export const MARGIN=60;
-const TAU=Math.PI*2,SLOW=1000/31,FAST=1000/62,MAX_STARS=480;
+const TAU=Math.PI*2,SLOW=1000/31,FAST=1000/62,MAX_STARS=650;
 const TINTS=['255,255,255','205,222,255','255,236,212','190,210,255','255,214,190'];
 const between=([low,high],rand)=>low+(high-low)*rand();
 const wrap=(value,size)=>((value%size)+size)%size;
@@ -28,7 +29,7 @@ export function makeStars(width,height,rand=Math.random,layers=STAR_LAYERS){
     const count=Math.max(layer.n>20?20:3,Math.round(layer.n*area*scale));
     return Array.from({length:count},()=>({x:rand()*(width+2*MARGIN),y:rand()*(height+2*MARGIN),
       r:between(layer.r,rand),a:between(layer.a,rand),tint:Math.floor(rand()**2*TINTS.length),
-      f:between(layer.f,rand),phase:rand()*TAU,tw:layer.tw*(.4+.6*rand())}));
+      f:between(layer.f,rand),phase:rand()*TAU,tw:layer.tw*(.6+.4*rand())}));
   });
 }
 /** Brightness of a star at a moment: a slow, uneven twinkle (two sines, so it never looks like a pulse). */
@@ -40,7 +41,7 @@ export function twinkle(star,time){
 export function makeMeteor(width,height,rand=Math.random){
   const side=rand()<.5?-1:1,angle=(12+rand()*28)*Math.PI/180,speed=700+rand()*600;
   return {x:width*(.15+rand()*.7),y:height*(.04+rand()*.4),vx:side*Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
-    len:110+rand()*170,life:.7+rand()*.7,age:0,width:1.1+rand()*.9};
+    len:180+rand()*180,life:.8+rand()*.7,age:0,width:1.6+rand()*1};
 }
 /** One step of a shooting star; false once it has burnt out. */
 export function stepMeteor(meteor,dt){
@@ -50,8 +51,10 @@ export function stepMeteor(meteor,dt){
 export function meteorLight(meteor){
   const k=clamp(meteor.age/meteor.life);return k<.2?k/.2:1-((k-.2)/.8)**1.5;
 }
-/** Seconds until the next shooting star: calm, never a shower. */
-export function nextMeteor(dark,rand=Math.random){return dark?7+rand()*13:16+rand()*20;}
+/** Seconds until the next shooting star: every few seconds, never a shower. */
+// The sky turns slowly: the star layers drift sideways, the near ones faster (px/s at depth 1).
+export const DRIFT=40;
+export function nextMeteor(dark,rand=Math.random){return dark?4+rand()*6:8+rand()*10;}
 
 function seeded(seed){return ()=>(seed=seed*16807%2147483647)/2147483647;}
 const LOOKS={
@@ -74,7 +77,7 @@ function starSprite(rgb,spikes){
 export function createStars({root=document.body}={}){
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
   const isDark=()=>document.documentElement.dataset.theme==='dark';
-  let canvas=null,ctx=null,scene=null,sprites=[],stars=[],meteor=null,nextAt=0;
+  let canvas=null,ctx=null,scene=null,sprites=[],stars=[],meteor=null,nextAt=0,drift=0;
   let width=0,height=0,ratio=1,frame=0,last=0,time=0,dark=false,look=LOOKS.light;
   const pan={x:0,y:0},pointer={x:0,y:0},shift={x:0,y:0};
 
@@ -126,7 +129,7 @@ export function createStars({root=document.body}={}){
     g.addColorStop(0,`rgba(255,255,255,${light})`);g.addColorStop(.25,`rgba(200,220,255,${light*.5})`);g.addColorStop(1,'rgba(160,190,255,0)');
     ctx.strokeStyle=g;ctx.lineWidth=meteor.width;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(meteor.x,meteor.y);ctx.lineTo(meteor.x-ux*tail,meteor.y-uy*tail);ctx.stroke();
-    ctx.globalAlpha=light;ctx.drawImage(sprites[0][0],meteor.x-7,meteor.y-7,14,14);ctx.globalAlpha=1;
+    ctx.globalAlpha=light;ctx.drawImage(sprites[0][0],meteor.x-10,meteor.y-10,20,20);ctx.globalAlpha=1;
   }
   function draw(){
     if(!ctx||!scene)return;
@@ -149,7 +152,7 @@ export function createStars({root=document.body}={}){
     if(now-last<(meteor?FAST:SLOW))return;
     const dt=Math.min(.05,(now-last)/1000||0);last=now;time+=dt;
     const ease=Math.min(1,dt*4);
-    shift.x+=(pan.x+pointer.x-shift.x)*ease;shift.y+=(pan.y+pointer.y-shift.y)*ease;
+    drift+=DRIFT*dt;shift.x+=(pan.x+pointer.x+drift-shift.x)*ease;shift.y+=(pan.y+pointer.y-shift.y)*ease;
     if(meteor&&!stepMeteor(meteor,dt))meteor=null;
     if(!meteor&&time>=nextAt){meteor=makeMeteor(width,height);nextAt=time+nextMeteor(dark);}
     draw();
@@ -180,7 +183,7 @@ export function createStars({root=document.body}={}){
     if(canvas)return;
     canvas=document.createElement('canvas');canvas.className='stars-layer';canvas.setAttribute('aria-hidden','true');
     ctx=canvas.getContext('2d');sprites=[TINTS.map(rgb=>starSprite(rgb,false)),TINTS.map(rgb=>starSprite(rgb,true))];
-    root.prepend(canvas);stars=[];width=height=0;meteor=null;time=0;nextAt=2+Math.random()*4;shift.x=pan.x;shift.y=pan.y;
+    root.prepend(canvas);stars=[];width=height=0;meteor=null;time=0;drift=0;nextAt=1.5+Math.random()*2.5;shift.x=pan.x;shift.y=pan.y;
     addEventListener('resize',resize);document.addEventListener('visibilitychange',play);
     addEventListener('pointermove',onPointer,{passive:true});addEventListener('deviceorientation',onTilt,{passive:true});
     document.addEventListener('scroll',onScroll,{capture:true,passive:true});
