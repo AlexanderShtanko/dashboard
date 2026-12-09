@@ -1629,8 +1629,8 @@ body.detail-mode .main{padding-top:env(safe-area-inset-top,0px);}
   background:linear-gradient(to right,transparent,var(--snap-line) calc(14 * var(--g)),var(--snap-line) calc(100% - 14 * var(--g)),transparent);}
 .snap-anchor{position:absolute;width:calc(9 * var(--g));height:calc(9 * var(--g));margin:calc(-4.5 * var(--g)) 0 0 calc(-4.5 * var(--g));
   border-radius:50%;background:var(--primary);box-shadow:0 0 0 calc(2 * var(--g)) var(--surface-0,#fff),0 0 0 calc(3 * var(--g)) color-mix(in srgb,var(--primary) 35%,transparent),0 calc(1 * var(--g)) calc(4 * var(--g)) rgb(0 0 0 / .25);
-  animation:snap-pop .18s cubic-bezier(.2,1.6,.4,1);}
-@keyframes snap-pop{from{transform:scale(.3)}to{transform:scale(1)}}
+  animation:snap-pop .16s ease-out;}
+@keyframes snap-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
 /* While anchors are on, the moved card gets a thin accent outline so it is clear it is being aligned. */
 .board.snapping .widget.dragging-card{outline:calc(1.5px * var(--inverse,1)) solid color-mix(in srgb,var(--primary) 70%,transparent);outline-offset:calc(2px * var(--inverse,1));}
 @media (prefers-reduced-motion:reduce){.snap-guides,.snap-anchor{animation:none;}}
