@@ -613,6 +613,7 @@ export const HE = {
   'This week': 'השבוע',
   'Updating…': 'מעדכן…',
   'Update': 'עדכון',
+  'A new version is available.': 'יש גרסה חדשה.',
   'Searching…': 'מחפש…',
   'Weather data: ': 'נתוני מזג אוויר: ',
 

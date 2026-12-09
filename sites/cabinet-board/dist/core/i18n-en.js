@@ -614,6 +614,7 @@ export const EN = {
   'На неделю': 'This week',
   'Обновляем…': 'Updating…',
   'Обновить': 'Update',
+  'Доступна новая версия.': 'A new version is available.',
   'Ищем…': 'Searching…',
   'Ничего не нашли.': 'Nothing found.',
   'Данные о погоде: ': 'Weather data: ',

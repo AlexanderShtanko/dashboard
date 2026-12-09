@@ -612,6 +612,7 @@ export const DE = {
   'This week': 'Diese Woche',
   'Updating…': 'Wird aktualisiert…',
   'Update': 'Aktualisieren',
+  'A new version is available.': 'Eine neue Version ist verfügbar.',
   'Searching…': 'Suche…',
   'Weather data: ': 'Wetterdaten: ',
 

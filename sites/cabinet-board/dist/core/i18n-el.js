@@ -612,6 +612,7 @@ export const EL = {
   'This week': 'Αυτή την εβδομάδα',
   'Updating…': 'Ενημέρωση…',
   'Update': 'Ενημέρωση',
+  'A new version is available.': 'Υπάρχει νέα έκδοση.',
   'Searching…': 'Αναζήτηση…',
   'Weather data: ': 'Δεδομένα καιρού: ',
 

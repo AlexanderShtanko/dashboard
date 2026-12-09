@@ -10,11 +10,12 @@ export class WidgetRegistry {
   }
   get(type){return this.#definitions.get(type);}
   list(){return [...this.#definitions.values()];}
-  normalize(node){
+  /** Returns a checked (and, if needed, migrated) copy of the node; with own=true the node itself is used. */
+  normalize(node,own=false){
     const definition=this.get(node.type);
-    if(!definition)return node; // Preserve data for modules not installed in this build.
+    if(!definition)return own?node:structuredClone(node); // Preserve data for modules not installed in this build.
     if(node.version>definition.version)throw new Error(t('Виджет «{title}» создан в более новой версии приложения.',{title:node.title}));
-    const result=structuredClone(node);
+    const result=own?node:structuredClone(node);
     while(result.version<definition.version){const migrate=definition.migrations?.[result.version];if(!migrate)throw new Error(t('Нет миграции для {type} v{version}',{type:node.type,version:result.version}));result.data=migrate(result.data);result.version++;}
     if(!definition.validate(result.data))throw new Error(t('Некорректные данные виджета «{title}».',{title:node.title}));
     result.layout.w=Math.max(definition.minSize.w,result.layout.w);result.layout.h=Math.max(definition.minSize.h,result.layout.h);

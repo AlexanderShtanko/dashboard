@@ -47,6 +47,10 @@ world.addEventListener('animationend',event=>{
   if(classes[event.animationName])event.target.classList.remove(classes[event.animationName]);
 });
 let selected=null,hand=false,space=false,drag=null,pendingMouseDrag=null,cardCleanup=[],screenCleanup=null;
+// The cards drawn on the board right now: id → {frame, sig, dispose}. A card is rebuilt only when what it
+// shows has changed (its signature); a change to one card, or just moving one, leaves the others as they are.
+let cards=new Map();
+const frameOf=id=>cards.get(id)?.frame;
 let list=matchMedia('(max-width:700px)').matches,camera={x:0,y:0,z:1},currentParent=null,route={kind:'board',id:null},arrived=false,cameFrom=null;
 let confirmAction,hasNavigated=false,inspectorVisible=false,statusTimeout;
 let editingId=null,seenCards=new Set(),suppressClickUntil=0;
@@ -68,7 +72,7 @@ function unlockCard(id){
     if(board.hidden)navigate();
     else {
       refresh();
-      all('.widget').find(frame=>frame.dataset.id===id)?.querySelector('[data-drag]')?.focus({preventScroll:true});
+      frameOf(id)?.querySelector('[data-drag]')?.focus({preventScroll:true});
     }
   });
 }
@@ -92,18 +96,18 @@ function updatePinControls(){
 const hold=createHoldGesture({
   activate:(id,pointer)=>{
     suppressClickUntil=performance.now()+800;
-    const frame=all('.widget').find(frame=>frame.dataset.id===id);
+    const frame=frameOf(id);
     if(list){const button=frame?.querySelector('.widget-options');if(button)cardMenu(button,id);return;}
     // A card closed with a PIN can be carried to a new place, but not opened, resized or edited.
     if(!lockFor(id))beginEditing(id,{showInspector:false});
     if(frame)startCardDrag(frame,pointer);
   },
-  feedback:(id,active)=>all('.widget').find(frame=>frame.dataset.id===id)?.classList.toggle('holding',active),
+  feedback:(id,active)=>frameOf(id)?.classList.toggle('holding',active),
 });
 function beginEditing(id,{showInspector=true}={}){
   if(!store.get(id)||lockFor(id))return;
   widgetMenu.close();editingId=selected=id;inspectorVisible=showInspector;highlight();inspect();
-  const frame=all('.widget').find(frame=>frame.dataset.id===id);
+  const frame=frameOf(id);
   frame?.classList.remove('edit-enter');void frame?.offsetWidth;frame?.classList.add('edit-enter');
   frame?.querySelector('[data-drag]')?.focus({preventScroll:true});
 }
@@ -138,7 +142,7 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(action==='rename'){renameCard(id);return;}
   if(action==='out'){moveOut(id);return;}
   if(action==='settings'){beginEditing(id,{showInspector:!coarsePointer()});return;}
-  if(action==='up'||action==='down'){attempt(()=>store.shift(id,action==='up'?-1:1));all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
+  if(action==='up'||action==='down'){attempt(()=>store.shift(id,action==='up'?-1:1));frameOf(id)?.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
   // On a widget screen the board is hidden: the copy is offered to open, and a deleted widget leads back.
   if(route.kind==='widget'&&action==='duplicate'){const copy=attempt(()=>store.duplicate(id));if(copy)status(t('Копия создана.'),{label:t('Открыть'),run:()=>openNode(copy)});return;}
   if(route.kind==='widget'&&action==='delete'){deleteScreen(id);return;}
@@ -238,15 +242,16 @@ function saved(){
 function parseRoute(){const parts=location.hash.slice(1).split('/').filter(Boolean);let id;try{id=decodeURIComponent(parts[1]||'');}catch{return {kind:'board',id:null};}return parts[0]==='folder'?{kind:'board',id}:parts[0]==='widget'?{kind:'widget',id}:{kind:'board',id:null};}
 function go(parent=null){$('#board-options').close();location.hash=parent?'#/folder/'+encodeURIComponent(parent):'#/board';}
 function openNode(id){const node=store.get(id);if(!node)return;$('#board-options').close();location.hash=node.type==='folder'?'#/folder/'+encodeURIComponent(id):'#/widget/'+encodeURIComponent(id);}
-function disposeCards(){for(const dispose of cardCleanup)attempt(dispose);cardCleanup=[];}
+function disposeCard(card){for(const dispose of card.dispose)attempt(dispose);card.frame.remove();}
+function disposeCards(){for(const card of cards.values())disposeCard(card);cards=new Map();}
 function disposeScreen(){const dispose=screenCleanup;screenCleanup=null;if(dispose)attempt(dispose);}
 function mount(result,container,screen=false){if(result?.element){container.append(result.element);if(result.dispose){if(screen)screenCleanup=result.dispose;else cardCleanup.push(result.dispose);}}else if(result instanceof Node)container.append(result);}
 // update(data,{render:false}) lets a card redraw itself, so typing or ticking a box keeps focus.
-let quietUpdate=false;
+let quietUpdate=false,quietId=null;
 function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
   children:id=>store.children(id).map(child=>lockFor(child.id)?{id:child.id,type:null,title:lockedTitle(),locked:true}:child),
   open:()=>openNode(node.id),openChild:id=>{if(lockFor(id))unlockCard(id);else openNode(id);},moveChildOut:id=>moveOut(id),dropChild,
-  update:(data,options={})=>attempt(()=>{quietUpdate=options.render===false;try{store.update(node.id,{data});}finally{quietUpdate=false;}if(!store.error&&!options.silent)status(QUIET_SAVE);}),
+  update:(data,options={})=>attempt(()=>{quietUpdate=options.render===false;quietId=node.id;try{store.update(node.id,{data});}finally{quietUpdate=false;}if(!store.error&&!options.silent)status(QUIET_SAVE);}),
   feedback:status};}
 function sidebar(){
   const navigation=$('#navigation');
@@ -301,6 +306,8 @@ function paintGuides(guides){
       Object.assign(dot.style,g.axis==='x'?{left:g.at+'px',top:m+'px'}:{left:m+'px',top:g.at+'px'});return dot;});
     return [line,...marks];}));
 }
+/** While a card is carried it is only shifted (translate): the page is not laid out again on every pointer move. */
+function paintDrag(){if(drag.kind==='move')drag.frame.style.translate=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;else paintLayout(drag.frame,drag.preview);}
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
 function cardMenu(button,id){
   const node=store.get(id);if(!node||lockFor(id))return;
@@ -309,23 +316,25 @@ function cardMenu(button,id){
   widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node)});
 }
 let renderedParent;
-function renderBoard(){
-  pendingMouseDrag=null;hold.cancel();widgetMenu.close();disposeCards();const scrolled=list?board.scrollTop:0;world.replaceChildren();const children=store.children(currentParent);
-  if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
-  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
-  for(const [index,node] of children.entries()){
-    if(lockFor(node.id)){
-      // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
-      // no screen reader, no page search. A lock on top opens it with the PIN.
-      const locked=registry.get(node.type),veil=el('div',{class:'locked-blur','aria-hidden':'true',inert:true},
-        el('header',{class:'widget-header'},el('span',{class:'widget-drag'},symbol(locked?.icon),el('span',{},node.title))));
-      const hidden=el('div',{class:'widget-content'});try{if(locked)mount(locked.renderCard(ctx(node)),hidden);}catch{}veil.append(hidden);
-      const frame=el('article',{class:'widget locked-card','data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':lockedTitle()},veil,
-        el('button',{class:'unlock-card',type:'button','aria-label':lockedTitle()+'. '+t('Открыть по PIN'),title:t('Открыть по PIN'),onClick:()=>unlockCard(node.id)},el('span',{class:'lock-badge'},icon('lock'))));
-      paintLayout(frame,node.layout);frame.style.zIndex=index;world.append(frame);
-      continue;
-    }
-    const def=registry.get(node.type),frame=el('article',{class:`widget ${selected===node.id?'selected':''} ${seenCards.has(node.id)?'':'is-new'}`, 'data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':node.title});paintLayout(frame,node.layout);frame.style.zIndex=index;frame.style.setProperty('--entry-delay',Math.min(index,7)*35+'ms');
+/** Everything a card's face depends on. Its place, size and turn are not part of it: those are only repainted. */
+function cardSignature(node,locked){
+  const inside=node.type==='folder'?store.children(node.id).map(child=>[child.id,child.type,child.title,child.color,!!lockFor(child.id)]):0;
+  return JSON.stringify([locked,node.type,node.version,node.title,node.color,node.data,inside]);
+}
+function buildCard(node,index,locked){
+  cardCleanup=[];
+  let frame;
+  if(locked){
+    // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
+    // no screen reader, no page search. A lock on top opens it with the PIN.
+    const def=registry.get(node.type),veil=el('div',{class:'locked-blur','aria-hidden':'true',inert:true},
+      el('header',{class:'widget-header'},el('span',{class:'widget-drag'},symbol(def?.icon),el('span',{},node.title))));
+    const hidden=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),hidden);}catch{}veil.append(hidden);
+    frame=el('article',{class:'widget locked-card','data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':lockedTitle()},veil,
+      el('button',{class:'unlock-card',type:'button','aria-label':lockedTitle()+'. '+t('Открыть по PIN'),title:t('Открыть по PIN'),onClick:()=>unlockCard(node.id)},el('span',{class:'lock-badge'},icon('lock'))));
+  }else{
+    const def=registry.get(node.type);
+    frame=el('article',{class:`widget ${selected===node.id?'selected':''} ${seenCards.has(node.id)?'':'is-new'}`, 'data-id':node.id,'data-type':node.type,'data-color':cardColor(node.color),'aria-label':node.title});frame.style.setProperty('--entry-delay',Math.min(index,7)*35+'ms');
     const opensDetails = node.type === 'folder' || Boolean(def?.renderScreen);
     const dragHandle = el('button', {
       class:'widget-drag', 'data-drag':true,
@@ -340,8 +349,32 @@ function renderBoard(){
     const done=el('button',{class:'card-edit-done',type:'button',hidden:true,'aria-label':t('Закончить редактирование: {title}',{title:node.title}),onClick:finishEditing},icon('check'));
     const header=el('header',{class:'widget-header'},dragHandle,options,done);frame.append(header);
     const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
-    const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));world.append(frame);
+    const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));
   }
+  const dispose=cardCleanup;cardCleanup=[];
+  return {frame,dispose};
+}
+function renderBoard(){
+  pendingMouseDrag=null;hold.cancel();widgetMenu.close();const scrolled=list?board.scrollTop:0;const children=store.children(currentParent);
+  if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
+  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
+  const next=new Map();let previous=null;
+  for(const [index,node] of children.entries()){
+    const locked=!!lockFor(node.id),sig=cardSignature(node,locked);
+    let card=cards.get(node.id);
+    if(!card||card.sig!==sig){
+      const fresh=buildCard(node,index,locked);fresh.sig=sig;
+      if(card){card.frame.replaceWith(fresh.frame);disposeCard(card);}
+      card=fresh;
+    }
+    paintLayout(card.frame,node.layout);card.frame.style.zIndex=index;
+    // Cards stand in the page in board order (it is the order of the list view and of the Tab key).
+    const place=previous?previous.nextSibling:world.firstChild;
+    if(card.frame!==place)world.insertBefore(card.frame,place);
+    previous=card.frame;next.set(node.id,card);
+  }
+  for(const [id,card] of cards)if(!next.has(id))disposeCard(card);
+  cards=next;
   seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintCamera();saved();
   // Redrawing the list must not throw the reader back to the top.
   if(list&&scrolled&&renderedParent===currentParent)board.scrollTop=scrolled;
@@ -415,7 +448,12 @@ function refresh(){
   if(applyLang()){paintBackground();navigate();return;}
   paintBackground();
   sidebar();heading();updatePinControls();$('#undo').disabled=!store.history.length;
-  if(!board.hidden&&!lockFor(route.id)&&!quietUpdate)renderBoard();
+  if(!board.hidden&&!lockFor(route.id)){
+    if(!quietUpdate)renderBoard();
+    else{ // The card has redrawn itself: remember what it shows now, so the next change elsewhere leaves it alone.
+      const card=cards.get(quietId),node=store.get(quietId);if(card&&node)card.sig=cardSignature(node,!!lockFor(node.id));
+    }
+  }
   saved();
 }
 store.subscribe(refresh);
@@ -435,7 +473,7 @@ function fit(){
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
 function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=clamp(target,ZOOM_MIN,ZOOM_MAX),wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={z,x:x-wx*z,y:y-wy*z};paintCamera();rememberCamera();}
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
-function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>all('.widget').find(frame=>frame.dataset.id===id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
+function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
 function buildCatalog(){
   catalogItems=new Map(registry.list().map(def=>[def,
@@ -517,7 +555,7 @@ function viewInsets(){
 function showCard(id){
   const node=store.get(id);if(!node)return;
   selected=id;inspect();highlight();
-  const frame=all('.widget').find(item=>item.dataset.id===id);if(!frame)return;
+  const frame=frameOf(id);if(!frame)return;
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(list)frame.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});
   else{
@@ -690,21 +728,21 @@ function dragCard(event){
 function resnap(event){
   if(event.key!=='Control'&&event.key!=='Meta'||!drag||!drag.last||!['move','resize'].includes(drag.kind))return;
   const ctrl=event.type==='keydown'||(event.key==='Control'?event.metaKey:event.ctrlKey);
-  dragCard({...drag.last,ctrlKey:ctrl,metaKey:false});paintLayout(drag.frame,drag.preview);
+  dragCard({...drag.last,ctrlKey:ctrl,metaKey:false});paintDrag();
 }
 document.addEventListener('keydown',resnap);document.addEventListener('keyup',resnap);
 function dropTargets(event){
   const p=point(event);
-  paintLayout(drag.frame,drag.preview);all('.drop-target').forEach(n=>n.classList.remove('drop-target'));drag.target=null;drag.crumb=undefined;
-  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(drag.id,n.id)&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;all('.widget').find(frame=>frame.dataset.id===target.id)?.classList.add('drop-target');}
+  paintDrag();if(drag.marked){drag.marked.classList.remove('drop-target');drag.marked=null;}drag.target=null;drag.crumb=undefined;
+  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(drag.id,n.id)&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;drag.marked=frameOf(target.id)||null;drag.marked?.classList.add('drop-target');}
     // Inside a folder the path at the top takes cards too: drop one on «Моя доска» to carry it out.
     const crumb=currentParent?all('#breadcrumbs .crumb[data-dest]').find(button=>{const r=button.getBoundingClientRect();return event.clientX>=r.left-8&&event.clientX<=r.right+8&&event.clientY>=r.top-8&&event.clientY<=r.bottom+8;}):null;
-    if(crumb&&store.canMove(drag.id,crumb.dataset.dest||null)){drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');}}
+    if(crumb&&store.canMove(drag.id,crumb.dataset.dest||null)){drag.marked?.classList.remove('drop-target');drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');drag.marked=crumb;}}
 }
 function endDrag(event,cancel=false){
   if(!drag||drag.pointer!==event.pointerId)return;const d=drag;drag=null;
   paintGuides([]);
-  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');
+  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');d.marked?.classList.remove('drop-target');if(d.frame)d.frame.style.translate='';
   if(board.hasPointerCapture(event.pointerId))board.releasePointerCapture(event.pointerId);
   if(d.kind==='pan'){if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
   const changed=Object.keys(d.original).some(key=>d.original[key]!==d.preview[key]);
@@ -723,9 +761,10 @@ function endDrag(event,cancel=false){
   // stationary hold keeps its existing card so the lift can unwind in place.
   if(d.frame.isConnected){
     paintLayout(d.frame,store.get(d.id)?.layout??d.original);
+    if(!cancel&&changed)d.frame.classList.add('settling');
     all('.drop-target').forEach(frame=>frame.classList.remove('drop-target'));
   }else{
-    const frame=all('.widget').find(frame=>frame.dataset.id===d.id);
+    const frame=frameOf(d.id);
     frame?.classList.add('settling');
     frame?.querySelector('[data-drag]')?.focus({preventScroll:true});
   }
@@ -744,7 +783,7 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&route.kind==='widget'){event.preventDefault();$('#back').click();return;}
   if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&route.kind==='board'){event.preventDefault();store.undo();}
-  const frame=event.target.closest('.widget');if(list||!frame||editingId!==frame.dataset.id||!event.key.startsWith('Arrow'))return;event.preventDefault();const node=store.get(frame.dataset.id),step=event.shiftKey?10:1,dx=event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0,dy=event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0;selected=node.id;const cls=event.target.className;const patch=event.target.dataset.rotate!==undefined?{rotation:normalizeAngle(node.layout.rotation+(dx||-dy))}:event.target.dataset.corner?{w:clamp(node.layout.w+dx,registry.get(node.type)?.minSize.w||220,1600),h:clamp(node.layout.h+dy,registry.get(node.type)?.minSize.h||170,1600)}:{x:node.layout.x+dx,y:node.layout.y+dy};attempt(()=>store.update(node.id,{layout:patch}));const matching=all('.widget').find(n=>n.dataset.id===node.id);matching?.querySelector(cls.includes('rotate-handle')?'.rotate-handle':cls.includes('resize-handle')?'.resize-handle':'[data-drag]')?.focus({preventScroll:true});
+  const frame=event.target.closest('.widget');if(list||!frame||editingId!==frame.dataset.id||!event.key.startsWith('Arrow'))return;event.preventDefault();const node=store.get(frame.dataset.id),step=event.shiftKey?10:1,dx=event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0,dy=event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0;selected=node.id;const cls=event.target.className;const patch=event.target.dataset.rotate!==undefined?{rotation:normalizeAngle(node.layout.rotation+(dx||-dy))}:event.target.dataset.corner?{w:clamp(node.layout.w+dx,registry.get(node.type)?.minSize.w||220,1600),h:clamp(node.layout.h+dy,registry.get(node.type)?.minSize.h||170,1600)}:{x:node.layout.x+dx,y:node.layout.y+dy};attempt(()=>store.update(node.id,{layout:patch}));const matching=frameOf(node.id);matching?.querySelector(cls.includes('rotate-handle')?'.rotate-handle':cls.includes('resize-handle')?'.resize-handle':'[data-drag]')?.focus({preventScroll:true});
 });
 document.addEventListener('keyup',event=>{if(event.code==='Space'){space=false;paintCamera();}});window.addEventListener('blur',()=>{touches.clear();endPinch();pendingMouseDrag=null;hold.cancel();space=false;if(drag)endDrag({pointerId:drag.pointer},true);paintCamera();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pendingMouseDrag=null;hold.cancel();}});
@@ -792,6 +831,19 @@ cloud=setupCloud({storage,store,onLocalChange:key=>{if(key===KEY)adoptExternal()
 $('#drive-connect').onclick=$('#drive-signin').onclick=()=>cloud.connect().then(()=>{saved();status(t('Google Диск подключён. Синхронизирую…'));}).catch(error=>status(error.message));
 $('#drive-disconnect').onclick=()=>cloud.disconnect().then(()=>{saved();status(t('Google Диск отключён. Доска остаётся на этом устройстве.'));});
 const cloudNotice=await cloud.start();
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+  // The published site is answered from the device, so a new publication arrives in the background while
+  // this page is open. Once it is in place: an untouched page simply reloads, a page in use offers to.
+  const build=document.documentElement.dataset.build;let touched=false;
+  for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{touched=true;},{capture:true,once:true,passive:true});
+  if(build&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',async()=>{
+    try{
+      const next=/<html data-build="([^"]+)"/.exec(await (await fetch('./index.html')).text())?.[1];
+      if(!next||next===build)return;
+      if(!touched)location.reload();else status(t('Доступна новая версия.'),{label:t('Обновить'),run:()=>location.reload()});
+    }catch{/* Offline or mid-update: the next launch shows the new version anyway. */}
+  });
+}
 navigate();
 if(cloudNotice)status(cloudNotice);
