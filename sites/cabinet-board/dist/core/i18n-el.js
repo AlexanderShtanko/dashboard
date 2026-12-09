@@ -207,6 +207,8 @@ export const EL = {
   'Snowfall': 'Χιονόπτωση',
   'Rain on glass': 'Βροχή στο τζάμι',
   'Aquarium': 'Ενυδρείο',
+  'Northern lights': 'Βόρειο σέλας',
+  'Starry sky': 'Έναστρος ουρανός',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Το Google Drive συνδέθηκε. Συγχρονισμός…',

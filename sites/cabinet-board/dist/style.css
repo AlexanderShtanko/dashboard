@@ -2133,6 +2133,23 @@ html[data-theme][data-bg=aquarium]:not([data-bg=wallpaper]) body{background:none
 .aquarium-layer{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;}
 #bg-live .swatch[data-bg=aquarium]{--swatch:radial-gradient(ellipse 7px 3.5px at 30% 42%,#ff7a1c 0 80%,#ff7a1c00 100%),radial-gradient(ellipse 5px 2.5px at 70% 30%,#2f7cff 0 80%,#2f7cff00 100%),radial-gradient(ellipse 4px 2px at 62% 62%,#ffb43a 0 80%,#ffb43a00 100%),radial-gradient(circle at 84% 70%,#ffffffb0 0 1.4px,#fff0 2px),radial-gradient(circle at 86% 50%,#ffffff90 0 1px,#fff0 1.6px),linear-gradient(180deg,#8fe3ee,#2aa6c4 60%,#e6d3a6 86%);}
 html[data-theme=dark] #bg-live .swatch[data-bg=aquarium]{--swatch:radial-gradient(ellipse 7px 3.5px at 30% 42%,#c8611a 0 80%,#c8611a00 100%),radial-gradient(ellipse 5px 2.5px at 70% 30%,#3a7bff 0 80%,#3a7bff00 100%),radial-gradient(ellipse 4px 2px at 62% 62%,#c98a2a 0 80%,#c98a2a00 100%),radial-gradient(circle at 84% 70%,#aac8ff90 0 1.4px,#fff0 2px),linear-gradient(180deg,#0c3358,#061733 70%,#2a3249 88%);}
+/* ───────── Live backgrounds: northern lights and starry sky (0.32.0) ─────────
+   Each is one canvas (core/aurora.js, core/stars.js) that paints its own sky; the gradients below
+   only show before the first frame. Light theme: polar twilight / an early evening sky. */
+html[data-bg=aurora]{--bg:#2c4a86;}
+html[data-theme=dark][data-bg=aurora]{--bg:#061329;}
+html[data-theme][data-bg=aurora]{background:linear-gradient(180deg,#13285a,#2c4a86 50%,#6f78b0 82%,#c8a9c9) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=aurora]{background:linear-gradient(180deg,#020611,#061329 45%,#0b2240 80%,#123052) fixed;}
+html[data-bg=stars]{--bg:#1f3a73;}
+html[data-theme=dark][data-bg=stars]{--bg:#040b1d;}
+html[data-theme][data-bg=stars]{background:linear-gradient(180deg,#0e1d44,#1f3a73 45%,#4a5f98 75%,#a98aa8 90%,#f0b68e) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=stars]{background:linear-gradient(180deg,#01030a,#040b1d 50%,#0a1730 85%,#13213d) fixed;}
+html[data-theme][data-bg=aurora]:not([data-bg=wallpaper]) body,html[data-theme][data-bg=stars]:not([data-bg=wallpaper]) body{background:none;}
+.aurora-layer,.stars-layer{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;}
+#bg-live .swatch[data-bg=aurora]{--swatch:radial-gradient(60% 30% at 35% 48%,#5dffb0d0,#5dffb000),radial-gradient(50% 26% at 70% 34%,#7cf0c0b0,#7cf0c000),radial-gradient(60% 40% at 55% 18%,#9a6bffa0,#9a6bff00),linear-gradient(170deg,#0000 74%,#141b38 75%),linear-gradient(180deg,#13285a,#2c4a86 60%,#6f78b0);}
+html[data-theme=dark] #bg-live .swatch[data-bg=aurora]{--swatch:radial-gradient(60% 30% at 35% 48%,#3dffa0d0,#3dffa000),radial-gradient(50% 26% at 70% 34%,#4fe0b0b0,#4fe0b000),radial-gradient(60% 40% at 55% 18%,#8a5bffa0,#8a5bff00),linear-gradient(170deg,#0000 74%,#02060d 75%),linear-gradient(180deg,#020611,#0b2240);}
+#bg-live .swatch[data-bg=stars]{--swatch:radial-gradient(circle at 16% 26%,#fff 0 1.3px,#fff0 2px),radial-gradient(circle at 38% 58%,#fffd 0 1px,#fff0 1.6px),radial-gradient(circle at 58% 20%,#fff 0 1.8px,#fff0 3px),radial-gradient(circle at 78% 46%,#dfe8ff 0 1.1px,#fff0 1.7px),radial-gradient(circle at 88% 18%,#fffc 0 .9px,#fff0 1.4px),linear-gradient(155deg,#0000 30%,#ffffffc0 31% 32%,#0000 40%),linear-gradient(180deg,#0e1d44,#1f3a73 50%,#a98aa8 85%,#f0b68e);}
+html[data-theme=dark] #bg-live .swatch[data-bg=stars]{--swatch:radial-gradient(circle at 16% 26%,#fff 0 1.3px,#fff0 2px),radial-gradient(circle at 38% 58%,#fffd 0 1px,#fff0 1.6px),radial-gradient(circle at 58% 20%,#fff 0 1.8px,#fff0 3px),radial-gradient(circle at 78% 46%,#dfe8ff 0 1.1px,#fff0 1.7px),radial-gradient(circle at 88% 18%,#fffc 0 .9px,#fff0 1.4px),radial-gradient(circle at 26% 78%,#fffa 0 .8px,#fff0 1.3px),linear-gradient(155deg,#0000 30%,#ffffffc0 31% 32%,#0000 40%),linear-gradient(200deg,#0000 35%,#aabbff22 45%,#0000 60%),linear-gradient(180deg,#01030a,#0a1730);}
 
 /* ───────── Dock: two buttons (menu + add) with hover motion; the rest lives in the menu ───────── */
 @keyframes dock-rise{from{translate:-50% 18px;opacity:0;}to{translate:-50% 0;opacity:1;}}

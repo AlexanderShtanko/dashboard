@@ -207,6 +207,8 @@ export const DE = {
   'Snowfall': 'Schneefall',
   'Rain on glass': 'Regen auf Glas',
   'Aquarium': 'Aquarium',
+  'Northern lights': 'Polarlicht',
+  'Starry sky': 'Sternenhimmel',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive verbunden. Synchronisiere…',
