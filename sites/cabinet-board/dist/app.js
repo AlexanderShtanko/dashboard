@@ -2,7 +2,7 @@ import {registry} from './widgets/index.js';
 import {BoardStore,KEY} from './core/store.js';
 import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
-import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
+import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
 import {createWidgetMenu} from './core/widget-menu.js';
 import {createHoldGesture} from './core/hold-gesture.js';
@@ -284,15 +284,18 @@ function backTarget(){
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
 function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
-/** Thin lines showing which edges or centres the moved card has snapped to. */
+/** Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held). */
 function paintGuides(guides){
   let layer=world.querySelector('.snap-guides');
   if(!guides.length){layer?.remove();return;}
   if(!layer){layer=el('div',{class:'snap-guides','aria-hidden':'true'});world.append(layer);}
-  layer.replaceChildren(...guides.map(g=>{const line=el('span',{class:'snap-guide snap-'+g.axis});
-    if(g.axis==='x')Object.assign(line.style,{left:g.at+'px',top:g.from+'px',height:g.to-g.from+'px'});
-    else Object.assign(line.style,{top:g.at+'px',left:g.from+'px',width:g.to-g.from+'px'});
-    return line;}));
+  const reach=14/camera.z; // the line runs a little past the cards and fades out there
+  layer.replaceChildren(...guides.flatMap(g=>{const line=el('span',{class:'snap-guide snap-'+g.axis}),from=g.from-reach,size=g.to-g.from+2*reach+'px';
+    if(g.axis==='x')Object.assign(line.style,{left:g.at+'px',top:from+'px',height:size});
+    else Object.assign(line.style,{top:g.at+'px',left:from+'px',width:size});
+    const marks=(g.marks||[]).sort((a,b)=>a-b).filter((m,i,list)=>!i||m-list[i-1]>10/camera.z).map(m=>{const dot=el('span',{class:'snap-anchor'});
+      Object.assign(dot.style,g.axis==='x'?{left:g.at+'px',top:m+'px'}:{left:m+'px',top:g.at+'px'});return dot;});
+    return [line,...marks];}));
 }
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
 function cardMenu(button,id){
@@ -655,25 +658,49 @@ document.addEventListener('pointermove',event=>{
   }
   if(!drag||drag.pointer!==event.pointerId)return;
   if(drag.kind==='pan'){camera.x=drag.camera.x+event.clientX-drag.startX;camera.y=drag.camera.y+event.clientY-drag.startY;paintCamera();return;}
-  const p=point(event),l=drag.original,node=store.get(drag.id);if(!node)return;
+  if(dragCard(event))dropTargets(event);
+},{passive:true});
+/** Anchors (snapping to other cards' edges and centres) work only while Ctrl (⌘ on a Mac) is held. */
+const snapping=event=>event.ctrlKey||event.metaKey;
+/** Places the card being moved, resized or turned under the pointer; false when the card is gone. */
+function dragCard(event){
+  const p=point(event),l=drag.original,node=store.get(drag.id);if(!node)return false;
+  drag.last={clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey};
+  const others=()=>store.children(currentParent).filter(n=>n.id!==drag.id).map(n=>n.layout);
+  let guides=[];
   if(drag.kind==='move'){
     drag.preview={...l,x:clamp(l.x+p.x-drag.p.x,-100000,100000),y:clamp(l.y+p.y-drag.p.y,-100000,100000)};
-    // Magnet to other cards' edges and centres; hold Alt to place freely.
-    const snap=event.altKey?{layout:drag.preview,guides:[]}:snapMove(drag.preview,store.children(currentParent).filter(n=>n.id!==drag.id).map(n=>n.layout),SNAP_PX/camera.z);
-    drag.preview=snap.layout;paintGuides(snap.guides);
+    if(snapping(event)){const snap=snapMove(drag.preview,others(),SNAP_PX/camera.z);drag.preview=snap.layout;guides=snap.guides;}
   }
-  if(drag.kind==='resize')drag.preview=resizeRotated(l,p,drag.sx,drag.sy,registry.get(node.type)?.minSize,event.shiftKey);
+  if(drag.kind==='resize'){
+    const min=registry.get(node.type)?.minSize;
+    drag.preview=resizeRotated(l,p,drag.sx,drag.sy,min,event.shiftKey);
+    if(snapping(event)){const snap=snapResize(drag.preview,others(),SNAP_PX/camera.z,drag.sx,drag.sy,min,event.shiftKey);drag.preview=snap.layout;guides=snap.guides;}
+  }
   if(drag.kind==='rotate'){let a=l.rotation+Math.atan2(p.y-l.y,p.x-l.x)*180/Math.PI-drag.startAngle;if(event.shiftKey)a=Math.round(a/15)*15;drag.preview={...l,rotation:normalizeAngle(a)};}
+  paintGuides(guides);
+  board.classList.toggle('snapping',drag.kind!=='rotate'&&snapping(event));
+  return true;
+}
+/** Pressing or letting go of Ctrl mid-drag turns the anchors on or off without waiting for the pointer to move. */
+function resnap(event){
+  if(event.key!=='Control'&&event.key!=='Meta'||!drag||!drag.last||!['move','resize'].includes(drag.kind))return;
+  const ctrl=event.type==='keydown'||(event.key==='Control'?event.metaKey:event.ctrlKey);
+  dragCard({...drag.last,ctrlKey:ctrl,metaKey:false});paintLayout(drag.frame,drag.preview);
+}
+document.addEventListener('keydown',resnap);document.addEventListener('keyup',resnap);
+function dropTargets(event){
+  const p=point(event);
   paintLayout(drag.frame,drag.preview);all('.drop-target').forEach(n=>n.classList.remove('drop-target'));drag.target=null;drag.crumb=undefined;
   if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(drag.id,n.id)&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;all('.widget').find(frame=>frame.dataset.id===target.id)?.classList.add('drop-target');}
     // Inside a folder the path at the top takes cards too: drop one on «Моя доска» to carry it out.
     const crumb=currentParent?all('#breadcrumbs .crumb[data-dest]').find(button=>{const r=button.getBoundingClientRect();return event.clientX>=r.left-8&&event.clientX<=r.right+8&&event.clientY>=r.top-8&&event.clientY<=r.bottom+8;}):null;
     if(crumb&&store.canMove(drag.id,crumb.dataset.dest||null)){drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');}}
-},{passive:true});
+}
 function endDrag(event,cancel=false){
   if(!drag||drag.pointer!==event.pointerId)return;const d=drag;drag=null;
   paintGuides([]);
-  hold.cancel();board.classList.remove('panning','dragging');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');
+  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');
   if(board.hasPointerCapture(event.pointerId))board.releasePointerCapture(event.pointerId);
   if(d.kind==='pan'){if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
   const changed=Object.keys(d.original).some(key=>d.original[key]!==d.preview[key]);
