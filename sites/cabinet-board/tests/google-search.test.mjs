@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isSearch, cleanQuery, language, resultsUrl, suggestUrl, safeUrl, parseSuggestions, highlightParts, MAX_SUGGESTIONS} from '../dist/widgets/search-data.js';
+import {isSearch, cleanQuery, language, resultsUrl, searchTarget, hasEngineSearch, suggestUrl, safeUrl, parseSuggestions, highlightParts, MAX_SUGGESTIONS} from '../dist/widgets/search-data.js';
 
 test('search: data is an empty object and the query is tidied', () => {
   assert.equal(isSearch({}), true);assert.equal(isSearch(null), false);assert.equal(isSearch([]), false);
@@ -38,4 +38,12 @@ test('search: the completed part of a hint is marked like in Chrome', () => {
   assert.deepEqual(highlightParts('погода москва', 'Пог'), [{text:'пог', typed:true}, {text:'ода москва', typed:false}]);
   assert.deepEqual(highlightParts('москва погода', 'пог'), [{text:'москва погода', typed:false}]);
   assert.deepEqual(highlightParts('пог', 'пог'), [{text:'пог', typed:true}]);
+});
+test('search: the extension uses Chrome’s default engine, elsewhere Google', () => {
+  assert.equal(hasEngineSearch({search:{query(){}}}), true);
+  assert.equal(hasEngineSearch({runtime:{}}), false);assert.equal(hasEngineSearch(undefined), false);
+  assert.deepEqual(searchTarget('  кофе  ', {engine:true}), {engine:true, text:'кофе', disposition:'CURRENT_TAB'});
+  assert.deepEqual(searchTarget('кофе', {engine:true, background:true}), {engine:true, text:'кофе', disposition:'NEW_TAB'});
+  assert.deepEqual(searchTarget('a b', {engine:false}), {engine:false, url:'https://www.google.com/search?q=a+b'});
+  assert.equal(searchTarget('x').engine, false); // no chrome.search in node
 });

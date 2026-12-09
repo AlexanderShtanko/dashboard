@@ -1,10 +1,13 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
-import {cleanQuery, highlightParts, isSearch, resultsUrl, MAX_QUERY} from './search-data.js';
+import {cleanQuery, hasEngineSearch, highlightParts, isSearch, resultsUrl, searchTarget, MAX_QUERY} from './search-data.js';
 import {fetchSuggestions} from './search-api.js';
 import {t,tk} from '../core/i18n.js';
 
-// A Google search box on the card, like the one on Chrome's new tab page.
+// A web search box on the card, like the one on Chrome's new tab page.
+// In the extension the query goes to Chrome's default search engine (chrome.search, the "search" permission):
+// Google, Yandex, Bing, DuckDuckGo — whatever is picked in chrome://settings/search. On the web page there is no
+// such API, so it searches Google. Hints come from Google's suggest service either way.
 // Hints appear as you type; ↑/↓ walk through them, Enter opens the results, Esc closes the list.
 // Ctrl/⌘/Shift + Enter (or a middle click on a hint) opens the results in a new tab.
 // Nothing typed here is saved with the board.
@@ -18,10 +21,22 @@ function open(url, background) {
   else location.assign(url);
 }
 
+/** Runs the query: with Chrome's default engine when the browser lets us, otherwise on Google. */
+function runSearch(query, background) {
+  const target = searchTarget(query, {background});
+  if (!target.engine) { open(target.url, background);return; }
+  const fallback = () => open(resultsUrl(target.text), background);
+  try {
+    const done = chrome.search.query({text:target.text, disposition:target.disposition});
+    if (done && typeof done.catch === 'function') done.catch(fallback);
+  } catch { fallback(); }
+}
+
 function searchBox(ctx) {
   const id = 'gsearch-' + ctx.node.id.replace(/[^\w-]/g, '') + '-' + (++uid);
-  const input = el('input', {type:'search', class:'gsearch-input', maxlength:MAX_QUERY, placeholder:t('Искать в Google'),
-    'aria-label':t('Искать в Google'), autocomplete:'off', autocapitalize:'off', spellcheck:'false', enterkeyhint:'search',
+  const prompt = hasEngineSearch() ? t('Искать в интернете') : t('Искать в Google');
+  const input = el('input', {type:'search', class:'gsearch-input', maxlength:MAX_QUERY, placeholder:prompt,
+    'aria-label':prompt, autocomplete:'off', autocapitalize:'off', spellcheck:'false', enterkeyhint:'search',
     role:'combobox', 'aria-autocomplete':'list', 'aria-expanded':'false', 'aria-controls':id});
   const clear = el('button', {type:'button', class:'gsearch-clear', 'aria-label':t('Очистить'), title:t('Очистить'), hidden:true,
     onClick:() => { input.value = '';typed = '';close();clear.hidden = true;input.focus(); }}, icon('close'));
@@ -105,14 +120,14 @@ function searchBox(ctx) {
     close();
     if (item.url) { input.value = typed;open(item.url, background);return; }
     input.value = item.text;typed = item.text;clear.hidden = false;
-    open(resultsUrl(item.text), background);
+    runSearch(item.text, background);
   }
   function submit(background) {
     if (active >= 0) { choose(active, !!background);return; }
     const query = cleanQuery(input.value);
     if (!query) { input.focus();return; }
     close();
-    open(resultsUrl(query), !!background);
+    runSearch(query, !!background);
   }
 
   input.addEventListener('input', () => {
@@ -167,8 +182,9 @@ function searchBox(ctx) {
 }
 
 export const search = {
-  type:'search', version:1, title:tk('Поиск в Google'),
-  description:tk('Строка поиска Google с подсказками, как на новой вкладке Chrome.'),
+  type:'search', version:1, title:tk('Поиск в интернете'),
+  description:tk('Строка поиска с подсказками, как на новой вкладке Chrome. В расширении ищет поисковиком, выбранным в Chrome по умолчанию, на сайте — в Google.'),
+  keywords:['Google', tk('поисковик'), tk('Яндекс'), 'Bing', 'DuckDuckGo'],
   icon:'search', size:{w:420,h:150}, minSize:{w:260,h:130},
   createData:() => ({}),
   validate:isSearch,

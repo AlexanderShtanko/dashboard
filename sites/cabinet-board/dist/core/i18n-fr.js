@@ -550,9 +550,12 @@ export const FR = {
   'Record': 'Noter',
   'Add account': 'Ajouter un compte',
 
-  // ── Google search ──
-  'Google search': 'Recherche Google',
-  'A Google search box with suggestions, like on Chrome’s new tab.': 'Une barre de recherche Google avec suggestions, comme dans le nouvel onglet de Chrome.',
+  // ── Web search ──
+  'Web search': 'Recherche web',
+  'A search box with suggestions, like on Chrome’s new tab. In the extension it searches with Chrome’s default search engine, on the website with Google.': 'Une barre de recherche avec suggestions, comme dans le nouvel onglet de Chrome. Dans l’extension, elle utilise le moteur de recherche par défaut de Chrome ; sur le site, Google.',
+  'Search the web': 'Rechercher sur le web',
+  'search engine': 'moteur de recherche',
+  'Yandex': 'Yandex',
   'Search Google': 'Rechercher sur Google',
   'Clear': 'Effacer',
   'Search suggestions': 'Suggestions de recherche',
