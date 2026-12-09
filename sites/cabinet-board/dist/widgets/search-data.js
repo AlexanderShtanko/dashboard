@@ -1,4 +1,4 @@
-// Pure helpers of the Google search card: addresses and parsing of the suggestion answer. No DOM, no network.
+// Pure helpers of the web search card: where a query goes, addresses and parsing of the suggestion answer. No DOM, no network.
 
 export const SUGGEST_HOST = 'https://suggestqueries.google.com';
 export const MAX_QUERY = 200;
@@ -20,6 +20,19 @@ export function resultsUrl(query) {
   const url = new URL('https://www.google.com/search');
   url.search = new URLSearchParams({q:cleanQuery(query)});
   return url.href;
+}
+
+/** The browser can search with its default engine: the extension with the "search" permission (chrome.search). */
+export const hasEngineSearch = (chromeApi = globalThis.chrome) => typeof chromeApi?.search?.query === 'function';
+
+/**
+ * Where a query goes. In the extension: Chrome's default search engine, the one picked in chrome://settings/search
+ * ({engine:true, text, disposition}). Elsewhere — the web page, the phone app, an older manifest without the
+ * permission — Google results ({engine:false, url}). background: open in a new tab.
+ */
+export function searchTarget(query, {background = false, engine = hasEngineSearch()} = {}) {
+  const text = cleanQuery(query);
+  return engine ? {engine:true, text, disposition:background ? 'NEW_TAB' : 'CURRENT_TAB'} : {engine:false, url:resultsUrl(text)};
 }
 
 /** The suggest endpoint. With callback it answers as JSONP (the web version), without it plain JSON (the extension). */

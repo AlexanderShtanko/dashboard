@@ -203,13 +203,25 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
   let chain = Promise.resolve();
   let timer = null, dueAt = 0, lastRun = 0;
 
-  const setStatus = (state, message = '') =>
-    local.set({[statusKey]: JSON.stringify({state, message, at: now()})});
+  // The status last read or written. Writing the same one again is skipped: every write to storage wakes
+  // all open tabs, and a quiet check (once a minute for Google Drive) has nothing new to tell them.
+  let shown = null;
+  const setStatus = (state, message = '') => {
+    if (shown && shown.state === state && shown.message === message) return Promise.resolve();
+    shown = {state, message};
+    return local.set({[statusKey]: JSON.stringify({state, message, at: now()})});
+  };
+  const readStatus = raw => { try { const value = JSON.parse(raw); return value && typeof value.state === 'string' ? {state: value.state, message: value.message ?? ''} : null; } catch { return null; } };
   const parse = raw => validateWorkspace(JSON.parse(raw), registry);
 
   async function pass() {
-    const stored = await local.get([KEY, PIN_KEY, stateKey]);
+    const stored = await local.get([KEY, PIN_KEY, stateKey, statusKey]);
+    shown = readStatus(stored[statusKey]);
     const state = {rev: null, base: null, pin: null, incompleteSince: null, ...stored[stateKey]};
+    // The bookkeeping holds a full copy of the board (base): it is written only when something in it changed.
+    const withState = (writes, next) => !stored[stateKey] || ['rev', 'base', 'pin', 'incompleteSince'].some(key => next[key] !== state[key])
+      ? {...writes, [stateKey]: next} : writes;
+    const save = writes => Object.keys(writes).length ? local.set(writes) : Promise.resolve();
     const localRaw = typeof stored[KEY] === 'string' ? stored[KEY] : null;
     const localPin = typeof stored[PIN_KEY] === 'string' ? stored[PIN_KEY] : null;
 
@@ -221,7 +233,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
       if (error.code !== 'incomplete') throw error;
       const since = state.incompleteSince ?? now();
       if (now() - since < INCOMPLETE_GRACE) {
-        await local.set({[stateKey]: {...state, incompleteSince: since}});
+        await save(withState({}, {...state, incompleteSince: since}));
         await setStatus('pending', t('Жду данные с другого компьютера…'));
         return {retry: 15_000};
       }
@@ -234,7 +246,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
     const localWrites = {};
     let pushRaw;
 
-    if (localRaw !== null) {
+    if (localRaw !== null && localRaw !== state.base) { // The agreed copy was checked when it was agreed on.
       try { parse(localRaw); }
       catch (error) {
         await setStatus('error', t('Синхронизация остановлена: доска на этом устройстве повреждена.') + ' ' + error.message);
@@ -293,7 +305,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
         }
         if (error.code !== 'too-big') {
           next.rev = state.rev; next.base = state.base; next.pin = state.pin;
-          await local.set({...localWrites, [stateKey]: next});
+          await save(withState(localWrites, next));
           if (error.code === 'auth-wait') { await setStatus('pending', error.message); return {retry: AUTH_RETRY}; }
           await setStatus(error.code === 'auth' ? 'signed-out' : 'error',
             error.code === 'auth' ? error.message : t('Не удалось синхронизировать: {message} Повторю позже.', {message: error?.message || error}));
@@ -302,7 +314,7 @@ export function createSync({local, remote, sync, registry, stateKey = SYNC_STATE
         problem = error.message;
       }
     }
-    await local.set({...localWrites, [stateKey]: next});
+    await save(withState(localWrites, next));
     if (problem) await setStatus('too-big', problem);
     else await setStatus('synced');
     return {};

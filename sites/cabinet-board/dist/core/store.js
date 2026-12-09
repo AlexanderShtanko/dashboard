@@ -5,7 +5,8 @@ const KEY='cabinet-board:workspace:v1';
 export const isThemeMode=value=>value==='light'||value==='dark';
 const clone=value=>structuredClone(value);
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
-export function validateWorkspace(input,registry){
+/** own: the input is a private copy the caller no longer needs, so its nodes are checked in place instead of copied again. */
+export function validateWorkspace(input,registry,{own=false}={}){
   if(!object(input)||input.schemaVersion!==1||!Array.isArray(input.nodes)||input.nodes.length>500)throw new Error(t('Не поддерживается формат доски (нужна версия 1, до 500 виджетов).'));
   const nodes=input.nodes.map(node=>{
     if(!object(node)||typeof node.id!=='string'||!node.id||node.id.length>100||typeof node.type!=='string'||typeof node.title!=='string'||node.title.length>160||!Number.isInteger(node.version)||node.version<1||!object(node.data)||!object(node.layout)||!(node.parentId===null||typeof node.parentId==='string'))throw new Error(t('Повреждена запись виджета.'));
@@ -13,7 +14,8 @@ export function validateWorkspace(input,registry){
     if(node.color!==undefined&&!isColorKey(node.color))throw new Error(t('Некорректный цвет виджета.'));
     for(const key of ['x','y','w','h','rotation'])if(!Number.isFinite(node.layout[key]))throw new Error(t('Некорректное положение виджета.'));
     if(Math.abs(node.layout.x)>100000||Math.abs(node.layout.y)>100000||node.layout.w<1||node.layout.h<1||node.layout.w>1600||node.layout.h>1600)throw new Error(t('Размер или положение виджета вне допустимого диапазона.'));
-    return registry.normalize(clone(node));
+    return registry.normalize(node,own); // normalize() returns its own copy unless the node is ours already
+
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));if(byId.size!==nodes.length)throw new Error(t('Повторяющиеся идентификаторы.'));
   for(const node of nodes){const visited=new Set([node.id]);let parent=node.parentId;while(parent!==null){if(visited.has(parent))throw new Error(t('Папки не могут содержать сами себя.'));visited.add(parent);const folder=byId.get(parent);if(!folder||folder.type!=='folder')throw new Error(t('Не найдена родительская папка.'));parent=folder.parentId;}}
@@ -35,8 +37,18 @@ export class BoardStore {
   }
   subscribe(listener){this.listeners.add(listener);return()=>this.listeners.delete(listener);}
   emit(){this.listeners.forEach(listener=>listener());}
-  get(id){return this.state.nodes.find(node=>node.id===id);}
+  // Lookups by id go through an index that is rebuilt only when the board itself is replaced
+  // (every change puts a new nodes array in place), so drawing a board is not a scan per card.
+  #indexOf=null;#byId=null;
+  get(id){
+    if(this.#indexOf!==this.state.nodes){this.#byId=new Map();for(const node of this.state.nodes)if(!this.#byId.has(node.id))this.#byId.set(node.id,node);this.#indexOf=this.state.nodes;}
+    return this.#byId.get(id);
+  }
   children(parentId=null){return this.state.nodes.filter(node=>node.parentId===parentId);}
+  // The board as JSON, kept from the last save: a change is compared and saved without serialising the board again.
+  #json=null;#jsonOf=null;
+  #stateJson(){if(this.#jsonOf!==this.state||this.#json===null){this.#json=JSON.stringify(this.state);this.#jsonOf=this.state;}return this.#json;}
+  #forgetJson(){this.#json=null;}
   ancestors(id){const chain=[];let node=this.get(id);while(node){chain.unshift(node);node=this.get(node.parentId);}return chain;}
   canMove(id,parentId){if(!this.get(id))return false;if(parentId===null)return true;const parent=this.get(parentId);return parent?.type==='folder'&&!this.ancestors(parentId).some(node=>node.id===id);}
   persist(){
@@ -45,13 +57,22 @@ export class BoardStore {
       if(this.storage?.getItem&&this.storage.getItem(KEY)!==this.savedSnapshot){
         throw new Error(t('Доска изменилась в другой вкладке. Экспортируйте текущую копию или обновите страницу.'));
       }
-      const snapshot=JSON.stringify(this.state);
+      const snapshot=this.#stateJson();
       this.storage?.setItem(KEY,snapshot);
       this.savedSnapshot=snapshot;
       this.error='';
     }catch(error){this.error=t('Не сохранено: {message}',{message:error.message});}
   }
-  commit(operation){const before=clone(this.state),draft=clone(this.state);operation(draft);const valid=validateWorkspace(draft,this.registry);if(JSON.stringify(valid)===JSON.stringify(before))return;if(!this.savedSnapshot&&valid.lang===undefined&&isLang(this.firstLang))before.lang=valid.lang=this.firstLang;this.history.push(before);if(this.history.length>40)this.history.shift();this.state=valid;this.persist();this.emit();}
+  // A saved state is never changed in place (a change works on a copy), so the previous state itself
+  // goes into the undo history: one copy of the board per change instead of several.
+  commit(operation){
+    let before=this.state;const beforeJson=this.#stateJson(),draft=clone(before);operation(draft);
+    const valid=validateWorkspace(draft,this.registry,{own:true});let json=JSON.stringify(valid);
+    if(json===beforeJson)return;
+    if(!this.savedSnapshot&&valid.lang===undefined&&isLang(this.firstLang)){before={...before,lang:this.firstLang};valid.lang=this.firstLang;json=JSON.stringify(valid);}
+    this.history.push(before);if(this.history.length>40)this.history.shift();
+    this.state=valid;this.#json=json;this.#jsonOf=valid;this.persist();this.emit();
+  }
   add(type,parentId=null,position){const def=this.registry.get(type);if(!def)throw new Error(t('Неизвестный тип виджета'));if(parentId!==null&&this.get(parentId)?.type!=='folder')throw new Error(t('Папка не найдена'));const id=crypto.randomUUID(),count=this.children(parentId).length;this.commit(draft=>draft.nodes.push({id,type,version:def.version,title:t(def.title),parentId,data:def.createData(),layout:{x:position?.x??190+(count%3)*340,y:position?.y??170+Math.floor(count/3)*310,w:def.size.w,h:def.size.h,rotation:0}}));return id;}
   update(id,patch){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;if(patch.title!==undefined)n.title=String(patch.title).trim().slice(0,160)||t('Без названия');if(patch.data)n.data=clone(patch.data);if(patch.layout)n.layout={...n.layout,...patch.layout};});}
   setProtection(id,enabled){
@@ -59,9 +80,9 @@ export class BoardStore {
     if(!node||Boolean(node.pinProtected)===enabled)return;
     const setFlag=entry=>{if(enabled)entry.pinProtected=true;else delete entry.pinProtected;};
     const before=node.pinProtected;
-    setFlag(node);
+    setFlag(node);this.#forgetJson();
     this.persist();
-    if(this.error){if(before===undefined)delete node.pinProtected;else node.pinProtected=before;this.emit();throw new Error(this.error);}
+    if(this.error){if(before===undefined)delete node.pinProtected;else node.pinProtected=before;this.#forgetJson();this.emit();throw new Error(this.error);}
     for(const previous of this.history){
       const entry=previous.nodes.find(item=>item.id===id);
       if(entry)setFlag(entry);

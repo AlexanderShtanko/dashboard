@@ -33,10 +33,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One bundled script instead of sixty modules, and a service worker that knows the site's files.
+      - run: node build-site.mjs
+        working-directory: sites/cabinet-board
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: sites/cabinet-board/dist
+          path: sites/cabinet-board/site
 
   deploy:
     needs: build

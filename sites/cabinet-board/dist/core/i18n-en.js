@@ -552,10 +552,13 @@ export const EN = {
   'Записать': 'Record',
   'Добавить счёт': 'Add account',
 
-  // ── Google search ──
-  'Поиск в Google': 'Google search',
-  'Строка поиска Google с подсказками, как на новой вкладке Chrome.': 'A Google search box with suggestions, like on Chrome’s new tab.',
+  // ── Web search ──
+  'Поиск в интернете': 'Web search',
+  'Строка поиска с подсказками, как на новой вкладке Chrome. В расширении ищет поисковиком, выбранным в Chrome по умолчанию, на сайте — в Google.': 'A search box with suggestions, like on Chrome’s new tab. In the extension it searches with Chrome’s default search engine, on the website with Google.',
   'Искать в Google': 'Search Google',
+  'Искать в интернете': 'Search the web',
+  'поисковик': 'search engine',
+  'Яндекс': 'Yandex',
   'Очистить': 'Clear',
   'Подсказки поиска': 'Search suggestions',
   'Подсказки недоступны.': 'Suggestions are unavailable.',
@@ -611,6 +614,7 @@ export const EN = {
   'На неделю': 'This week',
   'Обновляем…': 'Updating…',
   'Обновить': 'Update',
+  'Доступна новая версия.': 'A new version is available.',
   'Ищем…': 'Searching…',
   'Ничего не нашли.': 'Nothing found.',
   'Данные о погоде: ': 'Weather data: ',

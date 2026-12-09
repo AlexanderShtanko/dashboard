@@ -550,9 +550,12 @@ export const EL = {
   'Record': 'Καταγραφή',
   'Add account': 'Προσθήκη λογαριασμού',
 
-  // ── Google search ──
-  'Google search': 'Αναζήτηση Google',
-  'A Google search box with suggestions, like on Chrome’s new tab.': 'Πεδίο αναζήτησης Google με προτάσεις, όπως στη νέα καρτέλα του Chrome.',
+  // ── Web search ──
+  'Web search': 'Αναζήτηση στο web',
+  'A search box with suggestions, like on Chrome’s new tab. In the extension it searches with Chrome’s default search engine, on the website with Google.': 'Πεδίο αναζήτησης με προτάσεις, όπως στη νέα καρτέλα του Chrome. Στην επέκταση χρησιμοποιεί την προεπιλεγμένη μηχανή αναζήτησης του Chrome, στον ιστότοπο τη Google.',
+  'Search the web': 'Αναζήτηση στο web',
+  'search engine': 'μηχανή αναζήτησης',
+  'Yandex': 'Yandex',
   'Search Google': 'Αναζήτηση στη Google',
   'Clear': 'Απαλοιφή',
   'Search suggestions': 'Προτάσεις αναζήτησης',
@@ -609,6 +612,7 @@ export const EL = {
   'This week': 'Αυτή την εβδομάδα',
   'Updating…': 'Ενημέρωση…',
   'Update': 'Ενημέρωση',
+  'A new version is available.': 'Υπάρχει νέα έκδοση.',
   'Searching…': 'Αναζήτηση…',
   'Weather data: ': 'Δεδομένα καιρού: ',
 

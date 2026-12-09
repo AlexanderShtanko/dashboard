@@ -2078,6 +2078,11 @@ html[data-theme=dark] [data-color=grey]{--accent:#bdc1c6;--on-accent:#202124;}
 .search-modal .search-empty{margin:12px 12px 4px;}
 /* The card that was found: the camera glides to it and a ring pulses around it. */
 .world.camera-glide{transition:transform .4s var(--ease,cubic-bezier(.2,0,0,1));}
+/* While the field is being moved or a card carried, the field and the card are separate compositor layers:
+   every pointer move only shifts a ready picture instead of repainting all the cards. Only during the gesture:
+   a permanent layer would keep its old sharpness when the board is zoomed in. */
+.board.dragging:not(.list-view) .world{will-change:transform;}
+.board.dragging:not(.list-view) .widget.dragging-card{will-change:translate;}
 .search-flash{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;box-shadow:0 0 0 3px var(--primary),0 0 0 9px var(--primary-faint,#0b57d040);animation:search-flash 1.8s var(--ease,ease) forwards;}
 @keyframes search-flash{0%,55%{opacity:1;}100%{opacity:0;}}
 @media(prefers-reduced-motion:reduce){.world.camera-glide{transition:none;}.search-flash{animation-duration:2.4s;}}

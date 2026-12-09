@@ -1,15 +1,24 @@
 // Offline support for the web version (PWA). Not used by the Chrome extension.
-// Same-origin files: the network comes first, so a new version shows up on the very next launch;
-// the cache is only the fallback when there is no connection (or the network is too slow).
+//
+// The published site (build-site.mjs) lists its files below together with a version made from their
+// contents. Those files are saved when the worker is installed and are then always answered from the
+// device, without waiting for the network: the board opens at once, online or not. A new publication
+// changes the version, so the browser installs the new worker in the background, which downloads the
+// new files; the open page then reloads itself (or offers to) and shows the new version.
+//
+// Run straight from dist/ (`npm run dev`) the list is empty: every file comes from the network first,
+// and the saved copy is only the fallback when there is no connection.
 // Google and currency requests are never cached.
-const CACHE = 'cabinet-v51';
-const SHELL = ['./', './index.html', './style.css', './app.js', './theme.js', './manifest.webmanifest', './icons/icon-192.png'];
+const BUILD = /*build:start*/{version: 'dev', files: []}/*build:end*/;
+const CACHE = 'cabinet-' + BUILD.version;
+const SHELL = ['./index.html', './style.css', './app.js', './theme.js', './manifest.webmanifest', './icons/icon-192.png'];
 const TIMEOUT = 4000;
+const SAVED = new Set(BUILD.files.map(file => new URL(file, self.registration.scope).href));
 
 self.addEventListener('install', event => {
   // 'reload' skips the browser's HTTP cache: GitHub Pages lets it keep files for 10 minutes.
   event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(SHELL.map(url => new Request(url, {cache: 'reload'}))))
+    .then(cache => cache.addAll((BUILD.files.length ? BUILD.files : SHELL).map(url => new Request(url, {cache: 'reload'}))))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
@@ -20,9 +29,12 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  const key = request.mode === 'navigate' ? './index.html' : request;
+  const navigate = request.mode === 'navigate';
+  const key = navigate ? './index.html' : request;
+  const saved = navigate ? BUILD.files.length > 0 : SAVED.has(url.origin + url.pathname);
   event.respondWith(caches.open(CACHE).then(async cache => {
-    const cached = await cache.match(key, {ignoreSearch: request.mode === 'navigate'});
+    const cached = await cache.match(key, {ignoreSearch: navigate || saved});
+    if (cached && saved) return cached; // A file of this version: no network needed.
     const network = fetch(request.url, {cache: 'no-cache'}).then(response => {
       if (response.ok && response.type === 'basic') cache.put(key, response.clone());
       return response;

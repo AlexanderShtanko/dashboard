@@ -551,9 +551,12 @@ export const HE = {
   'Record': 'רישום',
   'Add account': 'הוספת חשבון',
 
-  // ── Google search ──
-  'Google search': 'חיפוש Google',
-  'A Google search box with suggestions, like on Chrome’s new tab.': 'תיבת חיפוש של Google עם הצעות, כמו בכרטיסייה חדשה של Chrome.',
+  // ── Web search ──
+  'Web search': 'חיפוש באינטרנט',
+  'A search box with suggestions, like on Chrome’s new tab. In the extension it searches with Chrome’s default search engine, on the website with Google.': 'תיבת חיפוש עם הצעות, כמו בכרטיסייה חדשה של Chrome. בתוסף היא מחפשת במנוע החיפוש שמוגדר כברירת מחדל ב-Chrome, ובאתר – ב-Google.',
+  'Search the web': 'חיפוש באינטרנט',
+  'search engine': 'מנוע חיפוש',
+  'Yandex': 'יאנדקס',
   'Search Google': 'חיפוש ב-Google',
   'Clear': 'ניקוי',
   'Search suggestions': 'הצעות חיפוש',
@@ -610,6 +613,7 @@ export const HE = {
   'This week': 'השבוע',
   'Updating…': 'מעדכן…',
   'Update': 'עדכון',
+  'A new version is available.': 'יש גרסה חדשה.',
   'Searching…': 'מחפש…',
   'Weather data: ': 'נתוני מזג אוויר: ',
 

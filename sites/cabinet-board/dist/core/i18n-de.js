@@ -550,9 +550,12 @@ export const DE = {
   'Record': 'Eintragen',
   'Add account': 'Konto hinzufügen',
 
-  // ── Google search ──
-  'Google search': 'Google-Suche',
-  'A Google search box with suggestions, like on Chrome’s new tab.': 'Ein Google-Suchfeld mit Vorschlägen, wie im neuen Tab von Chrome.',
+  // ── Web search ──
+  'Web search': 'Websuche',
+  'A search box with suggestions, like on Chrome’s new tab. In the extension it searches with Chrome’s default search engine, on the website with Google.': 'Ein Suchfeld mit Vorschlägen, wie im neuen Tab von Chrome. In der Erweiterung sucht es mit der Standardsuchmaschine von Chrome, auf der Website mit Google.',
+  'Search the web': 'Im Web suchen',
+  'search engine': 'Suchmaschine',
+  'Yandex': 'Yandex',
   'Search Google': 'Mit Google suchen',
   'Clear': 'Leeren',
   'Search suggestions': 'Suchvorschläge',
@@ -609,6 +612,7 @@ export const DE = {
   'This week': 'Diese Woche',
   'Updating…': 'Wird aktualisiert…',
   'Update': 'Aktualisieren',
+  'A new version is available.': 'Eine neue Version ist verfügbar.',
   'Searching…': 'Suche…',
   'Weather data: ': 'Wetterdaten: ',
 
