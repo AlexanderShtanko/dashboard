@@ -13,5 +13,6 @@ import {weather} from './weather.js';
 import {hebrew} from './hebrew.js';
 import {kanban} from './kanban.js';
 import {search} from './search.js';
+import {sites} from './sites.js';
 export const registry=new WidgetRegistry();
-for(const definition of [search,note,tasks,kanban,daily,folder,links,focus,clock,todayWidget,calendar,weather,hebrew,savings])registry.register(definition);
+for(const definition of [search,note,tasks,kanban,daily,folder,links,sites,focus,clock,todayWidget,calendar,weather,hebrew,savings])registry.register(definition);

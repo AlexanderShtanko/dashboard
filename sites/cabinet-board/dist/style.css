@@ -2276,3 +2276,87 @@ html[data-theme=dark] #bg-live .swatch[data-bg=stars]{--swatch:radial-gradient(c
 .today-screen .today-date{font-size:16px;}
 .today-screen .today-week{font-size:14px;}
 .mcal-title:disabled{opacity:1;color:var(--on-surface);}
+
+/* Backups (0.35.0): Menu → Data → Backups */
+.backups-note{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--muted,#5f6368);}
+#backup-list{display:grid;gap:2px;max-height:min(60vh,460px);overflow:auto;}
+.backup-entry{display:grid!important;gap:2px;min-height:48px;}
+.backup-entry:disabled{opacity:.55;cursor:default;}
+.backup-when{font-weight:500;}
+.backup-meta,.backups-empty{font-size:12px;color:var(--muted,#5f6368);}
+
+/* Sites from Chrome (0.35.0): most visited and recently closed */
+.sites{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0;}
+.sites-tabs{display:flex;gap:4px;flex:none;flex-wrap:wrap;}
+.sites-tab{padding:5px 12px;border-radius:999px;font-size:12px;font-weight:500;color:var(--on-surface-variant,#5f6368);background:transparent;border:1px solid var(--line,#dadce0);}
+.sites-tab[aria-selected="true"]{background:var(--primary-container,#d3e3fd);border-color:transparent;color:var(--on-primary-container,#041e49);}
+.sites-body{flex:1;min-height:0;overflow:auto;margin:0 -8px;}
+.sites-list{list-style:none;margin:0;padding:0;display:grid;gap:1px;}
+.site-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;color:inherit;text-decoration:none;min-width:0;}
+.site-row:hover,.site-row:focus-visible{background:var(--state-hover,#1f1f1f14);outline:none;}
+.site-icon{position:relative;display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;overflow:hidden;background:var(--tile,var(--surface-2,#f1f3f4));}
+.site-icon .link-letter{font-size:13px;}
+.site-icon img{position:absolute;inset:6px;width:16px;height:16px;opacity:0;}
+.site-icon.has-favicon .link-letter{opacity:0;}
+.site-icon.has-favicon img{opacity:1;}
+.site-text{display:grid;min-width:0;}
+.site-title,.site-meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.site-title{font-size:13px;line-height:1.35;}
+.site-meta{font-size:11px;color:var(--on-surface-variant,#5f6368);}
+.sites-empty{display:grid;justify-items:start;gap:10px;padding:4px 8px;font-size:13px;color:var(--on-surface-variant,#5f6368);}
+.sites-empty p{margin:0;line-height:1.45;}
+.sites-screen .sites-body{margin:0;}
+.sites-screen .site-row{padding:9px 12px;}
+.link-suggestions{display:grid;gap:6px;margin:2px 0 6px;}
+.link-suggestions-title{font-size:12px;color:var(--on-surface-variant,#5f6368);}
+.link-suggestion-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.link-suggestion{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid var(--line,#dadce0);background:transparent;font-size:12px;}
+.link-suggestion:hover{background:var(--state-hover,#1f1f1f14);}
+.link-suggestion span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:140px;}
+.link-suggestion .link-circle{width:22px;height:22px;box-shadow:none;}
+.link-suggestion .link-letter{font-size:11px;}
+.link-suggestion .link-favicon{inset:3px;width:16px;height:16px;}
+
+/* Task due dates and reminders (0.35.0) */
+.task-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
+.task-main .task-text{flex:none;width:100%;}
+.task-due{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:11px;line-height:18px;font-weight:500;color:var(--on-surface-variant,#5f6368);background:var(--surface-2,#f1f3f4);border:0;}
+.task-due svg{width:12px;height:12px;}
+.task-due.is-today,.task-due.is-tomorrow{color:var(--primary,#0b57d0);background:var(--primary-container,#d3e3fd);}
+.task-due.is-overdue{color:#b3261e;background:#f9dedc;}
+:root[data-theme="dark"] .task-due.is-overdue{color:#f2b8b5;background:#601410;}
+.is-done .task-due{opacity:.6;}
+.due-dialog-task{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere;}
+.due-quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.chip-button{padding:5px 12px;border-radius:999px;border:1px solid var(--line,#dadce0);background:transparent;font-size:12px;}
+.chip-button:hover{background:var(--state-hover,#1f1f1f14);}
+.mcal-day.has-tasks>span{position:relative;}
+.mcal-day.has-tasks>span::after{content:'';position:absolute;left:50%;bottom:8%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--primary,#0b57d0);}
+.mcal-day.is-today.has-tasks>span::after{background:var(--on-primary,#fff);}
+.mcal-agenda{display:grid;gap:10px;margin-top:14px;}
+.mcal-agenda h2{margin:0;font-size:15px;font-weight:500;}
+.mcal-agenda-day{display:grid;gap:2px;}
+.mcal-agenda-day h3{margin:0 0 2px;font-size:12px;font-weight:500;color:var(--on-surface-variant,#5f6368);}
+.mcal-agenda-day.is-overdue h3{color:#b3261e;}
+.mcal-agenda-task{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:10px;padding:7px 10px;border-radius:10px;text-align:start;}
+.mcal-agenda-task:hover{background:var(--state-hover,#1f1f1f14);}
+.mcal-agenda-time{font-size:12px;font-variant-numeric:tabular-nums;color:var(--on-surface-variant,#5f6368);min-width:2.6em;}
+.mcal-agenda-text{min-width:0;overflow-wrap:anywhere;font-size:13px;}
+.mcal-agenda-card{font-size:11px;color:var(--on-surface-variant,#5f6368);max-width:10em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+
+/* Card scrollers only under the pointer (0.35.0). Every scrollable box on the canvas is a composited
+   scroller of its own, and with 60+ cards each repaint of the field paid ~12 ms for them. With a mouse,
+   a card scrolls (and shows its scrollbar) while the pointer is over it or something inside has focus;
+   otherwise its content is clipped in place (overflow:hidden keeps the scroll position). Touch screens
+   and the list view keep normal scrolling. */
+@media (hover:hover) and (pointer:fine){
+  .board:not(.list-view) .widget:not(:hover):not(:focus-within) :is(.widget-content,.card-scroll,.kanban-columns,.kanban-column-body,.sites-body,.note-inline){overflow:hidden;}
+}
+
+/* Your own photo as the background (0.35.0); the picture is set as --photo on <html> by app.js */
+html[data-theme][data-bg=photo]{--bg:#3c4043;background:linear-gradient(#0000,#0000) fixed,var(--photo) center/cover no-repeat fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=photo]{--bg:#202124;background:linear-gradient(#0000004d,#0000004d) fixed,var(--photo) center/cover no-repeat fixed;background-color:var(--bg);}
+html[data-theme][data-bg=photo] body{background:none;}
+.photo-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
+.photo-row .photo-swatch{background-size:cover;background-position:center;}
+.photo-row .text-button{padding:6px 4px;}
