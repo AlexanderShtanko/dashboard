@@ -861,4 +861,9 @@ export const EN = {
   'Можно начать с:': 'You could start with:',
   'Свежее': 'Latest',
   'Сайты, которые не дают читать ленту с другой страницы, открываются через публичный посредник.': 'Sites that don’t let other pages read their feed are opened through a public relay.',
+  // ── 0.37.0: background and sync on the first start ──
+  'Google Диск подключён. В нём пока нет доски: выберите её ниже.': 'Google Drive is connected. There is no board in it yet: choose one below.',
+  'Chrome сам синхронизирует доску между вашими компьютерами. Google Диск добавит телефон и другие браузеры.': 'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.',
+  'Живые фоны': 'Live backgrounds',
+  'Синхронизация': 'Sync',
 };

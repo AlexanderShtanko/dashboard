@@ -105,7 +105,7 @@ test('snow background: a known key with its own sky, and flakes that fall and wr
   assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
-  assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes('#bg-live .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
+  assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
   const {makeFlakes,stepFlakes,SNOW_LAYERS}=await import('../dist/core/snow.js');
   let seed=1;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
   const big=makeFlakes(1920,1080,rand),small=makeFlakes(390,844,rand);
@@ -125,7 +125,7 @@ test('rain background: drops land, slide down, merge and leave a trail',async()=
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('rain'),'rain');assert.ok(BACKGROUND_THEME.rain&&BACKGROUND_THEME_DARK.rain);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
-  assert.ok(css.includes('html[data-theme=dark][data-bg=rain]')&&css.includes('#bg-live .swatch[data-bg=rain]')&&css.includes('.rain-layer{'));
+  assert.ok(css.includes('html[data-theme=dark][data-bg=rain]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=rain]')&&css.includes('.rain-layer{'));
   const {makeDrops,stepDrops,sceneLights,RAIN}=await import('../dist/core/rain.js');
   let seed=3;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
   const drops=makeDrops(1920,1080,rand);
@@ -166,7 +166,7 @@ test('aquarium background: fish swim in their bands, turn round, school together
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('aquarium'),'aquarium');assert.ok(BACKGROUND_THEME.aquarium&&BACKGROUND_THEME_DARK.aquarium);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
-  assert.ok(css.includes('html[data-theme=dark][data-bg=aquarium]')&&css.includes('#bg-live .swatch[data-bg=aquarium]')&&css.includes('.aquarium-layer{'));
+  assert.ok(css.includes('html[data-theme=dark][data-bg=aquarium]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=aquarium]')&&css.includes('.aquarium-layer{'));
   const {t,setLang}=await import('../dist/core/i18n.js');setLang('en');assert.equal(t('Аквариум'),'Aquarium');setLang('ru');
   const {makeFish,stepFish,makeBubbles,stepBubbles,sandLine,FISH_LAYERS,FISH_KINDS,MARGIN}=await import('../dist/core/aquarium.js');
   let seed=5;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -201,7 +201,7 @@ test('northern lights background: ribbons fold slowly, glow within bounds and si
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('aurora'),'aurora');assert.ok(BACKGROUND_THEME.aurora&&BACKGROUND_THEME_DARK.aurora);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
-  assert.ok(css.includes('html[data-theme=dark][data-bg=aurora]')&&css.includes('#bg-live .swatch[data-bg=aurora]')&&css.includes('.aurora-layer'));
+  assert.ok(css.includes('html[data-theme=dark][data-bg=aurora]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=aurora]')&&css.includes('.aurora-layer'));
   const {t,setLang}=await import('../dist/core/i18n.js');
   for(const [lang,word] of [['en','Northern lights'],['fr','Aurore boréale'],['de','Polarlicht'],['el','Βόρειο σέλας'],['he','זוהר צפוני']]){setLang(lang);assert.equal(t('Северное сияние'),word);}
   setLang('ru');
@@ -222,7 +222,7 @@ test('starry sky background: stars twinkle softly, shooting stars fly and burn o
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('stars'),'stars');assert.ok(BACKGROUND_THEME.stars&&BACKGROUND_THEME_DARK.stars);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
-  assert.ok(css.includes('html[data-theme=dark][data-bg=stars]')&&css.includes('#bg-live .swatch[data-bg=stars]')&&css.includes('.stars-layer'));
+  assert.ok(css.includes('html[data-theme=dark][data-bg=stars]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=stars]')&&css.includes('.stars-layer'));
   const {t,setLang}=await import('../dist/core/i18n.js');
   for(const [lang,word] of [['en','Starry sky'],['fr','Ciel étoilé'],['de','Sternenhimmel'],['el','Έναστρος ουρανός'],['he','שמיים זרועי כוכבים']]){setLang(lang);assert.equal(t('Звёздное небо'),word);}
   setLang('ru');

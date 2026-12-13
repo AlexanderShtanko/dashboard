@@ -857,4 +857,9 @@ export const EL = {
   'You could start with:': 'Μπορείτε να ξεκινήσετε με:',
   'Latest': 'Πρόσφατα',
   'Sites that don’t let other pages read their feed are opened through a public relay.': 'Οι ιστότοποι που δεν επιτρέπουν σε άλλες σελίδες να διαβάσουν τη ροή τους ανοίγουν μέσω δημόσιου ενδιάμεσου.',
+  // ── 0.37.0: background and sync on the first start ──
+  'Google Drive is connected. There is no board in it yet: choose one below.': 'Το Google Drive συνδέθηκε. Δεν υπάρχει ακόμα πίνακας: επιλέξτε έναν παρακάτω.',
+  'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Το Chrome συγχρονίζει μόνο του τον πίνακα ανάμεσα στους υπολογιστές σας. Το Google Drive προσθέτει το τηλέφωνο και άλλους περιηγητές.',
+  'Live backgrounds': 'Ζωντανά φόντα',
+  'Sync': 'Συγχρονισμός',
 };
