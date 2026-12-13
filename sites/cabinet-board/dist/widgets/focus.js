@@ -63,7 +63,7 @@ function controls(ctx, paint, {large = false} = {}) {
 }
 
 export const focus = {
-  type:'focus', version:1, title:tk('Время для главного'),
+  type:'focus', version:1, title:tk('Время для главного'), catalogTitle:tk('Таймер фокуса'),
   description:tk('Таймер для одной задачи, сигналит в конце.'),
   icon:'focus', tone:'sage', size:{w:290,h:240},
   createData:() => ({task:'', minutes:25, remaining:1500, endsAt:null}),

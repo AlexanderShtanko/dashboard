@@ -867,4 +867,14 @@ export const EN = {
   'Chrome сам синхронизирует доску между вашими компьютерами. Google Диск добавит телефон и другие браузеры.': 'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.',
   'Живые фоны': 'Live backgrounds',
   'Синхронизация': 'Sync',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Живой': 'Live',
+  'Орнамент': 'Pattern',
+  'Рисунки': 'Doodles',
+  'Фото': 'Photo',
+  'Дела и заметки': 'Tasks and notes',
+  'Время и даты': 'Time and dates',
+  'Информация': 'Information',
+  'Сайты и папки': 'Sites and folders',
+  'Таймер фокуса': 'Focus timer',
 };

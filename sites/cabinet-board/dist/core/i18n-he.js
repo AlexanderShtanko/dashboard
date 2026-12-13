@@ -864,4 +864,14 @@ export const HE = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome מסנכרן את הלוח בין המחשבים שלכם בעצמו. Google Drive מוסיף את הטלפון ודפדפנים אחרים.',
   'Live backgrounds': 'רקעים חיים',
   'Sync': 'סנכרון',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'חי',
+  'Pattern': 'דוגמה',
+  'Doodles': 'ציורים',
+  'Photo': 'תמונה',
+  'Tasks and notes': 'משימות והערות',
+  'Time and dates': 'שעה ותאריכים',
+  'Information': 'מידע',
+  'Sites and folders': 'אתרים ותיקיות',
+  'Focus timer': 'טיימר מיקוד',
 };

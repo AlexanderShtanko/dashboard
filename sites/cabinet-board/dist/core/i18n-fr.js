@@ -863,4 +863,14 @@ export const FR = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome synchronise lui-même le tableau entre vos ordinateurs. Google Drive ajoute votre téléphone et d’autres navigateurs.',
   'Live backgrounds': 'Fonds animés',
   'Sync': 'Synchronisation',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'Animé',
+  'Pattern': 'Motif',
+  'Doodles': 'Dessins',
+  'Photo': 'Photo',
+  'Tasks and notes': 'Tâches et notes',
+  'Time and dates': 'Heure et dates',
+  'Information': 'Informations',
+  'Sites and folders': 'Sites et dossiers',
+  'Focus timer': 'Minuteur de concentration',
 };

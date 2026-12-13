@@ -863,4 +863,14 @@ export const EL = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Το Chrome συγχρονίζει μόνο του τον πίνακα ανάμεσα στους υπολογιστές σας. Το Google Drive προσθέτει το τηλέφωνο και άλλους περιηγητές.',
   'Live backgrounds': 'Ζωντανά φόντα',
   'Sync': 'Συγχρονισμός',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'Ζωντανό',
+  'Pattern': 'Μοτίβο',
+  'Doodles': 'Σχέδια',
+  'Photo': 'Φωτογραφία',
+  'Tasks and notes': 'Εργασίες και σημειώσεις',
+  'Time and dates': 'Ώρα και ημερομηνίες',
+  'Information': 'Πληροφορίες',
+  'Sites and folders': 'Ιστότοποι και φάκελοι',
+  'Focus timer': 'Χρονόμετρο εστίασης',
 };
