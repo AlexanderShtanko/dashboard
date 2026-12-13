@@ -16,12 +16,12 @@ export const TEMPLATES = [
   {id:'start', icon:'note', title:tk('Для начала'), description:tk('Задачи, заметка, таймер и две папки.'), build:() => makeSeed().nodes},
   {id:'home', icon:'sun', title:tk('Дом'), description:tk('Поиск, погода, дела, курсы валют и новости.'), build:registry => [
     card(registry, 'search', 'search', 'Поиск', [190, 90, 660, 150]),
-    card(registry, 'today', 'today', 'Сегодня', [190, 270, 300, 210]),
-    card(registry, 'weather', 'weather', 'Погода', [520, 270, 330, 210]),
-    card(registry, 'tasks', 'tasks', 'Дела по дому', [880, 90, 320, 390], items(['Купить продукты', 'Оплатить счета'])),
-    card(registry, 'currency', 'currency', 'Курсы валют', [190, 510, 300, 290]),
-    card(registry, 'rss', 'rss', 'Новости', [520, 510, 330, 300]),
-    card(registry, 'note', 'note', 'Заметка', [880, 510, 320, 250], {body:''}),
+    card(registry, 'today', 'today', 'Сегодня', [190, 270, 300, 250]),
+    card(registry, 'weather', 'weather', 'Погода', [520, 270, 330, 250]),
+    card(registry, 'tasks', 'tasks', 'Дела по дому', [880, 90, 320, 430], items(['Купить продукты', 'Оплатить счета'])),
+    card(registry, 'currency', 'currency', 'Курсы валют', [190, 550, 300, 290]),
+    card(registry, 'rss', 'rss', 'Новости', [520, 550, 330, 300]),
+    card(registry, 'note', 'note', 'Заметка', [880, 550, 320, 250], {body:''}),
   ]},
   {id:'work', icon:'kanban', title:tk('Работа'), description:tk('Скрам-доска, календарь, фокус и ярлыки.'), build:registry => [
     card(registry, 'search', 'search', 'Поиск', [190, 90, 700, 150]),

@@ -2361,7 +2361,7 @@ html[data-theme][data-bg=photo] body{background:none;}
 .photo-row .photo-swatch{background-size:cover;background-position:center;}
 .photo-row .text-button{padding:6px 4px;}
 /* ── 0.36.0: first-start templates, exchange rates, RSS ── */
-.onboarding{width:min(720px,calc(100vw - 32px));}
+@media(min-width:701px){.onboarding{width:min(720px,calc(100vw - 32px));}}
 .onboarding-langs{display:flex;flex-wrap:wrap;gap:6px;}
 .onboarding h3{margin:16px 0 8px;font-size:13px;font-weight:500;color:var(--on-surface-variant,#5f6368);}
 .onboarding-section>h3:first-child{margin-top:4px;}
@@ -2422,3 +2422,28 @@ a.rss-item:hover{background:var(--state-hover,#1f1f1f14);}
 .rss-feed-name strong,.rss-feed-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rss-ideas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;}
 .rss-items-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+
+/* "There is more below" (0.38.0): a card whose content does not fit fades out at the bottom edge instead of
+   being cut by it. Pure CSS: a scroll-driven animation is active only while the box can actually scroll, so a
+   card that fits gets no mask at all, and the fade lifts once the box is scrolled to the end. */
+@supports (animation-timeline: scroll()){
+  .board:not(.list-view) :is(.widget-content,.card-scroll,.kanban-column-body,.sites-body){animation:card-more linear both;animation-timeline:scroll(self block);}
+  @keyframes card-more{
+    0%,96%{-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),#0000);mask-image:linear-gradient(#000 calc(100% - 36px),#0000);}
+    100%{-webkit-mask-image:none;mask-image:none;}
+  }
+}
+
+/* Board background picker (0.39.0): kinds as tabs, one row shown at a time */
+.bg-tabs{align-self:flex-start;flex-wrap:wrap;}
+.bg-picker .bg-pane{display:none;}
+.bg-picker[data-tab=plain] [data-pane=plain],.bg-picker[data-tab=live] [data-pane=live],.bg-picker[data-tab=ornaments] [data-pane=ornaments],.bg-picker[data-tab=doodles] [data-pane=doodles],.bg-picker[data-tab=photo] [data-pane=photo]{display:flex;}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+/* Catalog in groups, compact tiles (0.39.0) */
+#catalog .catalog-grid{gap:8px;}
+#catalog .catalog-group{grid-column:1/-1;margin:14px 4px 2px;font:500 13px/1.3 var(--font);color:var(--on-surface-variant,var(--muted));}
+#catalog .catalog-group:first-child{margin-top:4px;}
+#catalog .catalog-group[hidden]{display:none;}
+#catalog .catalog-item{padding:14px 16px;gap:6px;}
+#catalog .catalog-item p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}

@@ -117,6 +117,7 @@ export const DE = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'Der Browser hat das Vollbild nicht erlaubt. Öffne das Board in einem anderen Browser oder drücke F11.',
   'Zoom is a number from {min} to {max} %.': 'Der Zoom ist eine Zahl von {min} bis {max} %.',
   'Last change undone.': 'Letzte Änderung rückgängig gemacht.',
+  'Change redone.': 'Änderung wiederhergestellt.',
   'Board copy exported.': 'Board-Kopie exportiert.',
   'Confirm export': 'Export bestätigen',
   'The file is too big. The maximum is 5 MB.': 'Die Datei ist zu groß. Maximal 5 MB.',
@@ -862,4 +863,14 @@ export const DE = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome synchronisiert die Tafel selbst zwischen Ihren Computern. Google Drive bringt Ihr Telefon und andere Browser dazu.',
   'Live backgrounds': 'Lebendige Hintergründe',
   'Sync': 'Synchronisierung',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'Animiert',
+  'Pattern': 'Muster',
+  'Doodles': 'Zeichnungen',
+  'Photo': 'Foto',
+  'Tasks and notes': 'Aufgaben und Notizen',
+  'Time and dates': 'Zeit und Datum',
+  'Information': 'Informationen',
+  'Sites and folders': 'Websites und Ordner',
+  'Focus timer': 'Fokus-Timer',
 };

@@ -118,6 +118,7 @@ export const HE = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'הדפדפן לא איפשר מסך מלא. אפשר לפתוח את הלוח בדפדפן אחר או ללחוץ F11.',
   'Zoom is a number from {min} to {max} %.': 'הזום הוא מספר בין {min} ל-{max} %.',
   'Last change undone.': 'השינוי האחרון בוטל.',
+  'Change redone.': 'השינוי שוחזר.',
   'Board copy exported.': 'עותק הלוח יוצא.',
   'Confirm export': 'אישור הייצוא',
   'The file is too big. The maximum is 5 MB.': 'הקובץ גדול מדי. המקסימום הוא 5 MB.',
@@ -863,4 +864,14 @@ export const HE = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome מסנכרן את הלוח בין המחשבים שלכם בעצמו. Google Drive מוסיף את הטלפון ודפדפנים אחרים.',
   'Live backgrounds': 'רקעים חיים',
   'Sync': 'סנכרון',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'חי',
+  'Pattern': 'דוגמה',
+  'Doodles': 'ציורים',
+  'Photo': 'תמונה',
+  'Tasks and notes': 'משימות והערות',
+  'Time and dates': 'שעה ותאריכים',
+  'Information': 'מידע',
+  'Sites and folders': 'אתרים ותיקיות',
+  'Focus timer': 'טיימר מיקוד',
 };

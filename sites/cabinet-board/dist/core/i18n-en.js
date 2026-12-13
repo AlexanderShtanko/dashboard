@@ -115,6 +115,7 @@ export const EN = {
   'Браузер не разрешил полноэкранный режим. Открой доску в отдельном браузере или используй F11.': 'The browser did not allow full screen. Open the board in a separate browser or press F11.',
   'Масштаб — число от {min} до {max} %.': 'Zoom is a number from {min} to {max} %.',
   'Последнее изменение отменено.': 'Last change undone.',
+  'Изменение возвращено.': 'Change redone.',
   'Копия доски экспортирована.': 'Board copy exported.',
   'Подтвердить экспорт': 'Confirm export',
   'Файл слишком большой. Максимум — 5 МБ.': 'The file is too big. The maximum is 5 MB.',
@@ -866,4 +867,14 @@ export const EN = {
   'Chrome сам синхронизирует доску между вашими компьютерами. Google Диск добавит телефон и другие браузеры.': 'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.',
   'Живые фоны': 'Live backgrounds',
   'Синхронизация': 'Sync',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Живой': 'Live',
+  'Орнамент': 'Pattern',
+  'Рисунки': 'Doodles',
+  'Фото': 'Photo',
+  'Дела и заметки': 'Tasks and notes',
+  'Время и даты': 'Time and dates',
+  'Информация': 'Information',
+  'Сайты и папки': 'Sites and folders',
+  'Таймер фокуса': 'Focus timer',
 };

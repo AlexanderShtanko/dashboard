@@ -24,7 +24,7 @@ import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
 import {createAurora} from './core/aurora.js';
 import {createStars} from './core/stars.js';
-import {t,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
+import {t,tk,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
 const storage=await openStorage([KEY,BACKUP_KEY,PHOTO_KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
@@ -451,9 +451,17 @@ function paintBackground(){
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
   all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch,#bg-photo .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
+// Menu → View → Board background: one row at a time, by kind. The menu opens on the kind now on the board.
+const bgKind=key=>key==='photo'?'photo':BOARD_LIVE.some(([k])=>k===key)?'live':BOARD_ORNAMENTS.some(([k])=>k===key)?'ornaments':BOARD_DOODLES.some(([k])=>k===key)?'doodles':'plain';
+function showBgTab(tab){$('#bg-picker').dataset.tab=tab;all('#bg-tabs button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tab===tab)));}
+all('#bg-tabs button').forEach(button=>button.onclick=()=>showBgTab(button.dataset.tab));
 // Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
 $('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
-function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));}
+function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
+// Keyboard shortcuts are named only in the tooltips of their buttons.
+const mod=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘':'Ctrl+';
+function paintShortcuts(){for(const [id,label,keys,aria] of [['add-widget','Добавить','N','N'],['fit','Показать всё','F','F'],['quick-search','Найти',mod+'K','Control+K /'],['undo','Отменить последнее изменение',mod+'Z','Control+Z']]){const button=$('#'+id);if(!button)continue;button.title=`${t(label)} (${keys})`;button.setAttribute('aria-keyshortcuts',aria);}}
+paintShortcuts();
 /** Switches the page to the board's language. True when it changed: then everything drawn is drawn again. */
 function applyLang(){
   const changed=setLang(langOf(store.savedSnapshot,store.state.lang));paintLang();if(!changed)return false;
@@ -531,16 +539,28 @@ function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=cla
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
 function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
+// The catalog in groups; a widget not named here goes to the last group.
+const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','hebrew']],[tk('Информация'),['search','weather','currency','rss','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
+let catalogHeads=[];
 function buildCatalog(){
-  catalogItems=new Map(registry.list().map(def=>[def,
-    el('button',{class:'catalog-item',onClick:()=>addType(def.type)},
+  const defs=registry.list(),groupOf=def=>{const i=CATALOG_GROUPS.findIndex(([,types])=>types.includes(def.type));return i<0?CATALOG_GROUPS.length-1:i;};
+  catalogItems=new Map(defs.map(def=>[def,
+    el('button',{class:'catalog-item','data-type':def.type,onClick:()=>addType(def.type)},
       symbol(def.icon),el('strong',{},t(def.catalogTitle||def.title)),el('p',{},t(def.description)))]));
-  $('#catalog-grid').replaceChildren(...catalogItems.values());
+  catalogHeads=[];const parts=[];
+  CATALOG_GROUPS.forEach(([title,types],index)=>{
+    const members=defs.filter(def=>groupOf(def)===index).sort((a,b)=>(types.indexOf(a.type)+1||99)-(types.indexOf(b.type)+1||99));
+    if(!members.length)return;
+    const head=el('h3',{class:'catalog-group'},t(title));catalogHeads.push([head,members]);
+    parts.push(head,...members.map(def=>catalogItems.get(def)));
+  });
+  catalogItems=new Map(catalogHeads.flatMap(([,members])=>members).map(def=>[def,catalogItems.get(def)]));
+  $('#catalog-grid').replaceChildren(...parts);
 }
 buildCatalog();
 all('.search-box-icon').forEach(span=>span.replaceChildren(icon('search')));
 // Catalog filter: narrows the widget list as you type; Enter adds the first one left.
-function filterCatalogView(){const shown=new Set(filterCatalog([...catalogItems.keys()],$('#catalog-filter').value));for(const [def,item] of catalogItems)item.hidden=!shown.has(def);$('#catalog-empty').hidden=shown.size>0;return shown;}
+function filterCatalogView(){const shown=new Set(filterCatalog([...catalogItems.keys()],$('#catalog-filter').value));for(const [def,item] of catalogItems)item.hidden=!shown.has(def);for(const [head,members] of catalogHeads)head.hidden=!members.some(def=>shown.has(def));$('#catalog-empty').hidden=shown.size>0;return shown;}
 $('#catalog-filter').oninput=filterCatalogView;
 $('#catalog-filter').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();const first=[...filterCatalogView()][0];if(first)addType(first.type);}};
 function openCatalog(){$('#catalog-filter').value='';filterCatalogView();$('#catalog').showModal();if(coarsePointer())$('#catalog-filter').blur();else $('#catalog-filter').focus();}
@@ -625,7 +645,7 @@ function showCard(id){
   const flash=el('span',{class:'search-flash','aria-hidden':'true'});
   flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
 }
-$('#board-menu').onclick=()=>$('#board-options').showModal();
+$('#board-menu').onclick=()=>{showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();};
 $('#pin-settings').onclick=()=>requirePin(t('Изменить PIN'),()=>status(t('PIN сохранён.')),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
 $('#detail-lock').replaceChildren(icon('lock'));
@@ -862,7 +882,13 @@ document.addEventListener('keydown',event=>{
   if(event.code==='Space'&&route.kind==='board'&&!list&&!event.target.closest('button,a')){event.preventDefault();space=true;paintCamera();}
   if(event.key==='Escape'&&route.kind==='widget'){event.preventDefault();$('#back').click();return;}
   if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&route.kind==='board'){event.preventDefault();store.undo();}
+  // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y puts it back. Keys by code, so they work in any keyboard layout.
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&route.kind==='board'&&(event.code==='KeyZ'||event.code==='KeyY')){event.preventDefault();const back=event.code==='KeyY'||event.shiftKey;attempt(()=>{if(back?store.redo():store.undo())status(t(back?'Изменение возвращено.':'Последнее изменение отменено.'));});return;}
+  // N adds a widget, F shows the whole board (the buttons name these keys in their tooltips).
+  if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&route.kind==='board'&&!event.target.closest('[contenteditable]')){
+    if(event.code==='KeyN'){event.preventDefault();$('#add-widget').click();return;}
+    if(event.code==='KeyF'&&!list&&store.children(currentParent).length){event.preventDefault();fit();return;}
+  }
   const frame=event.target.closest('.widget');if(list||!frame||editingId!==frame.dataset.id||!event.key.startsWith('Arrow'))return;event.preventDefault();const node=store.get(frame.dataset.id),step=event.shiftKey?10:1,dx=event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0,dy=event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0;selected=node.id;const cls=event.target.className;const patch=event.target.dataset.rotate!==undefined?{rotation:normalizeAngle(node.layout.rotation+(dx||-dy))}:event.target.dataset.corner?{w:clamp(node.layout.w+dx,registry.get(node.type)?.minSize.w||220,1600),h:clamp(node.layout.h+dy,registry.get(node.type)?.minSize.h||170,1600)}:{x:node.layout.x+dx,y:node.layout.y+dy};attempt(()=>store.update(node.id,{layout:patch}));const matching=frameOf(node.id);matching?.querySelector(cls.includes('rotate-handle')?'.rotate-handle':cls.includes('resize-handle')?'.resize-handle':'[data-drag]')?.focus({preventScroll:true});
 });
 document.addEventListener('keyup',event=>{if(event.code==='Space'){space=false;paintCamera();}});window.addEventListener('blur',()=>{touches.clear();endPinch();pendingMouseDrag=null;hold.cancel();space=false;if(drag)endDrag({pointerId:drag.pointer},true);paintCamera();});

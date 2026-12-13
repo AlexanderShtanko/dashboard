@@ -117,6 +117,7 @@ export const EL = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'Το πρόγραμμα περιήγησης δεν επέτρεψε την πλήρη οθόνη. Ανοίξτε τον πίνακα σε άλλο πρόγραμμα περιήγησης ή πατήστε F11.',
   'Zoom is a number from {min} to {max} %.': 'Το ζουμ είναι αριθμός από {min} έως {max} %.',
   'Last change undone.': 'Η τελευταία αλλαγή αναιρέθηκε.',
+  'Change redone.': 'Η αλλαγή επαναφέρθηκε.',
   'Board copy exported.': 'Το αντίγραφο του πίνακα εξήχθη.',
   'Confirm export': 'Επιβεβαίωση εξαγωγής',
   'The file is too big. The maximum is 5 MB.': 'Το αρχείο είναι πολύ μεγάλο. Μέγιστο 5 MB.',
@@ -862,4 +863,14 @@ export const EL = {
   'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Το Chrome συγχρονίζει μόνο του τον πίνακα ανάμεσα στους υπολογιστές σας. Το Google Drive προσθέτει το τηλέφωνο και άλλους περιηγητές.',
   'Live backgrounds': 'Ζωντανά φόντα',
   'Sync': 'Συγχρονισμός',
+  // ── 0.39.0: background tabs, catalog groups ──
+  'Live': 'Ζωντανό',
+  'Pattern': 'Μοτίβο',
+  'Doodles': 'Σχέδια',
+  'Photo': 'Φωτογραφία',
+  'Tasks and notes': 'Εργασίες και σημειώσεις',
+  'Time and dates': 'Ώρα και ημερομηνίες',
+  'Information': 'Πληροφορίες',
+  'Sites and folders': 'Ιστότοποι και φάκελοι',
+  'Focus timer': 'Χρονόμετρο εστίασης',
 };
