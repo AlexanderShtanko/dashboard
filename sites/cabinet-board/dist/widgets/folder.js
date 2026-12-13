@@ -70,7 +70,7 @@ function carry(tile,{menu,drop}){
 }
 
 export const folder={type:'folder',version:1,title:tk('Новая папка'),catalogTitle:tk('Папка с виджетами'),description:tk('Отдельная доска внутри доски.'),icon:'folder',tone:'sage',size:{w:300,h:245},
-  createData:()=>({description:''}),validate:d=>typeof d.description==='string'&&d.description.length<=1000,
+  createData:()=>({description:''}),validate:d=>typeof d.description==='string'&&d.description.length<=1000&&(d.space===undefined||d.space===true),
   renderCard(ctx){
     const {node,children,registry,open}=ctx;
     const nested=children(node.id),shown=nested.length>4?nested.slice(0,3):nested;

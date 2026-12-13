@@ -26,6 +26,7 @@ export function validateWorkspace(input,registry,{own=false}={}){
   if(isLang(input.lang))result.lang=input.lang;
   return result;
 }
+export const isSpace=node=>node?.type==='folder'&&node.parentId===null&&node.data?.space===true;
 export class BoardStore {
   constructor(registry,seed,storage=globalThis.localStorage){
     this.registry=registry;this.storage=storage;this.listeners=new Set();this.history=[];this.future=[];this.error='';this.readOnly=false;
@@ -44,13 +45,21 @@ export class BoardStore {
     if(this.#indexOf!==this.state.nodes){this.#byId=new Map();for(const node of this.state.nodes)if(!this.#byId.has(node.id))this.#byId.set(node.id,node);this.#indexOf=this.state.nodes;}
     return this.#byId.get(id);
   }
-  children(parentId=null){return this.state.nodes.filter(node=>node.parentId===parentId);}
+  // Extra boards (0.40.0) are top-level folders marked data.space: they are not cards on the main board but boards of
+  // their own, listed next to it. Older versions still see them as ordinary folders, so nothing is lost there.
+  children(parentId=null){return this.state.nodes.filter(node=>node.parentId===parentId&&!(parentId===null&&isSpace(node)));}
+  spaces(){return this.state.nodes.filter(isSpace);}
+  /** The top board a node lives on: a space id, or null for the main board. */
+  spaceOf(id){const top=this.ancestors(id)[0];return isSpace(top)?top.id:null;}
+  addSpace(title){const id=crypto.randomUUID();this.commit(draft=>draft.nodes.push({id,type:'folder',version:1,title:String(title).trim().slice(0,160)||t('Новая доска'),parentId:null,data:{description:'',space:true},layout:{x:0,y:0,w:300,h:245,rotation:0}}));return id;}
+  /** Removes a node with everything inside it (used for a whole board). */
+  removeTree(id){const doomed=new Set(this.state.nodes.filter(node=>this.ancestors(node.id).some(n=>n.id===id)).map(node=>node.id));if(!doomed.size)return;this.commit(draft=>{draft.nodes=draft.nodes.filter(node=>!doomed.has(node.id));});}
   // The board as JSON, kept from the last save: a change is compared and saved without serialising the board again.
   #json=null;#jsonOf=null;
   #stateJson(){if(this.#jsonOf!==this.state||this.#json===null){this.#json=JSON.stringify(this.state);this.#jsonOf=this.state;}return this.#json;}
   #forgetJson(){this.#json=null;}
   ancestors(id){const chain=[];let node=this.get(id);while(node){chain.unshift(node);node=this.get(node.parentId);}return chain;}
-  canMove(id,parentId){if(!this.get(id))return false;if(parentId===null)return true;const parent=this.get(parentId);return parent?.type==='folder'&&!this.ancestors(parentId).some(node=>node.id===id);}
+  canMove(id,parentId){if(!this.get(id)||isSpace(this.get(id)))return false;if(parentId===null)return true;const parent=this.get(parentId);return parent?.type==='folder'&&!this.ancestors(parentId).some(node=>node.id===id);}
   persist(){
     try{
       if(this.readOnly)throw new Error(t('Исходные данные сохранены. Экспортируйте их или импортируйте исправленную копию.'));

@@ -1,5 +1,5 @@
 import {registry} from './widgets/index.js';
-import {BoardStore,KEY} from './core/store.js';
+import {BoardStore,KEY,isSpace} from './core/store.js';
 import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
@@ -209,9 +209,9 @@ function dropChild(id,clientX,clientY){
   if(target)moveTo(id,target.id);else moveTo(id,folder.parentId,{x:clamp(p.x,-100000,100000),y:clamp(p.y,-100000,100000)},{carryLocked:true});
 }
 function renameCard(id){
-  const node=store.get(id);if(!node)return;
+  const node=store.get(id);if(!node)return;const isBoard=isSpace(node);
   const input=el('input',{value:node.title,maxlength:160,enterkeyhint:'done',autocomplete:'off'});
-  openDialog({title:t('Название карточки'),body:[field(t('Название'),input)],submitLabel:t('Сохранить'),onSubmit:()=>{
+  openDialog({title:isBoard?t('Название доски'):t('Название карточки'),body:[field(t('Название'),input)],submitLabel:t('Сохранить'),onSubmit:()=>{
     const title=input.value.trim();if(!title)return t('Введи название.');
     attempt(()=>store.update(id,{title}));
     if(route.kind==='widget')heading();
@@ -269,13 +269,61 @@ function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
 function sidebar(){
   const navigation=$('#navigation');
   const row=(glyph,label,run,cls='')=>el('button',{type:'button',class:'nav-button '+cls,onClick:run},el('span',{class:'menu-item-icon','aria-hidden':'true'},icon(glyph)),el('span',{},label));
-  navigation.replaceChildren(row('board',t('Моя доска'),()=>go(),route.kind==='board'&&!route.id?'active':''));
-  for(const folder of store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id))){
-    const depth=store.ancestors(folder.id).length-1,button=row('folder',folder.title,()=>go(folder.id),route.id===folder.id?'active':'');
-    button.style.paddingLeft=(12+Math.min(depth+1,6)*14)+'px';navigation.append(button);
+  const here=route.kind==='board'?route.id:null;
+  // Each board (the main one, then the extra ones) with its folders under it.
+  const tree=(parentId,depth)=>store.children(parentId).filter(n=>n.type==='folder'&&!lockFor(n.id)).flatMap(folder=>{
+    const button=row('folder',folder.title,()=>go(folder.id),here===folder.id?'active':'');
+    button.style.paddingInlineStart=(12+Math.min(depth,6)*14)+'px';
+    return [button,...tree(folder.id,depth+1)];
+  });
+  navigation.replaceChildren(row('board',t('Моя доска'),()=>go(),here===null&&route.kind==='board'?'active':''),...tree(null,1));
+  for(const space of store.spaces()){
+    if(lockFor(space.id))continue;
+    const button=row('board',space.title,()=>go(space.id),here===space.id?'active':'');
+    navigation.append(el('div',{class:'space-row'},button,el('button',{type:'button',class:'item-more','aria-label':t('Параметры: {title}',{title:space.title}),title:t('Параметры: {title}',{title:space.title}),onClick:()=>spaceSettings(space.id)},icon('more'))),...tree(space.id,1));
   }
-  navigation.append(row('plus',t('Новая папка'),()=>addType('folder'),'new-folder'));
+  navigation.append(row('plus',t('Новая доска'),newSpace,'new-folder'),row('plus',t('Новая папка'),()=>addType('folder'),'new-folder'));
+  boardTabs();
 }
+// Extra boards (0.40.0): tabs at the top of a board when there is more than one, Alt+1…9 to switch.
+function boardTabs(){
+  const tabs=$('#board-tabs'),spaces=store.spaces().filter(space=>!lockFor(space.id));
+  const onTop=route.kind==='board'&&(route.id===null||isSpace(store.get(route.id)));
+  tabs.hidden=!spaces.length||!onTop||board.hidden;
+  if(tabs.hidden){tabs.replaceChildren();return;}
+  const boards=[{id:null,title:t('Моя доска')},...spaces];
+  tabs.replaceChildren(...boards.map((entry,index)=>{
+    const tab=el('button',{type:'button',class:'board-tab','aria-current':entry.id===route.id?'page':null,title:index<9?`${entry.title} (Alt+${index+1})`:entry.title,onClick:()=>{if(entry.id!==route.id)go(entry.id);}},entry.title);
+    if(entry.id){tab.addEventListener('dblclick',()=>spaceSettings(entry.id));tab.addEventListener('contextmenu',event=>{event.preventDefault();spaceSettings(entry.id);});}
+    return tab;
+  }));
+  tabs.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function newSpace(){
+  const input=el('input',{value:'',maxlength:160,enterkeyhint:'done',autocomplete:'off',placeholder:t('Например, Работа')});
+  openDialog({title:t('Новая доска'),body:[field(t('Название'),input)],submitLabel:t('Создать'),onSubmit:()=>{
+    const title=input.value.trim();if(!title)return t('Введи название.');
+    const id=attempt(()=>store.addSpace(title));if(id)go(id);
+  }});
+}
+// Settings of an extra board: its name, and deleting it with everything on it (undo in the snackbar).
+function spaceSettings(id){
+  const space=store.get(id);if(!space)return;
+  const input=el('input',{value:space.title,maxlength:160,enterkeyhint:'done',autocomplete:'off'});
+  openDialog({title:t('Название доски'),body:[field(t('Название'),input)],submitLabel:t('Сохранить'),onSubmit:()=>{
+    const title=input.value.trim();if(!title)return t('Введи название.');
+    attempt(()=>store.update(id,{title}));sidebar();heading();
+  },remove:{label:t('Удалить доску'),run:()=>{
+    const node=store.get(id);if(!node)return;
+    const inside=store.state.nodes.filter(n=>n.id!==id&&store.spaceOf(n.id)===id).length;
+    confirm(t('Удалить доску «{title}»?',{title:node.title}),inside?t('Вместе с ней удалятся карточки: {n}. Удаление можно отменить.',{n:inside}):t('Доска пустая.'),t('Удалить'),()=>{
+      const mark=store.state;attempt(()=>store.removeTree(id));
+      if(route.id&&!store.get(route.id))go();else sidebar();
+      status(t('«{title}» — удалено.',{title:node.title}),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();go(id);}}});
+    });
+  }}});
+}
+
 function heading(){
   const node=route.id?store.get(route.id):null;
   const locked=lockFor(route.id);
@@ -288,9 +336,11 @@ function heading(){
   // Path bar of a folder: an up arrow, then the path with chevrons; the last crumb is the folder itself.
   const crumbs=$('#breadcrumbs');
   const up=el('button',{type:'button',class:'icon-button crumb-back','aria-label':t('Назад'),title:t('Назад'),onClick:()=>go(node?.parentId??null)},icon('arrow-left'));
-  const root=action(t('Моя доска'),()=>go(),'crumb');root.dataset.dest='';
+  // Inside an extra board the path starts at that board.
+  const space=node?store.spaceOf(node.id):null,spaceNode=space?store.get(space):null;
+  const root=action(spaceNode?spaceNode.title:t('Моя доска'),()=>go(space),'crumb');root.dataset.dest=space||'';
   crumbs.replaceChildren(up,root);
-  if(node&&!locked&&route.kind==='board')for(const ancestor of store.ancestors(node.id)){
+  if(node&&!locked&&route.kind==='board')for(const ancestor of store.ancestors(node.id)){if(ancestor.id===space)continue;
     const crumb=action(ancestor.title,()=>go(ancestor.id),'crumb');if(ancestor.id!==node.id)crumb.dataset.dest=ancestor.id;else crumb.setAttribute('aria-current','page');
     crumbs.append(el('span',{class:'crumb-sep','aria-hidden':'true'},icon('chevron-right')),crumb);
   }
@@ -426,7 +476,7 @@ function navigate(){
   disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();const previous=arrived?route:null;arrived=true;route=parseRoute();selected=null;
   if(route.kind==='board')cameFrom=null;else if(previous?.kind==='board')cameFrom={id:previous.id};
   const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState(null,'','#/board');route={kind:'board',id:null};}
-  const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id;$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
+  const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id||isSpace(node);$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
   if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
   if(revealAfterNavigate){const id=revealAfterNavigate;revealAfterNavigate=null;if(!detail)requestAnimationFrame(()=>requestAnimationFrame(()=>showCard(id)));}
@@ -625,7 +675,7 @@ function revealCard(id){
 }
 function viewInsets(){
   const area=board.getBoundingClientRect(),h=board.clientHeight,dock=$('.workspace-dock').getBoundingClientRect(),low=dock.top>area.top+h/2;
-  const crumbs=$('#breadcrumbs').hidden?0:$('#breadcrumbs').getBoundingClientRect().bottom-area.top;
+  const top=['#breadcrumbs','#board-tabs'].map(id=>$(id)).find(item=>!item.hidden),crumbs=top?top.getBoundingClientRect().bottom-area.top:0;
   return {top:Math.min(Math.max(low?0:dock.bottom-area.top,crumbs,0),h/3),bottom:low?Math.min(Math.max(area.bottom-dock.top,0),h/3):0};
 }
 function showCard(id){
@@ -884,6 +934,7 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
   // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y puts it back. Keys by code, so they work in any keyboard layout.
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&route.kind==='board'&&(event.code==='KeyZ'||event.code==='KeyY')){event.preventDefault();const back=event.code==='KeyY'||event.shiftKey;attempt(()=>{if(back?store.redo():store.undo())status(t(back?'Изменение возвращено.':'Последнее изменение отменено.'));});return;}
+  if(event.altKey&&!event.ctrlKey&&!event.metaKey&&/^Digit[1-9]$/.test(event.code)){const boards=[null,...store.spaces().filter(space=>!lockFor(space.id)).map(space=>space.id)],target=boards[Number(event.code.slice(5))-1];if(target!==undefined&&boards.length>1){event.preventDefault();go(target);return;}}
   // N adds a widget, F shows the whole board (the buttons name these keys in their tooltips).
   if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&route.kind==='board'&&!event.target.closest('[contenteditable]')){
     if(event.code==='KeyN'){event.preventDefault();$('#add-widget').click();return;}

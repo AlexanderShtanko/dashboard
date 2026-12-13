@@ -873,4 +873,13 @@ export const EL = {
   'Information': 'Πληροφορίες',
   'Sites and folders': 'Ιστότοποι και φάκελοι',
   'Focus timer': 'Χρονόμετρο εστίασης',
+  // ── 0.40.0: extra boards ──
+  'Board name': 'Όνομα πίνακα',
+  'New board': 'Νέος πίνακας',
+  'For example, Work': 'Για παράδειγμα, Εργασία',
+  'Create': 'Δημιουργία',
+  'Delete board': 'Διαγραφή πίνακα',
+  'Delete the board “{title}”?': 'Διαγραφή του πίνακα «{title}»;',
+  'Its cards go with it: {n}. You can undo this.': 'Θα διαγραφούν και οι κάρτες του: {n}. Μπορείτε να το αναιρέσετε.',
+  'The board is empty.': 'Ο πίνακας είναι άδειος.',
 };
