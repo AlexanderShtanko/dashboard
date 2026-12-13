@@ -2360,3 +2360,57 @@ html[data-theme][data-bg=photo] body{background:none;}
 .photo-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
 .photo-row .photo-swatch{background-size:cover;background-position:center;}
 .photo-row .text-button{padding:6px 4px;}
+/* ── 0.36.0: first-start templates, exchange rates, RSS ── */
+.onboarding{width:min(720px,calc(100vw - 32px));}
+.onboarding-langs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;}
+.onboarding-langs[hidden]{display:none;}
+.onboarding-langs button{padding:6px 14px;border-radius:999px;border:1px solid var(--outline-variant,#dadce0);background:transparent;color:inherit;font:500 13px/1.2 var(--font);}
+.onboarding-langs button[aria-pressed="true"]{background:var(--primary,#0b57d0);border-color:transparent;color:var(--on-primary,#fff);}
+.onboarding-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));}
+.onboarding-item p{margin:0;}
+.currency-card,.rss-card{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0;overflow:hidden;}
+.currency-base{font-size:12px;}
+.currency-list{list-style:none;margin:0;padding:0;display:grid;gap:2px;min-height:0;overflow:auto;}
+.currency-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:baseline;gap:4px 10px;padding:4px 2px;border-bottom:1px solid var(--outline-variant,#0000001a);}
+.currency-row:last-child{border-bottom:0;}
+.currency-code{font-weight:600;letter-spacing:.3px;}
+.currency-name{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.currency-rate{font-variant-numeric:tabular-nums;font-weight:500;text-align:end;}
+.currency-change{font-size:12px;font-variant-numeric:tabular-nums;min-width:4.5em;text-align:end;color:var(--on-surface-variant,#5f6368);}
+.currency-change.up{color:#188038;}
+.currency-change.down{color:#c5221f;}
+:root[data-theme="dark"] .currency-change.up,html.dark .currency-change.up{color:#81c995;}
+:root[data-theme="dark"] .currency-change.down,html.dark .currency-change.down{color:#f28b82;}
+.currency-note,.rss-note{font-size:12px;margin:auto 0 0;}
+.currency-layout{display:grid;gap:18px;max-width:640px;}
+.currency-converter,.currency-rates{display:grid;gap:10px;}
+.currency-converter h2,.currency-rates h2,.rss-feeds h2,.rss-items h2{margin:0;font-size:18px;}
+.currency-convert-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.currency-convert-row input{width:9em;}
+.currency-convert-row select,.currency-base-pick select,.currency-rates>select{max-width:100%;min-height:40px;border-radius:10px;}
+.currency-result{font-size:28px;font-weight:500;font-variant-numeric:tabular-nums;}
+.currency-rates-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;}
+.currency-base-pick{display:flex;align-items:center;gap:8px;font-size:13px;}
+.currency-list-screen .currency-row{grid-template-columns:4em minmax(0,1fr) auto auto auto;padding:8px 2px;}
+.currency-row-actions{display:flex;gap:2px;}
+.currency-row-actions .icon-button{width:32px;height:32px;}
+.currency-row-actions svg{width:18px;height:18px;}
+.rss-allow{align-self:flex-start;}
+.rss-list{list-style:none;margin:0;padding:0;display:grid;gap:1px;min-height:0;overflow:auto;}
+.rss-item{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:10px;color:inherit;text-decoration:none;min-width:0;}
+a.rss-item:hover{background:var(--state-hover,#1f1f1f14);}
+.rss-title{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.rss-meta{font-size:11px;}
+.rss-summary{font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.rss-list-screen .rss-item{padding:10px 12px;gap:4px;}
+.rss-layout{display:grid;gap:14px;max-width:680px;}
+.rss-add .button{flex:none;min-height:36px;}
+.rss-form-status{margin:-6px 0 0;font-size:13px;min-height:1em;}
+.rss-feeds,.rss-items{display:grid;gap:10px;}
+.rss-feed-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;}
+.rss-feed{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:var(--surface-2,#0000000a);}
+.rss-feed>svg{width:18px;height:18px;flex:none;color:var(--primary,#0b57d0);}
+.rss-feed-name{display:flex;flex-direction:column;min-width:0;flex:1;}
+.rss-feed-name strong,.rss-feed-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rss-ideas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;}
+.rss-items-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
