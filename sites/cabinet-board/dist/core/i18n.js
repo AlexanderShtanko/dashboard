@@ -63,10 +63,10 @@ export function onLangChange(listener) { listeners.add(listener); return () => l
 
 const fill = (text, vars) => vars ? text.replace(/\{(\w+)\}/g, (all, key) => key in vars ? String(vars[key]) : all) : text;
 /** The text in the current language; a string with no translation stays as it is (or English, for the dictionaries built on it). */
-function translate(text) {
-  if (current === 'ru') return text;
+function translate(text, lang = current) {
+  if (lang === 'ru') return text;
   const en = Object.hasOwn(EN, text) ? EN[text] : text;
-  const dict = DICTS[current];
+  const dict = DICTS[lang];
   if (!dict) return en;
   if (Object.hasOwn(dict, text)) return dict[text];
   return Object.hasOwn(dict, en) ? dict[en] : en;
@@ -75,6 +75,37 @@ export function t(text, vars) {
   return fill(translate(text), vars);
 }
 export const tk = text => text;
+
+// Default texts a board was made with (template titles, seed tasks and notes) follow a language switch; anything
+// the person wrote stays as it is. A text counts as a default when it is exactly a string of the interface in the
+// old language.
+const reverse = {};
+function reverseOf(lang) {
+  if (reverse[lang]) return reverse[lang];
+  const map = new Map();
+  for (const key of Object.keys(EN)) { const text = translate(key, lang); if (!map.has(text)) map.set(text, key); }
+  return reverse[lang] = map;
+}
+/** The same text in another language when it is one of the interface's own strings in `from`; otherwise unchanged. */
+export function retranslate(text, from, to) {
+  if (typeof text !== 'string' || !text || from === to || !isLang(from) || !isLang(to)) return text;
+  const key = reverseOf(from).get(text);
+  return key === undefined ? text : translate(key, to);
+}
+const TEXT_FIELDS = new Set(['title', 'text', 'body', 'task', 'description']);
+function retranslateData(value, from, to) {
+  if (Array.isArray(value)) { value.forEach(item => retranslateData(item, from, to)); return; }
+  if (!value || typeof value !== 'object') return;
+  for (const [field, inner] of Object.entries(value)) {
+    if (typeof inner === 'string') { if (TEXT_FIELDS.has(field)) value[field] = retranslate(inner, from, to); }
+    else retranslateData(inner, from, to);
+  }
+}
+/** Rewrites the default texts of board nodes (in place) from one language into another. */
+export function retranslateNodes(nodes, from, to) {
+  if (from === to || !isLang(from) || !isLang(to)) return;
+  for (const node of nodes) { node.title = retranslate(node.title, from, to); retranslateData(node.data, from, to); }
+}
 
 const rules = {};
 const rulesOf = lang => rules[lang] ??= new Intl.PluralRules(lang);

@@ -115,6 +115,7 @@ export const EN = {
   'Браузер не разрешил полноэкранный режим. Открой доску в отдельном браузере или используй F11.': 'The browser did not allow full screen. Open the board in a separate browser or press F11.',
   'Масштаб — число от {min} до {max} %.': 'Zoom is a number from {min} to {max} %.',
   'Последнее изменение отменено.': 'Last change undone.',
+  'Изменение возвращено.': 'Change redone.',
   'Копия доски экспортирована.': 'Board copy exported.',
   'Подтвердить экспорт': 'Confirm export',
   'Файл слишком большой. Максимум — 5 МБ.': 'The file is too big. The maximum is 5 MB.',

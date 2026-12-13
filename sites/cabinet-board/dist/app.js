@@ -453,7 +453,11 @@ function paintBackground(){
 }
 // Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
 $('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
-function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));}
+function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
+// Keyboard shortcuts are named only in the tooltips of their buttons.
+const mod=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘':'Ctrl+';
+function paintShortcuts(){for(const [id,label,keys,aria] of [['add-widget','Добавить','N','N'],['fit','Показать всё','F','F'],['quick-search','Найти',mod+'K','Control+K /'],['undo','Отменить последнее изменение',mod+'Z','Control+Z']]){const button=$('#'+id);if(!button)continue;button.title=`${t(label)} (${keys})`;button.setAttribute('aria-keyshortcuts',aria);}}
+paintShortcuts();
 /** Switches the page to the board's language. True when it changed: then everything drawn is drawn again. */
 function applyLang(){
   const changed=setLang(langOf(store.savedSnapshot,store.state.lang));paintLang();if(!changed)return false;
@@ -862,7 +866,13 @@ document.addEventListener('keydown',event=>{
   if(event.code==='Space'&&route.kind==='board'&&!list&&!event.target.closest('button,a')){event.preventDefault();space=true;paintCamera();}
   if(event.key==='Escape'&&route.kind==='widget'){event.preventDefault();$('#back').click();return;}
   if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&route.kind==='board'){event.preventDefault();store.undo();}
+  // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y puts it back. Keys by code, so they work in any keyboard layout.
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&route.kind==='board'&&(event.code==='KeyZ'||event.code==='KeyY')){event.preventDefault();const back=event.code==='KeyY'||event.shiftKey;attempt(()=>{if(back?store.redo():store.undo())status(t(back?'Изменение возвращено.':'Последнее изменение отменено.'));});return;}
+  // N adds a widget, F shows the whole board (the buttons name these keys in their tooltips).
+  if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&route.kind==='board'&&!event.target.closest('[contenteditable]')){
+    if(event.code==='KeyN'){event.preventDefault();$('#add-widget').click();return;}
+    if(event.code==='KeyF'&&!list&&store.children(currentParent).length){event.preventDefault();fit();return;}
+  }
   const frame=event.target.closest('.widget');if(list||!frame||editingId!==frame.dataset.id||!event.key.startsWith('Arrow'))return;event.preventDefault();const node=store.get(frame.dataset.id),step=event.shiftKey?10:1,dx=event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0,dy=event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0;selected=node.id;const cls=event.target.className;const patch=event.target.dataset.rotate!==undefined?{rotation:normalizeAngle(node.layout.rotation+(dx||-dy))}:event.target.dataset.corner?{w:clamp(node.layout.w+dx,registry.get(node.type)?.minSize.w||220,1600),h:clamp(node.layout.h+dy,registry.get(node.type)?.minSize.h||170,1600)}:{x:node.layout.x+dx,y:node.layout.y+dy};attempt(()=>store.update(node.id,{layout:patch}));const matching=frameOf(node.id);matching?.querySelector(cls.includes('rotate-handle')?'.rotate-handle':cls.includes('resize-handle')?'.resize-handle':'[data-drag]')?.focus({preventScroll:true});
 });
 document.addEventListener('keyup',event=>{if(event.code==='Space'){space=false;paintCamera();}});window.addEventListener('blur',()=>{touches.clear();endPinch();pendingMouseDrag=null;hold.cancel();space=false;if(drag)endDrag({pointerId:drag.pointer},true);paintCamera();});

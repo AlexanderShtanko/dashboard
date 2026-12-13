@@ -117,6 +117,7 @@ export const DE = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'Der Browser hat das Vollbild nicht erlaubt. Öffne das Board in einem anderen Browser oder drücke F11.',
   'Zoom is a number from {min} to {max} %.': 'Der Zoom ist eine Zahl von {min} bis {max} %.',
   'Last change undone.': 'Letzte Änderung rückgängig gemacht.',
+  'Change redone.': 'Änderung wiederhergestellt.',
   'Board copy exported.': 'Board-Kopie exportiert.',
   'Confirm export': 'Export bestätigen',
   'The file is too big. The maximum is 5 MB.': 'Die Datei ist zu groß. Maximal 5 MB.',

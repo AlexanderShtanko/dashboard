@@ -118,6 +118,7 @@ export const HE = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'הדפדפן לא איפשר מסך מלא. אפשר לפתוח את הלוח בדפדפן אחר או ללחוץ F11.',
   'Zoom is a number from {min} to {max} %.': 'הזום הוא מספר בין {min} ל-{max} %.',
   'Last change undone.': 'השינוי האחרון בוטל.',
+  'Change redone.': 'השינוי שוחזר.',
   'Board copy exported.': 'עותק הלוח יוצא.',
   'Confirm export': 'אישור הייצוא',
   'The file is too big. The maximum is 5 MB.': 'הקובץ גדול מדי. המקסימום הוא 5 MB.',

@@ -117,6 +117,7 @@ export const FR = {
   'The browser did not allow full screen. Open the board in a separate browser or press F11.': 'Le navigateur a refusé le plein écran. Ouvre le tableau dans un autre navigateur ou appuie sur F11.',
   'Zoom is a number from {min} to {max} %.': 'Le zoom est un nombre de {min} à {max} %.',
   'Last change undone.': 'Dernière modification annulée.',
+  'Change redone.': 'Modification rétablie.',
   'Board copy exported.': 'Copie du tableau exportée.',
   'Confirm export': 'Confirmer l’export',
   'The file is too big. The maximum is 5 MB.': 'Le fichier est trop volumineux. Maximum : 5 Mo.',

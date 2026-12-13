@@ -1,5 +1,5 @@
 import {isColorKey} from './colors.js';
-import {t,isLang} from './i18n.js';
+import {t,isLang,getLang,browserLang,retranslateNodes} from './i18n.js';
 const KEY='cabinet-board:workspace:v1';
 // Light / dark theme saved with the board, so it follows sync; nothing saved means "as in the system".
 export const isThemeMode=value=>value==='light'||value==='dark';
@@ -28,7 +28,7 @@ export function validateWorkspace(input,registry,{own=false}={}){
 }
 export class BoardStore {
   constructor(registry,seed,storage=globalThis.localStorage){
-    this.registry=registry;this.storage=storage;this.listeners=new Set();this.history=[];this.error='';this.readOnly=false;
+    this.registry=registry;this.storage=storage;this.listeners=new Set();this.history=[];this.future=[];this.error='';this.readOnly=false;
     this.state=validateWorkspace(seed,registry);
     try {
       this.savedSnapshot=storage?.getItem(KEY);
@@ -70,7 +70,7 @@ export class BoardStore {
     const valid=validateWorkspace(draft,this.registry,{own:true});let json=JSON.stringify(valid);
     if(json===beforeJson)return;
     if(!this.savedSnapshot&&valid.lang===undefined&&isLang(this.firstLang)){before={...before,lang:this.firstLang};valid.lang=this.firstLang;json=JSON.stringify(valid);}
-    this.history.push(before);if(this.history.length>40)this.history.shift();
+    this.history.push(before);if(this.history.length>40)this.history.shift();this.future=[];
     this.state=valid;this.#json=json;this.#jsonOf=valid;this.persist();this.emit();
   }
   add(type,parentId=null,position){const def=this.registry.get(type);if(!def)throw new Error(t('Неизвестный тип виджета'));if(parentId!==null&&this.get(parentId)?.type!=='folder')throw new Error(t('Папка не найдена'));const id=crypto.randomUUID(),count=this.children(parentId).length;this.commit(draft=>draft.nodes.push({id,type,version:def.version,title:t(def.title),parentId,data:def.createData(),layout:{x:position?.x??190+(count%3)*340,y:position?.y??170+Math.floor(count/3)*310,w:def.size.w,h:def.size.h,rotation:0}}));return id;}
@@ -83,7 +83,7 @@ export class BoardStore {
     setFlag(node);this.#forgetJson();
     this.persist();
     if(this.error){if(before===undefined)delete node.pinProtected;else node.pinProtected=before;this.#forgetJson();this.emit();throw new Error(this.error);}
-    for(const previous of this.history){
+    for(const previous of [...this.history,...this.future]){
       const entry=previous.nodes.find(item=>item.id===id);
       if(entry)setFlag(entry);
     }
@@ -96,17 +96,19 @@ export class BoardStore {
   /** Theme: 'light' | 'dark', or anything else for "as in the system". */
   setTheme(mode){this.commit(draft=>{if(isThemeMode(mode))draft.theme=mode;else delete draft.theme;});}
   /** Interface language: 'en' | 'ru'; anything else means the browser language. */
-  setLang(lang){this.commit(draft=>{if(isLang(lang))draft.lang=lang;else delete draft.lang;});}
+  setLang(lang){const from=getLang();this.commit(draft=>{if(isLang(lang))draft.lang=lang;else delete draft.lang;retranslateNodes(draft.nodes,from,isLang(lang)?lang:browserLang());});}
   move(id,parentId,position){if(!this.canMove(id,parentId))throw new Error(t('Нельзя переместить папку внутрь самой себя.'));if(this.get(id).parentId===parentId)return;const count=this.children(parentId).length;this.commit(draft=>{const i=draft.nodes.findIndex(n=>n.id===id),n=draft.nodes[i];n.parentId=parentId;n.layout.x=position?.x??190+(count%3)*340;n.layout.y=position?.y??170+Math.floor(count/3)*310;draft.nodes.push(...draft.nodes.splice(i,1));});}
   remove(id){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;draft.nodes.filter(child=>child.parentId===id).forEach((child,i)=>{child.parentId=n.parentId;if(n.pinProtected)child.pinProtected=true;child.layout.x=n.layout.x+35*(i+1);child.layout.y=n.layout.y+35*(i+1);});draft.nodes=draft.nodes.filter(n=>n.id!==id);});}
   duplicate(id){const original=this.get(id);if(!original)return;const descendants=this.state.nodes.filter(node=>this.ancestors(node.id).some(n=>n.id===id));const map=new Map(descendants.map(node=>[node.id,crypto.randomUUID()]));this.commit(draft=>{for(const node of descendants){const n=clone(node);n.id=map.get(node.id);n.parentId=node.id===id?node.parentId:map.get(node.parentId);if(node.id===id){n.title=(n.title+t(' — копия')).slice(0,160);n.layout.x+=35;n.layout.y+=35;}draft.nodes.push(n);}});return map.get(id);}
   front(id){this.commit(draft=>{const i=draft.nodes.findIndex(n=>n.id===id);if(i>=0)draft.nodes.push(...draft.nodes.splice(i,1));});}
   /** Moves a card one step among its siblings: the order in the list view and the stacking on the canvas. */
   shift(id,step){this.commit(draft=>{const node=draft.nodes.find(n=>n.id===id);if(!node)return;const siblings=draft.nodes.filter(n=>n.parentId===node.parentId),other=siblings[siblings.indexOf(node)+Math.sign(step)];if(!other)return;const a=draft.nodes.indexOf(node),b=draft.nodes.indexOf(other);draft.nodes[a]=other;draft.nodes[b]=node;});}
-  undo(){if(!this.history.length)return;this.state=this.history.pop();this.persist();this.emit();}
-  import(input){const next=validateWorkspace(input,this.registry);this.history.push(clone(this.state));this.state=next;this.readOnly=false;this.persist();this.emit();}
+  undo(){if(!this.history.length)return false;this.future.push(this.state);this.state=this.history.pop();this.persist();this.emit();return true;}
+  /** Puts back what undo took away; any new change forgets it. */
+  redo(){if(!this.future?.length)return false;this.history.push(this.state);this.state=this.future.pop();this.persist();this.emit();return true;}
+  import(input){const next=validateWorkspace(input,this.registry);this.history.push(clone(this.state));this.future=[];this.state=next;this.readOnly=false;this.persist();this.emit();}
   /** Takes a board saved by another tab or another computer. Undo history is cleared: it belongs to the old board. */
-  adopt(raw){const next=validateWorkspace(JSON.parse(raw),this.registry);this.state=next;this.savedSnapshot=raw;this.readOnly=false;this.history=[];this.error='';this.emit();}
+  adopt(raw){const next=validateWorkspace(JSON.parse(raw),this.registry);this.state=next;this.savedSnapshot=raw;this.readOnly=false;this.history=[];this.future=[];this.error='';this.emit();}
   export(){return JSON.stringify(this.state,null,2);}
 }
 export {KEY};
