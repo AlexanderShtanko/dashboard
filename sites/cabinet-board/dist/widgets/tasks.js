@@ -1,8 +1,20 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
-import {addRow,moreButton,contextMenu,sortable,coarsePointer} from '../core/ui.js';
-import {MAX_TASKS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen} from './tasks-data.js';
-import {t,tk} from '../core/i18n.js';
+import {addRow,moreButton,contextMenu,sortable,coarsePointer,openDialog,field} from '../core/ui.js';
+import {MAX_TASKS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen,validDue,withDue,dueState,localDayKey} from './tasks-data.js';
+import {t,tk,formatter} from '../core/i18n.js';
+import {askReminderPermission} from '../core/reminders.js';
+
+const dayFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short'}));
+const yearFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'}));
+/** «Сегодня», «Завтра, 14:00», «Пт, 18 дек.» — the due label of a task. */
+export function dueLabel(item,now=new Date()){
+  const state=dueState(item,now);if(!state)return '';
+  const [y,m,d]=item.due.split('-').map(Number),date=new Date(y,m-1,d);
+  const today=localDayKey(now),yesterday=localDayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
+  const day=item.due===today?t('Сегодня'):state==='tomorrow'?t('Завтра'):item.due===yesterday?t('Вчера'):y===now.getFullYear()?dayFormat().format(date):yearFormat().format(date);
+  return item.time?day+', '+item.time:day;
+}
 
 // A checklist in the spirit of Google Tasks: add right on the card, click a task to edit,
 // ⋯ or right click for the menu, drag to reorder, completed tasks fold away.
@@ -36,11 +48,30 @@ function checklist(ctx,{screen=false}={}){
       {label:t('Изменить'),icon:'edit',run:()=>startEdit(item.id)},
       !item.done&&(screen||coarsePointer())&&openIndex>0?{label:t('Выше'),icon:'arrow-up',run:()=>save(moveOpen(items(),openIndex,openIndex-1))}:null,
       !item.done&&(screen||coarsePointer())&&openIndex<count-1?{label:t('Ниже'),icon:'arrow-down',run:()=>save(moveOpen(items(),openIndex,openIndex+1))}:null,
+      {label:item.due?t('Изменить срок'):t('Срок и напоминание'),icon:'calendar',run:()=>dueDialog(item)},
       {label:item.done?t('Вернуть в список'):t('Выполнено'),icon:item.done?'reset':'check',run:()=>toggle(item,!item.done)},
       {label:t('Удалить'),icon:'trash',danger:true,run:()=>remove(item)},
     ]};
   }
   function startEdit(id){editing=id;render();}
+  // Due date and, optionally, a time: at that time a reminder pops up (it needs the browser's permission once).
+  function dueDialog(item){
+    const date=el('input',{type:'date',value:item.due||'',required:true});
+    const time=el('input',{type:'time',value:item.time||''});
+    const quick=(label,offset)=>el('button',{type:'button',class:'chip-button',onClick:()=>{const d=new Date();d.setDate(d.getDate()+offset);date.value=localDayKey(d);}},label);
+    openDialog({title:t('Срок и напоминание'),
+      body:[el('p',{class:'due-dialog-task'},item.text),
+        el('div',{class:'due-quick'},quick(t('Сегодня'),0),quick(t('Завтра'),1),quick(t('Через неделю'),7)),
+        field(t('Дата'),date),field(t('Время напоминания'),time,t('Без времени — только срок, без напоминания.'))],
+      submitLabel:t('Сохранить'),
+      remove:item.due?{label:t('Убрать срок'),run:()=>save(patchDue(item,'',''))}:null,
+      onSubmit:()=>{
+        if(!date.value)return t('Выберите дату.');
+        if(time.value)askReminderPermission().then(granted=>{if(!granted)ctx.feedback?.(t('Браузер не разрешил уведомления: напоминание не появится.'));});
+        save(patchDue(item,date.value,time.value));
+      }});
+  }
+  const patchDue=(item,due,time)=>items().map(entry=>entry.id===item.id?withDue(entry,due,time):entry);
 
   function row(item,openIndex){
     const check=el('input',{type:'checkbox',class:'task-check',checked:item.done,'aria-label':t(item.done?'Снять отметку: {text}':'Выполнено: {text}',{text:item.text}),
@@ -69,7 +100,12 @@ function checklist(ctx,{screen=false}={}){
     const text=el('button',{type:'button',class:'task-text',onClick:()=>startEdit(item.id)},item.text);
     const more=moreButton(t('Действия с задачей: {text}',{text:item.text}),()=>menu(item,openIndex));
     contextMenu(li,more,()=>menu(item,openIndex));
-    li.append(text,more);
+    const state=dueState(item);
+    if(state){
+      const chip=el('button',{type:'button',class:'task-due is-'+state,'data-no-card-drag':true,title:t('Срок и напоминание'),onClick:()=>dueDialog(item)},
+        item.time?icon('bell'):null,dueLabel(item));
+      li.append(el('span',{class:'task-main'},text,chip),more);
+    }else li.append(text,more);
     return li;
   }
 
@@ -104,7 +140,7 @@ function checklist(ctx,{screen=false}={}){
 
 export const tasks={type:'tasks',version:1,title:tk('Задачи'),description:tk('Список дел как в Google Задачах.'),icon:'tasks',tone:'white',size:{w:330,h:300},minSize:{w:250,h:240},
   createData:()=>({items:[]}),
-  validate:d=>Array.isArray(d.items)&&d.items.length<=MAX_TASKS&&new Set(d.items.map(t=>t.id)).size===d.items.length&&d.items.every(t=>typeof t.id==='string'&&typeof t.text==='string'&&t.text.length<=MAX_TASK_LENGTH&&typeof t.done==='boolean'),
+  validate:d=>Array.isArray(d.items)&&d.items.length<=MAX_TASKS&&new Set(d.items.map(t=>t.id)).size===d.items.length&&d.items.every(t=>typeof t.id==='string'&&typeof t.text==='string'&&t.text.length<=MAX_TASK_LENGTH&&typeof t.done==='boolean'&&validDue(t)),
   renderCard:ctx=>checklist(ctx),
   renderScreen(ctx){
     const view=checklist(ctx,{screen:true});

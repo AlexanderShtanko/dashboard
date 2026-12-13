@@ -1,6 +1,6 @@
 import {registry} from './widgets/index.js';
 import {BoardStore,KEY} from './core/store.js';
-import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
+import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
@@ -9,6 +9,9 @@ import {createHoldGesture} from './core/hold-gesture.js';
 import {icon} from './core/icons.js';
 import {PIN_KEY,createPinDialog} from './core/pin.js';
 import {openStorage} from './core/storage.js';
+import {BACKUP_KEY,DAY,HOUR,backup,parseBackups} from './core/backups.js';
+import {pageReminders} from './core/reminders.js';
+import {PHOTO_KEY,isPhoto,preparePhoto} from './core/photo.js';
 import {SYNC_STATUS_KEY} from './core/sync.js';
 import {openDialog,field,coarsePointer} from './core/ui.js';
 import {CAMERA_KEY,createCameraMemory} from './core/camera.js';
@@ -23,7 +26,7 @@ import {createStars} from './core/stars.js';
 import {t,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
-const storage=await openStorage([KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
+const storage=await openStorage([KEY,BACKUP_KEY,PHOTO_KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
 const cameras=createCameraMemory(storage);
 const snow=createSnow(); // The live snow background; idle unless the board's background is 'snow'.
 const rain=createRain(); // Rain drops on glass; idle unless the background is 'rain'.
@@ -38,7 +41,10 @@ const langOf=(raw,saved)=>raw===null||raw===undefined?browserLang():saved??'ru';
 setLang((()=>{const raw=storage.getItem(KEY);try{return langOf(raw,JSON.parse(raw||'null')?.lang);}catch{return 'ru';}})());
 localizeDom();
 const store=new BoardStore(registry,makeSeed(),storage);
-store.firstLang=getLang(); // Written into the board with its first save, so a new board keeps the language it started in.
+store.firstLang=getLang();
+// A copy of the board once a day when it is opened (the extension's service worker also keeps one an hour while it changes).
+if(!store.readOnly&&store.savedSnapshot)try{backup(storage,store.savedSnapshot,{reason:'daily',gap:DAY});}catch{}
+const backupNow=reason=>{try{if(store.savedSnapshot&&!store.readOnly)backup(storage,store.savedSnapshot,{reason});}catch{}}; // Written into the board with its first save, so a new board keeps the language it started in.
 storage.onWriteError=message=>{store.error=t('Не сохранено: {message}',{message});saved();};
 const board=$('#board'),world=$('#world');
 world.addEventListener('animationend',event=>{
@@ -114,7 +120,7 @@ function beginEditing(id,{showInspector=true}={}){
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
 for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
 for(const [id,name] of Object.entries({'board-menu':'menu',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
-for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
+for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload',backups:'history'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(!store.get(id)||lockFor(id))return;
@@ -252,7 +258,11 @@ function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
   children:id=>store.children(id).map(child=>lockFor(child.id)?{id:child.id,type:null,title:lockedTitle(),locked:true}:child),
   open:()=>openNode(node.id),openChild:id=>{if(lockFor(id))unlockCard(id);else openNode(id);},moveChildOut:id=>moveOut(id),dropChild,
   update:(data,options={})=>attempt(()=>{quietUpdate=options.render===false;quietId=node.id;try{store.update(node.id,{data});}finally{quietUpdate=false;}if(!store.error&&!options.silent)status(QUIET_SAVE);}),
-  feedback:status};}
+  feedback:status,
+  // The rest of the board, for cards that show what other cards hold (the calendar shows due tasks).
+  // Cards closed with a PIN are left out. watchBoard(listener) returns a stop function.
+  board:()=>store.state.nodes.filter(entry=>!lockFor(entry.id)),watchBoard:listener=>store.subscribe(listener),
+  openCard:id=>{if(lockFor(id))unlockCard(id);else openNode(id);}};}
 function sidebar(){
   const navigation=$('#navigation');
   const row=(glyph,label,run,cls='')=>el('button',{type:'button',class:'nav-button '+cls,onClick:run},el('span',{class:'menu-item-icon','aria-hidden':'true'},icon(glyph)),el('span',{},label));
@@ -413,14 +423,19 @@ function navigate(){
 // only to paint the first frame in the right colours before the board is loaded.
 function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet: the device choice stands.
   const mode=store.state.theme||'auto',theme=window.cabinetTheme;if(theme&&theme.mode!==mode)theme.set(mode);}
+let paintedPhoto=null;
 function paintBackground(){
   applyBoardTheme();
   const key=boardBackground(store.state.background);
-  document.documentElement.dataset.bg=key;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');
+  // Your own photo lives on this device only: without it here, the default background is shown.
+  const photo=key==='photo'?storage.getItem(PHOTO_KEY):null,shown=key==='photo'&&!isPhoto(photo)?DEFAULT_BACKGROUND:key;
+  if(key==='photo'&&isPhoto(photo)&&paintedPhoto!==photo){document.documentElement.style.setProperty('--photo',`url("${photo}")`);paintedPhoto=photo;}
+  if(key!=='photo'&&paintedPhoto){document.documentElement.style.removeProperty('--photo');paintedPhoto=null;}
+  document.documentElement.dataset.bg=shown;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');
   const theme=window.cabinetTheme;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[key]);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[shown]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
-  all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
+  all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch,#bg-photo .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
 // Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
 $('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
@@ -437,7 +452,33 @@ $('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(bgSwatch));
 $('#bg-ornaments').replaceChildren(...BOARD_ORNAMENTS.map(bgSwatch));
 $('#bg-doodles').replaceChildren(...BOARD_DOODLES.map(bgSwatch));
 $('#bg-live').replaceChildren(...BOARD_LIVE.map(bgSwatch));
+buildPhotoRow();
 }
+// Menu → View → Your own photo: choose a picture (kept on this device), replace it or take it away.
+function buildPhotoRow(){
+  const photo=storage.getItem(PHOTO_KEY),has=isPhoto(photo);
+  const pick=()=>$('#photo-file').click();
+  const parts=[];
+  if(has){
+    const swatch=bgSwatch(['photo','Своё фото']);swatch.classList.add('photo-swatch');swatch.style.backgroundImage=`url("${photo}")`;
+    parts.push(swatch,el('button',{type:'button',class:'text-button',onClick:pick},t('Заменить')),
+      el('button',{type:'button',class:'text-button',onClick:()=>{
+        try{storage.removeItem(PHOTO_KEY);}catch{}
+        if(store.state.background==='photo')attempt(()=>store.setBackground(''));
+        buildPhotoRow();paintBackground();
+      }},t('Убрать')));
+  }else parts.push(el('button',{type:'button',class:'button photo-pick',onClick:pick},t('Выбрать фото…')));
+  $('#bg-photo').replaceChildren(...parts);
+}
+$('#photo-file').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';if(!file)return;
+  let url;
+  try{url=await preparePhoto(file);}catch(error){status(error.message==='size'?t('Фото слишком большое.'):t('Не удалось открыть это изображение.'));return;}
+  try{storage.setItem(PHOTO_KEY,url);}catch{status(t('Не хватило места в браузере для этого фото.'));return;}
+  buildPhotoRow();
+  if(store.state.background==='photo')paintBackground();else attempt(()=>store.setBackground('photo'));
+  status(t('Фото стоит на фоне. Оно хранится только на этом устройстве.'));
+};
 buildSwatches();
 all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
 // Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
@@ -620,7 +661,31 @@ $('#export').onclick=()=>attempt(()=>{
   if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Подтвердить экспорт'),exportBoard);
   else exportBoard();
 });
-$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit();status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
+// Menu → Data → Backups: the copies kept on this device, newest first; one tap puts a copy back (and that can be undone).
+const backupDate=at=>new Intl.DateTimeFormat(document.documentElement.lang||undefined,{weekday:'short',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(at));
+const BACKUP_LABELS={daily:'при открытии',auto:'автоматически',sync:'перед изменением с другого устройства',import:'перед загрузкой из файла',restore:'перед восстановлением'};
+function showBackups(){
+  const holder=$('#backup-list'),list=parseBackups(storage.getItem(BACKUP_KEY));
+  holder.replaceChildren(...(list.length?list.map(entry=>{
+    const button=el('button',{type:'button',class:'destination backup-entry',onClick:()=>restoreBackup(entry)},
+      el('span',{class:'backup-when'},backupDate(entry.at)),
+      el('span',{class:'backup-meta'},cardCount(entry.cards||0)+' · '+t(BACKUP_LABELS[entry.reason]||BACKUP_LABELS.auto)));
+    button.disabled=entry.json===store.savedSnapshot;if(button.disabled)button.title=t('Такая же, как сейчас');
+    return button;
+  }):[el('p',{class:'backups-empty'},t('Копий пока нет. Первая появится после изменений на доске.'))]));
+  $('#board-options').close();$('#backups-dialog').showModal();
+}
+function restoreBackup(entry){
+  let data;try{data=JSON.parse(entry.json);}catch{status(t('Копия повреждена.'));return;}
+  confirm(t('Восстановить копию?'),t('Доска станет такой, как {date}. Текущую доску сохраню отдельной копией.',{date:backupDate(entry.at)}),t('Восстановить'),()=>{
+    if(!attempt(()=>{backupNow('restore');disposeScreen();unlocked.clear();store.import(data);return true;}))return;
+    $('#backups-dialog').close();selected=null;history.replaceState(null,'','#/board');navigate();fit();
+    const mark=store.history.at(-1);
+    status(t('Копия восстановлена.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
+  });
+}
+$('#backups').onclick=()=>{if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Резервные копии'),showBackups);else showBackups();};
+$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{backupNow('import');disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit();status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
 // Two fingers on the board: pinch to zoom and move the field at the same time.
 const touches=new Map();let pinch=null;
 function pinchFrame(){const [a,b]=[touches.get(pinch.a),touches.get(pinch.b)],r=board.getBoundingClientRect();return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};}
@@ -808,6 +873,7 @@ function adoptExternal(){
   try{
     const raw=storage.getItem(KEY);
     if(raw===null||raw===store.savedSnapshot)return;
+    if(storage.kind!=='chrome')try{backup(storage,store.savedSnapshot,{reason:'sync',gap:HOUR});}catch{}
     store.adopt(raw);
     if(route.id&&!store.get(route.id))navigate();
     status(t('Доска обновлена с другого устройства.'));
@@ -815,6 +881,7 @@ function adoptExternal(){
 }
 storage.onExternalChange(event=>{
   if(event.key===SYNC_STATUS_KEY||event.key===DRIVE_STATUS_KEY||event.key===DRIVE_SETTINGS_KEY){saved();return;}
+  if(event.key===PHOTO_KEY){buildPhotoRow();paintBackground();return;}
   if(event.key===PIN_KEY||event.key===null){lockCards();return;}
   if(event.key!==KEY)return;
   const next=protectedIds(event.newValue);
@@ -847,3 +914,5 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
 }
 navigate();
 if(cloudNotice)status(cloudNotice);
+// Task reminders in the web version, while the page is open (the extension rings them from its service worker).
+if(storage.kind!=='chrome'){const replan=pageReminders(()=>store.state.nodes,id=>{if(store.get(id))openNode(id);});store.subscribe(replan);addEventListener('focus',replan);}

@@ -3,6 +3,7 @@ import {icon} from '../core/icons.js';
 import {swallowTap} from '../core/ui.js';
 import {MAX_LINKS,normalizeUrl,hostOf,displayTitle,avatarLetter,avatarColor,moveItem,faviconUrl} from './links-data.js';
 import {t,tk} from '../core/i18n.js';
+import {inExtension as chromeSites,hasPermissions,askPermissions,topSites,TOP_PERMISSIONS} from '../core/chrome-sites.js';
 
 // Shortcuts in the spirit of Chrome's new tab page: round tiles with favicons,
 // a ⋯ menu on hover, a dialog to add or edit, and drag to reorder.
@@ -146,6 +147,22 @@ function shortcuts(ctx,{screen=false}={}){
         el('button',{type:'button',class:'button',onClick:closeDialog},t('Отмена')),done));
     dialog=el('dialog',{class:'modal small link-dialog','aria-label':editing?t('Изменить ярлык'):t('Добавить ярлык')},
       el('h2',{},editing?t('Изменить ярлык'):t('Добавить ярлык')),form);
+    // Adding in the extension: the most visited sites from Chrome as one-tap suggestions.
+    if(!editing&&chromeSites()){
+      const box=el('div',{class:'link-suggestions'});form.insertBefore(box,error.nextSibling);
+      const fill=item=>{title.value=item.title||hostOf(item.url);url.value=item.url;check();done.focus();};
+      const show=async()=>{
+        const taken=new Set(items().map(item=>item.url));
+        const list=(await topSites(16)).filter(item=>!taken.has(item.url)).slice(0,8);
+        if(!list.length){box.remove();return;}
+        box.replaceChildren(el('span',{class:'link-suggestions-title'},t('Часто посещаемые')),
+          el('div',{class:'link-suggestion-chips'},...list.map(item=>el('button',{type:'button',class:'link-suggestion',title:item.url,onClick:()=>fill(item)},tileIcon(item),el('span',{},displayTitle(item))))));
+      };
+      hasPermissions(TOP_PERMISSIONS).then(granted=>{
+        if(granted)show();
+        else box.replaceChildren(el('button',{type:'button',class:'text-button link-suggestions-ask',onClick:async()=>{if(await askPermissions(TOP_PERMISSIONS))show();}},t('Выбрать из часто посещаемых')));
+      });
+    }
     dialog.addEventListener('close',()=>{if(dialog?.open===false)closeDialog();});
     dialog.addEventListener('click',event=>{if(event.target===dialog)closeDialog();});
     document.body.append(dialog);dialog.showModal();check();
