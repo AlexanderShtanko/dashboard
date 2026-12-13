@@ -293,18 +293,28 @@ function backTarget(){
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
 function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
-/** Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held). */
+/**
+ * Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held).
+ * Called on every pointer move, so lines and dots are kept and only moved: a dot is created (and
+ * pops in once) when a new anchor appears, and stays still while the card keeps the same alignment.
+ */
 function paintGuides(guides){
   let layer=world.querySelector('.snap-guides');
   if(!guides.length){layer?.remove();return;}
   if(!layer){layer=el('div',{class:'snap-guides','aria-hidden':'true'});world.append(layer);}
-  const reach=14/camera.z; // the line runs a little past the cards and fades out there
-  layer.replaceChildren(...guides.flatMap(g=>{const line=el('span',{class:'snap-guide snap-'+g.axis}),from=g.from-reach,size=g.to-g.from+2*reach+'px';
-    if(g.axis==='x')Object.assign(line.style,{left:g.at+'px',top:from+'px',height:size});
-    else Object.assign(line.style,{top:g.at+'px',left:from+'px',width:size});
-    const marks=(g.marks||[]).sort((a,b)=>a-b).filter((m,i,list)=>!i||m-list[i-1]>10/camera.z).map(m=>{const dot=el('span',{class:'snap-anchor'});
-      Object.assign(dot.style,g.axis==='x'?{left:g.at+'px',top:m+'px'}:{left:m+'px',top:g.at+'px'});return dot;});
-    return [line,...marks];}));
+  const reach=14/camera.z,old=new Map([...layer.children].map(n=>[n.dataset.key,n])),next=[]; // lines run a little past the cards and fade out there
+  const take=(key,cls)=>{const node=old.get(key)??el('span',{class:cls,'data-key':key});old.delete(key);next.push(node);return node;};
+  for(const g of guides){
+    const at=Math.round(g.at*2)/2,line=take(`l${g.axis}${at}`,'snap-guide snap-'+g.axis),from=g.from-reach+'px',size=g.to-g.from+2*reach+'px';
+    Object.assign(line.style,g.axis==='x'?{left:g.at+'px',top:from,height:size}:{top:g.at+'px',left:from,width:size});
+    (g.marks||[]).slice().sort((p,q)=>p-q).filter((m,i,list)=>!i||m-list[i-1]>10/camera.z).forEach((m,i)=>{
+      // Keyed by order on the line, not position: the moved card's own dots slide with it instead of popping anew.
+      const dot=take(`d${g.axis}${at}:${i}`,'snap-anchor');
+      Object.assign(dot.style,g.axis==='x'?{left:g.at+'px',top:m+'px'}:{left:m+'px',top:g.at+'px'});
+    });
+  }
+  for(const node of old.values())node.remove();
+  next.forEach((node,i)=>{if(layer.children[i]!==node)layer.insertBefore(node,layer.children[i]??null);});
 }
 /** While a card is carried it is only shifted (translate): the page is not laid out again on every pointer move. */
 function paintDrag(){if(drag.kind==='move')drag.frame.style.translate=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;else paintLayout(drag.frame,drag.preview);}
