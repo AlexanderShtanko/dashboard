@@ -858,4 +858,9 @@ export const HE = {
   'You could start with:': 'אפשר להתחיל עם:',
   'Latest': 'הכי חדש',
   'Sites that don’t let other pages read their feed are opened through a public relay.': 'אתרים שלא מאפשרים לדפים אחרים לקרוא את הפיד שלהם נפתחים דרך מתווך ציבורי.',
+  // ── 0.37.0: background and sync on the first start ──
+  'Google Drive is connected. There is no board in it yet: choose one below.': 'Google Drive מחובר. עדיין אין בו לוח: בחרו לוח למטה.',
+  'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome מסנכרן את הלוח בין המחשבים שלכם בעצמו. Google Drive מוסיף את הטלפון ודפדפנים אחרים.',
+  'Live backgrounds': 'רקעים חיים',
+  'Sync': 'סנכרון',
 };

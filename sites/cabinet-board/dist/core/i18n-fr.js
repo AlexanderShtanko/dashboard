@@ -857,4 +857,9 @@ export const FR = {
   'You could start with:': 'Pour commencer :',
   'Latest': 'Nouveautés',
   'Sites that don’t let other pages read their feed are opened through a public relay.': 'Les sites qui empêchent les autres pages de lire leur flux sont ouverts via un relais public.',
+  // ── 0.37.0: background and sync on the first start ──
+  'Google Drive is connected. There is no board in it yet: choose one below.': 'Google Drive est connecté. Il n’y a pas encore de tableau : choisissez-en un ci-dessous.',
+  'Chrome keeps the board in sync between your computers by itself. Google Drive adds your phone and other browsers.': 'Chrome synchronise lui-même le tableau entre vos ordinateurs. Google Drive ajoute votre téléphone et d’autres navigateurs.',
+  'Live backgrounds': 'Fonds animés',
+  'Sync': 'Synchronisation',
 };

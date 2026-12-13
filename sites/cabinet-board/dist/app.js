@@ -36,6 +36,8 @@ const aurora=createAurora(); // Northern lights over pines; idle unless the back
 const stars=createStars(); // A twinkling night sky with shooting stars; idle unless the background is 'stars'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
+// The first-start window (see buildOnboarding): its mode and the background picked in it.
+let onboardingMode=null,onboardingBg=null; // mode: 'first' | 'replace' | null
 // The language is saved with the board; it is read before the board is built, so even the first board speaks it.
 // A board saved before languages existed is Russian; a brand-new one follows the browser.
 const langOf=(raw,saved)=>raw===null||raw===undefined?browserLang():saved??'ru';
@@ -238,7 +240,7 @@ function updateCloudControls(){
 function syncInfo(){if(cloud?.enabled())return cloud.status();if(storage.kind!=='chrome')return null;try{return JSON.parse(storage.getItem(SYNC_STATUS_KEY)||'null');}catch{return null;}}
 let shownSyncProblem='';
 function saved(){
-  updateCloudControls();
+  updateCloudControls();if(onboardingMode==='first')paintOnboardingSync();
   const error=store.error,sync=error?null:syncInfo(),problem=['too-big','error','signed-out'].includes(sync?.state);
   $('#save-status').textContent=t(error?'Не сохранено':sync?.state==='synced'?'Сохранено и синхронизировано':sync?.state==='pending'?'Сохранено, синхронизация…':sync?.state==='signed-out'?'Сохранено, нужен вход в Google':problem?'Сохранено только на этом устройстве':'Сохранено в браузере');
   $('#save-status').classList.toggle('error',!!error||problem);
@@ -437,7 +439,8 @@ function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet:
 let paintedPhoto=null;
 function paintBackground(){
   applyBoardTheme();
-  const key=boardBackground(store.state.background);
+  // While the first-start window is open, the background picked there is shown as a preview.
+  const key=boardBackground(onboardingMode==='first'&&onboardingBg?onboardingBg:store.state.background);
   // Your own photo lives on this device only: without it here, the default background is shown.
   const photo=key==='photo'?storage.getItem(PHOTO_KEY):null,shown=key==='photo'&&!isPhoto(photo)?DEFAULT_BACKGROUND:key;
   if(key==='photo'&&isPhoto(photo)&&paintedPhoto!==photo){document.documentElement.style.setProperty('--photo',`url("${photo}")`);paintedPhoto=photo;}
@@ -887,7 +890,7 @@ function adoptExternal(){
     if(raw===null||raw===store.savedSnapshot)return;
     if(storage.kind!=='chrome')try{backup(storage,store.savedSnapshot,{reason:'sync',gap:HOUR});}catch{}
     store.adopt(raw);
-    if(onboardingMode==='first'){onboardingMode=null;$('#onboarding').close();}
+    if(onboardingMode==='first'){onboardingMode=null;onboardingBg=null;try{sessionStorage.removeItem(ONBOARDING_BG_KEY);}catch{}$('#onboarding').close();paintBackground();}
     if(route.id&&!store.get(route.id))navigate();
     status(t('Доска обновлена с другого устройства.'));
   }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
@@ -908,24 +911,53 @@ storage.onExternalChange(event=>{
 // First start: a choice of ready-made boards (core/templates.js), and the language to start in. It shows only when this
 // device has no board saved yet, and closes by itself if a board arrives from another device meanwhile. Closing it
 // keeps the starter board. Menu → Data → Board templates opens the same choice later, to replace the board.
-let onboardingMode=null; // 'first' | 'replace' | null
 function buildOnboarding(){
-  const langs=$('#onboarding-langs');langs.hidden=onboardingMode!=='first';
+  const first=onboardingMode==='first';
+  $('#onboarding-start').hidden=!first;$('#onboarding-board-label').hidden=!first;
+  const langs=$('#onboarding-langs');
   langs.replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button',lang:key,'aria-pressed':String(key===getLang()),onClick:()=>{
     if(setLang(key)){store.firstLang=key;paintLang();relocalize();}
   }},label)));
+  const pickBg=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:t(label),'aria-label':t('Фон: {name}',{name:t(label)}),'aria-pressed':String(key===(onboardingBg||DEFAULT_BACKGROUND)),onClick:()=>{
+    onboardingBg=key;try{sessionStorage.setItem(ONBOARDING_BG_KEY,key);}catch{}paintBackground();paintOnboardingBg();
+  }});
+  $('#onboarding-bg').replaceChildren(...BOARD_BACKGROUNDS.map(pickBg));
+  $('#onboarding-live').replaceChildren(...BOARD_LIVE.map(pickBg));
+  paintOnboardingBg();paintOnboardingSync();
   $('#onboarding-grid').replaceChildren(...TEMPLATES.map(template=>el('button',{type:'button',class:'catalog-item onboarding-item','data-template':template.id,onClick:()=>chooseTemplate(template.id)},
     symbol(template.icon),el('strong',{},t(template.title)),el('p',{},t(template.description)))));
 }
+const ONBOARDING_BG_KEY='cabinet-board:onboarding-bg'; // survives the trip to Google's sign-in page and back
+function paintOnboardingBg(){all('#onboarding-bg .swatch,#onboarding-live .swatch').forEach(button=>{const on=button.dataset.bg===(onboardingBg||DEFAULT_BACKGROUND);button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});}
+// Sync on the first start: Chrome keeps the board in step between computers by itself (extension); Google Drive adds
+// phones and other browsers. A board already in the cloud arrives through the usual sync and closes this window.
+function paintOnboardingSync(){
+  const box=$('#onboarding-sync');if(!box)return;
+  const chromeSync=storage.kind==='chrome',drive=!!cloud?.available,on=drive&&cloud.enabled(),state=on?cloud.status()?.state:null;
+  box.hidden=!chromeSync&&!drive;
+  $('#onboarding-drive').hidden=!drive||on;
+  $('#onboarding-sync-text').textContent=on?(state==='synced'?t('Google Диск подключён. В нём пока нет доски: выберите её ниже.'):state==='signed-out'||state==='error'?(cloud.status()?.message||t('Вход в Google не выполнен.')):t('Синхронизирую с Google Диском…'))
+    :chromeSync?t('Chrome сам синхронизирует доску между вашими компьютерами. Google Диск добавит телефон и другие браузеры.'):'';
+}
+$('#onboarding-drive').onclick=()=>{
+  const button=$('#onboarding-drive');button.disabled=true;
+  cloud.connect().then(()=>{saved();paintOnboardingSync();}).catch(error=>{$('#onboarding-sync-text').textContent=error.message;}).finally(()=>{button.disabled=false;});
+};
 function openTemplates(mode){
-  onboardingMode=mode;buildOnboarding();
+  onboardingMode=mode;
+  if(mode==='first')try{onboardingBg=sessionStorage.getItem(ONBOARDING_BG_KEY)||null;}catch{}
+  buildOnboarding();if(mode==='first')paintBackground();
   $('#board-options').close();$('#onboarding').showModal();
   $('#onboarding .onboarding-item')?.focus();
 }
 function chooseTemplate(id){
-  const mode=onboardingMode;onboardingMode=null;$('#onboarding').close();
+  const mode=onboardingMode,background=mode==='first'?onboardingBg:null;onboardingMode=null;onboardingBg=null;$('#onboarding').close();
+  try{sessionStorage.removeItem(ONBOARDING_BG_KEY);}catch{}
   const apply=()=>{
-    if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(buildTemplate(id,registry,getLang()));return true;}))return;
+    const board=buildTemplate(id,registry,getLang());
+    if(background)board.background=background;else if(mode==='replace'&&store.state.background)board.background=store.state.background;
+    if(mode==='replace'&&store.state.theme)board.theme=store.state.theme;
+    if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(board);return true;}))return;
     selected=null;history.replaceState(null,'','#/board');navigate();fit();
     if(mode!=='replace')return;
     const mark=store.history.at(-1);
