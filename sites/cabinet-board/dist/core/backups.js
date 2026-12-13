@@ -6,7 +6,7 @@ export const BACKUP_KEY='cabinet-board:backups:v1';
 export const HOUR=3600000;
 export const DAY=24*HOUR;
 const RECENT=6,DAYS=14;
-export const BACKUP_REASONS=['daily','auto','sync','import','restore'];
+export const BACKUP_REASONS=['daily','auto','sync','import','restore','template'];
 const valid=entry=>entry&&typeof entry==='object'&&Number.isFinite(entry.at)&&typeof entry.json==='string'&&entry.json.length>0;
 export function parseBackups(raw){
   try{const list=JSON.parse(raw||'[]');return Array.isArray(list)?list.filter(valid).sort((a,b)=>b.at-a.at):[];}catch{return [];}

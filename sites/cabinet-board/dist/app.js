@@ -4,6 +4,7 @@ import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKG
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
+import {TEMPLATES,buildTemplate} from './core/templates.js';
 import {createWidgetMenu} from './core/widget-menu.js';
 import {createHoldGesture} from './core/hold-gesture.js';
 import {icon} from './core/icons.js';
@@ -120,7 +121,7 @@ function beginEditing(id,{showInspector=true}={}){
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
 for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
 for(const [id,name] of Object.entries({'board-menu':'menu',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
-for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload',backups:'history'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
+for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload',backups:'history',templates:'template'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(!store.get(id)||lockFor(id))return;
@@ -453,9 +454,10 @@ function paintLang(){all('#lang-switch button').forEach(button=>button.setAttrib
 /** Switches the page to the board's language. True when it changed: then everything drawn is drawn again. */
 function applyLang(){
   const changed=setLang(langOf(store.savedSnapshot,store.state.lang));paintLang();if(!changed)return false;
-  localizeDom();buildSwatches();buildCatalog();updateFullscreen();updatePinControls();
+  relocalize();
   return true;
 }
+function relocalize(){localizeDom();buildSwatches();buildCatalog();updateFullscreen();updatePinControls();if($('#onboarding').open)buildOnboarding();}
 const bgSwatch=([key,label])=>el('button',{type:'button',class:'swatch','data-bg':key,title:t(label),'aria-label':t('Фон: {name}',{name:t(label)}),'aria-pressed':'false',onClick:()=>attempt(()=>store.setBackground(key))});
 function buildSwatches(){
 $('#bg-swatches').replaceChildren(...BOARD_BACKGROUNDS.map(bgSwatch));
@@ -673,7 +675,7 @@ $('#export').onclick=()=>attempt(()=>{
 });
 // Menu → Data → Backups: the copies kept on this device, newest first; one tap puts a copy back (and that can be undone).
 const backupDate=at=>new Intl.DateTimeFormat(document.documentElement.lang||undefined,{weekday:'short',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(at));
-const BACKUP_LABELS={daily:'при открытии',auto:'автоматически',sync:'перед изменением с другого устройства',import:'перед загрузкой из файла',restore:'перед восстановлением'};
+const BACKUP_LABELS={daily:'при открытии',auto:'автоматически',sync:'перед изменением с другого устройства',import:'перед загрузкой из файла',restore:'перед восстановлением',template:'перед сменой шаблона'};
 function showBackups(){
   const holder=$('#backup-list'),list=parseBackups(storage.getItem(BACKUP_KEY));
   holder.replaceChildren(...(list.length?list.map(entry=>{
@@ -885,6 +887,7 @@ function adoptExternal(){
     if(raw===null||raw===store.savedSnapshot)return;
     if(storage.kind!=='chrome')try{backup(storage,store.savedSnapshot,{reason:'sync',gap:HOUR});}catch{}
     store.adopt(raw);
+    if(onboardingMode==='first'){onboardingMode=null;$('#onboarding').close();}
     if(route.id&&!store.get(route.id))navigate();
     status(t('Доска обновлена с другого устройства.'));
   }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
@@ -901,6 +904,37 @@ storage.onExternalChange(event=>{
   }
   adoptExternal();
 });
+
+// First start: a choice of ready-made boards (core/templates.js), and the language to start in. It shows only when this
+// device has no board saved yet, and closes by itself if a board arrives from another device meanwhile. Closing it
+// keeps the starter board. Menu → Data → Board templates opens the same choice later, to replace the board.
+let onboardingMode=null; // 'first' | 'replace' | null
+function buildOnboarding(){
+  const langs=$('#onboarding-langs');langs.hidden=onboardingMode!=='first';
+  langs.replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button',lang:key,'aria-pressed':String(key===getLang()),onClick:()=>{
+    if(setLang(key)){store.firstLang=key;paintLang();relocalize();}
+  }},label)));
+  $('#onboarding-grid').replaceChildren(...TEMPLATES.map(template=>el('button',{type:'button',class:'catalog-item onboarding-item','data-template':template.id,onClick:()=>chooseTemplate(template.id)},
+    symbol(template.icon),el('strong',{},t(template.title)),el('p',{},t(template.description)))));
+}
+function openTemplates(mode){
+  onboardingMode=mode;buildOnboarding();
+  $('#board-options').close();$('#onboarding').showModal();
+  $('#onboarding .onboarding-item')?.focus();
+}
+function chooseTemplate(id){
+  const mode=onboardingMode;onboardingMode=null;$('#onboarding').close();
+  const apply=()=>{
+    if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(buildTemplate(id,registry,getLang()));return true;}))return;
+    selected=null;history.replaceState(null,'','#/board');navigate();fit();
+    if(mode!=='replace')return;
+    const mark=store.history.at(-1);
+    status(t('Доска заменена шаблоном.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
+  };
+  if(mode==='replace')confirm(t('Заменить текущую доску?'),t('Текущую доску сохраню резервной копией.'),t('Заменить'),apply);else apply();
+}
+$('#onboarding').addEventListener('close',()=>{if(onboardingMode==='first')chooseTemplate('start');else onboardingMode=null;});
+$('#templates').onclick=()=>{if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Шаблоны досок'),()=>openTemplates('replace'));else openTemplates('replace');};
 window.addEventListener('beforeunload',()=>{if(screenCleanup)screenCleanup();});
 window.addEventListener('pagehide',()=>cameras.flush());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cameras.flush();});
@@ -923,6 +957,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   });
 }
 navigate();
+if(!store.savedSnapshot&&!store.readOnly&&route.kind!=='widget')openTemplates('first');
 if(cloudNotice)status(cloudNotice);
 // Task reminders in the web version, while the page is open (the extension rings them from its service worker).
 if(storage.kind!=='chrome'){const replan=pageReminders(()=>store.state.nodes,id=>{if(store.get(id))openNode(id);});store.subscribe(replan);addEventListener('focus',replan);}
