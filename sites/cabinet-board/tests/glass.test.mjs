@@ -37,3 +37,11 @@ test('glass has a toggle in the menu, a solid fallback and rests during gestures
   assert.ok(css.includes('prefers-reduced-transparency:reduce){html[data-cards=glass]'));
   assert.ok(read('theme.js').includes("dataset.cards"), 'first frame painted from the device copy');
 });
+
+test('first start: a template is only picked, «Создать» makes the board', () => {
+  const dist = new URL('../dist/', import.meta.url), read = name => readFileSync(new URL(name, dist), 'utf8');
+  const html = read('index.html'), app = read('app.js');
+  assert.ok(html.includes('id="onboarding-create"'));
+  assert.ok(app.includes("$('#onboarding-create').onclick=()=>{if(onboardingMode==='first')chooseTemplate(onboardingTemplate);}"));
+  assert.ok(app.includes("if(!first){chooseTemplate(template.id);return;}"), 'replace mode still applies on tap');
+});

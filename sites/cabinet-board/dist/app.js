@@ -37,7 +37,7 @@ const stars=createStars(); // A twinkling night sky with shooting stars; idle un
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
 // The first-start window (see buildOnboarding): its mode and the background picked in it.
-let onboardingMode=null,onboardingBg=null; // mode: 'first' | 'replace' | null
+let onboardingMode=null,onboardingBg=null,onboardingTemplate='start'; // mode: 'first' | 'replace' | null; the template picked on the first start
 // The language is saved with the board; it is read before the board is built, so even the first board speaks it.
 // A board saved before languages existed is Russian; a brand-new one follows the browser.
 const langOf=(raw,saved)=>raw===null||raw===undefined?browserLang():saved??'ru';
@@ -978,7 +978,7 @@ function adoptExternal(){
     if(raw===null||raw===store.savedSnapshot)return;
     if(storage.kind!=='chrome')try{backup(storage,store.savedSnapshot,{reason:'sync',gap:HOUR});}catch{}
     store.adopt(raw);
-    if(onboardingMode==='first'){onboardingMode=null;onboardingBg=null;try{sessionStorage.removeItem(ONBOARDING_BG_KEY);}catch{}$('#onboarding').close();paintBackground();}
+    if(onboardingMode==='first'){onboardingMode=null;onboardingBg=null;try{sessionStorage.removeItem(ONBOARDING_BG_KEY);sessionStorage.removeItem(ONBOARDING_TPL_KEY);}catch{}$('#onboarding').close();paintBackground();}
     if(route.id&&!store.get(route.id))navigate();
     status(t('Доска обновлена с другого устройства.'));
   }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
@@ -1001,7 +1001,7 @@ storage.onExternalChange(event=>{
 // keeps the starter board. Menu → Data → Board templates opens the same choice later, to replace the board.
 function buildOnboarding(){
   const first=onboardingMode==='first';
-  $('#onboarding-start').hidden=!first;$('#onboarding-board-label').hidden=!first;
+  $('#onboarding-start').hidden=!first;$('#onboarding-board-label').hidden=!first;$('#onboarding-actions').hidden=!first;
   const langs=$('#onboarding-langs');
   langs.replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button',lang:key,'aria-pressed':String(key===getLang()),onClick:()=>{
     if(setLang(key)){store.firstLang=key;paintLang();relocalize();}
@@ -1012,9 +1012,15 @@ function buildOnboarding(){
   $('#onboarding-bg').replaceChildren(...BOARD_BACKGROUNDS.map(pickBg));
   $('#onboarding-live').replaceChildren(...BOARD_LIVE.map(pickBg));
   paintOnboardingBg();paintOnboardingSync();
-  $('#onboarding-grid').replaceChildren(...TEMPLATES.map(template=>el('button',{type:'button',class:'catalog-item onboarding-item','data-template':template.id,onClick:()=>chooseTemplate(template.id)},
+  // First start: a template is only picked here (everything above can still change); «Создать» makes the board.
+  // Menu → Board templates: a tap replaces the board at once (after a confirmation).
+  $('#onboarding-grid').replaceChildren(...TEMPLATES.map(template=>el('button',{type:'button',class:'catalog-item onboarding-item','data-template':template.id,...(first?{'aria-pressed':String(template.id===onboardingTemplate)}:{}),
+    onClick:()=>{if(!first){chooseTemplate(template.id);return;}onboardingTemplate=template.id;try{sessionStorage.setItem(ONBOARDING_TPL_KEY,template.id);}catch{}paintOnboardingTemplate();}},
     symbol(template.icon),el('strong',{},t(template.title)),el('p',{},t(template.description)))));
 }
+const ONBOARDING_TPL_KEY='cabinet-board:onboarding-template';
+function paintOnboardingTemplate(){all('#onboarding-grid .onboarding-item').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.template===onboardingTemplate)));}
+$('#onboarding-create').onclick=()=>{if(onboardingMode==='first')chooseTemplate(onboardingTemplate);};
 const ONBOARDING_BG_KEY='cabinet-board:onboarding-bg'; // survives the trip to Google's sign-in page and back
 function paintOnboardingBg(){all('#onboarding-bg .swatch,#onboarding-live .swatch').forEach(button=>{const on=button.dataset.bg===(onboardingBg||DEFAULT_BACKGROUND);button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});}
 // Sync on the first start: Chrome keeps the board in step between computers by itself (extension); Google Drive adds
@@ -1033,14 +1039,14 @@ $('#onboarding-drive').onclick=()=>{
 };
 function openTemplates(mode){
   onboardingMode=mode;
-  if(mode==='first')try{onboardingBg=sessionStorage.getItem(ONBOARDING_BG_KEY)||null;}catch{}
+  if(mode==='first')try{onboardingBg=sessionStorage.getItem(ONBOARDING_BG_KEY)||null;onboardingTemplate=sessionStorage.getItem(ONBOARDING_TPL_KEY)||'start';}catch{}
   buildOnboarding();if(mode==='first')paintBackground();
   $('#board-options').close();$('#onboarding').showModal();
-  $('#onboarding .onboarding-item')?.focus();
+  (mode==='first'?$('#onboarding-create'):$('#onboarding .onboarding-item'))?.focus();
 }
 function chooseTemplate(id){
   const mode=onboardingMode,background=mode==='first'?onboardingBg:null;onboardingMode=null;onboardingBg=null;$('#onboarding').close();
-  try{sessionStorage.removeItem(ONBOARDING_BG_KEY);}catch{}
+  try{sessionStorage.removeItem(ONBOARDING_BG_KEY);sessionStorage.removeItem(ONBOARDING_TPL_KEY);}catch{}
   const apply=()=>{
     const board=buildTemplate(id,registry,getLang());
     if(background)board.background=background;else if(mode==='replace'&&store.state.background)board.background=store.state.background;
@@ -1054,7 +1060,7 @@ function chooseTemplate(id){
   };
   if(mode==='replace')confirm(t('Заменить текущую доску?'),t('Текущую доску сохраню резервной копией.'),t('Заменить'),apply);else apply();
 }
-$('#onboarding').addEventListener('close',()=>{if(onboardingMode==='first')chooseTemplate('start');else onboardingMode=null;});
+$('#onboarding').addEventListener('close',()=>{if(onboardingMode==='first')chooseTemplate(onboardingTemplate);else onboardingMode=null;});
 $('#templates').onclick=()=>{if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Шаблоны досок'),()=>openTemplates('replace'));else openTemplates('replace');};
 window.addEventListener('beforeunload',()=>{if(screenCleanup)screenCleanup();});
 window.addEventListener('pagehide',()=>cameras.flush());
