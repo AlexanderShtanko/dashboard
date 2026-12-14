@@ -53,3 +53,10 @@ test('first start offers your own photo as the background', () => {
   assert.ok(app.includes("if(onboardingMode==='first'){onboardingBg='photo';"), 'a photo picked on the first start is the new board background');
   assert.ok(app.includes('#onboarding-photo .swatch'));
 });
+
+test('a board seen for the first time opens at 100%, «Показать всё» may zoom in', () => {
+  const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('if(!saved)requestAnimationFrame(()=>fit(1));'));
+  assert.ok(app.includes("$('#fit').onclick=()=>{fit();"));
+  assert.ok(!/navigate\(\);fit\(\)/.test(app), 'new boards from templates, backups or files start at most at 100%');
+});

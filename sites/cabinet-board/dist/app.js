@@ -585,14 +585,16 @@ store.subscribe(refresh);
 window.addEventListener('hashchange',navigate);
 function restoreCamera(){
   const saved=list?null:cameras.get(currentParent,board.clientWidth,board.clientHeight);
-  camera=saved||{x:0,y:0,z:1};renderBoard();if(!saved)requestAnimationFrame(fit);
+  // A board or folder seen for the first time opens at 100% around its cards; zoomed out only when they do not fit.
+  camera=saved||{x:0,y:0,z:1};renderBoard();if(!saved)requestAnimationFrame(()=>fit(1));
 }
 function cardCount(count){return count+' '+plural(count,'карточка|карточки|карточек');}
-function fit(){
+/** «Показать всё»: every card on screen, zoomed in up to 200%. max=1 is the first view of a board: never above 100%. */
+function fit(max=ZOOM_MAX){
   if(list||board.hidden)return;
   const w=board.clientWidth,h=board.clientHeight,phone=w<700;
   // The dock (shelf) sits at the bottom centre on the board, breadcrumbs at the top: keep cards clear of them.
-  camera=fitCamera(boundsOf(store.children(currentParent)),{w,h,...viewInsets(),pad:phone?12:24});
+  camera=fitCamera(boundsOf(store.children(currentParent)),{w,h,...viewInsets(),pad:phone?12:24,max});
   paintCamera();rememberCamera();
 }
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
@@ -775,13 +777,13 @@ function restoreBackup(entry){
   let data;try{data=JSON.parse(entry.json);}catch{status(t('Копия повреждена.'));return;}
   confirm(t('Восстановить копию?'),t('Доска станет такой, как {date}. Текущую доску сохраню отдельной копией.',{date:backupDate(entry.at)}),t('Восстановить'),()=>{
     if(!attempt(()=>{backupNow('restore');disposeScreen();unlocked.clear();store.import(data);return true;}))return;
-    $('#backups-dialog').close();selected=null;history.replaceState(null,'','#/board');navigate();fit();
+    $('#backups-dialog').close();selected=null;history.replaceState(null,'','#/board');navigate();fit(1);
     const mark=store.history.at(-1);
     status(t('Копия восстановлена.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
   });
 }
 $('#backups').onclick=()=>{if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Резервные копии'),showBackups);else showBackups();};
-$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{backupNow('import');disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit();status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
+$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{backupNow('import');disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit(1);status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
 // Two fingers on the board: pinch to zoom and move the field at the same time.
 const touches=new Map();let pinch=null;
 function pinchFrame(){const [a,b]=[touches.get(pinch.a),touches.get(pinch.b)],r=board.getBoundingClientRect();return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};}
@@ -1063,7 +1065,7 @@ function chooseTemplate(id){
     if(mode==='replace'&&store.state.theme)board.theme=store.state.theme;
     if(mode==='replace'&&store.state.cards)board.cards=store.state.cards;
     if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(board);return true;}))return;
-    selected=null;history.replaceState(null,'','#/board');navigate();fit();
+    selected=null;history.replaceState(null,'','#/board');navigate();fit(1);
     if(mode!=='replace')return;
     const mark=store.history.at(-1);
     status(t('Доска заменена шаблоном.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
