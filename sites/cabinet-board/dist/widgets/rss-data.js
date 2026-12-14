@@ -138,3 +138,33 @@ export function age(date, now, format) {
   if (hours < 24) return format(-hours, 'hour');
   return format(-Math.round(hours / 24), 'day');
 }
+
+/** True when a relay's answer is worth reading: a feed, or a page that names one. Relays answer 200 even on errors. */
+export function usefulAnswer(text, base) {
+  const value = String(text ?? '');
+  if (!/</.test(value)) return false;
+  try { parseFeed(value, base); return true; } catch { return !!findFeedLink(value, base); }
+}
+
+/**
+ * A feed from rss2json's JSON ({status, feed:{title,link}, items:[{title,link,guid,pubDate,description}]}) in the
+ * shape parseFeed returns. Its dates read "2026-12-14 06:00:00", in UTC. Throws when the answer is not a feed.
+ */
+export function feedFromJson(json, base) {
+  if (json?.status !== 'ok' || !Array.isArray(json.items)) throw Object.assign(new Error('not a feed'), {code:'NOT_FEED'});
+  const text = value => typeof value === 'string' ? plainText(value) : '';
+  const link = value => typeof value === 'string' ? absolute(value, base) : null;
+  const items = [];
+  for (const entry of json.items) {
+    if (!entry || typeof entry !== 'object') continue;
+    const title = text(entry.title).slice(0, 300), summary = text(entry.description || entry.content).slice(0, 400);
+    if (!title && !summary) continue;
+    const itemLink = link(entry.link);
+    const raw = typeof entry.pubDate === 'string' ? entry.pubDate.trim() : '';
+    const time = /^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(raw) ? Date.parse(raw.replace(' ', 'T') + 'Z') : Date.parse(raw);
+    const id = text(entry.guid) || itemLink || title;
+    items.push({id:id.slice(0, 300), title:title || summary.slice(0, 120), link:itemLink, date:Number.isFinite(time) ? time : null, summary:summary === title ? '' : summary});
+  }
+  items.sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
+  return {title:text(json.feed?.title).slice(0, 160), link:link(json.feed?.link), items:items.slice(0, MAX_ITEMS)};
+}

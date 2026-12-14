@@ -7,7 +7,7 @@ import {cachedFeed, loadFeed, hasAccess, askAccess, inExtension, FRESH_FOR} from
 // News from RSS / Atom feeds: the newest items of all feeds together. Only the addresses are saved with the board.
 
 const SUGGESTED = {
-  common:[['Hacker News', 'https://hnrss.org/frontpage'], ['BBC News', 'https://feeds.bbci.co.uk/news/rss.xml'], ['The Verge', 'https://www.theverge.com/rss/index.xml']],
+  common:[['Hacker News', 'https://news.ycombinator.com/rss'], ['BBC News', 'https://feeds.bbci.co.uk/news/rss.xml'], ['The Verge', 'https://www.theverge.com/rss/index.xml']],
   ru:[['Habr', 'https://habr.com/ru/rss/articles/'], ['BBC News Russian', 'https://feeds.bbci.co.uk/russian/rss.xml'], ['N + 1', 'https://nplus1.ru/rss']],
   fr:[['Le Monde', 'https://www.lemonde.fr/rss/une.xml']],
   de:[['tagesschau.de', 'https://www.tagesschau.de/index~rss2.xml']],
