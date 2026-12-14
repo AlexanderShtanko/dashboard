@@ -877,4 +877,13 @@ export const EN = {
   'Информация': 'Information',
   'Сайты и папки': 'Sites and folders',
   'Таймер фокуса': 'Focus timer',
+  // ── 0.40.0: extra boards ──
+  'Название доски': 'Board name',
+  'Новая доска': 'New board',
+  'Например, Работа': 'For example, Work',
+  'Создать': 'Create',
+  'Удалить доску': 'Delete board',
+  'Удалить доску «{title}»?': 'Delete the board “{title}”?',
+  'Вместе с ней удалятся карточки: {n}. Удаление можно отменить.': 'Its cards go with it: {n}. You can undo this.',
+  'Доска пустая.': 'The board is empty.',
 };

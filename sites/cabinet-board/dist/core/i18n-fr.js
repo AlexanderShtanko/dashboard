@@ -873,4 +873,13 @@ export const FR = {
   'Information': 'Informations',
   'Sites and folders': 'Sites et dossiers',
   'Focus timer': 'Minuteur de concentration',
+  // ── 0.40.0: extra boards ──
+  'Board name': 'Nom du tableau',
+  'New board': 'Nouveau tableau',
+  'For example, Work': 'Par exemple, Travail',
+  'Create': 'Créer',
+  'Delete board': 'Supprimer le tableau',
+  'Delete the board “{title}”?': 'Supprimer le tableau « {title} » ?',
+  'Its cards go with it: {n}. You can undo this.': 'Ses cartes seront supprimées aussi : {n}. Vous pourrez annuler.',
+  'The board is empty.': 'Le tableau est vide.',
 };

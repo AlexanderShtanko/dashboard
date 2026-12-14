@@ -874,4 +874,13 @@ export const HE = {
   'Information': 'מידע',
   'Sites and folders': 'אתרים ותיקיות',
   'Focus timer': 'טיימר מיקוד',
+  // ── 0.40.0: extra boards ──
+  'Board name': 'שם הלוח',
+  'New board': 'לוח חדש',
+  'For example, Work': 'למשל, עבודה',
+  'Create': 'יצירה',
+  'Delete board': 'מחיקת הלוח',
+  'Delete the board “{title}”?': 'למחוק את הלוח „{title}”?',
+  'Its cards go with it: {n}. You can undo this.': 'גם הכרטיסים שלו יימחקו: {n}. אפשר לבטל.',
+  'The board is empty.': 'הלוח ריק.',
 };

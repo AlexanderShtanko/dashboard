@@ -873,4 +873,13 @@ export const DE = {
   'Information': 'Informationen',
   'Sites and folders': 'Websites und Ordner',
   'Focus timer': 'Fokus-Timer',
+  // ── 0.40.0: extra boards ──
+  'Board name': 'Name des Boards',
+  'New board': 'Neues Board',
+  'For example, Work': 'Zum Beispiel Arbeit',
+  'Create': 'Erstellen',
+  'Delete board': 'Board löschen',
+  'Delete the board “{title}”?': 'Board „{title}“ löschen?',
+  'Its cards go with it: {n}. You can undo this.': 'Ihre Karten werden mitgelöscht: {n}. Das lässt sich rückgängig machen.',
+  'The board is empty.': 'Das Board ist leer.',
 };

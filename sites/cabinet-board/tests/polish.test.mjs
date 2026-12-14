@@ -55,3 +55,23 @@ test('redo puts back what undo took, a new change forgets it', () => {
   store.undo();store.update('note-main',{title:'C'});
   assert.equal(store.redo(),false);assert.equal(store.get('note-main').title,'C');
 });
+
+test('extra boards are top-level folders kept off the main board', async () => {
+  const {isSpace,validateWorkspace}=await import('../dist/core/store.js');
+  const store=new BoardStore(registry,makeSeed(),memory());
+  const before=store.children(null).length;
+  const space=store.addSpace('  Work  ');
+  assert.equal(store.get(space).title,'Work');
+  assert.ok(isSpace(store.get(space)));
+  assert.equal(store.children(null).length,before);
+  assert.deepEqual(store.spaces().map(n=>n.id),[space]);
+  const note=store.add('note',space);const inner=store.add('folder',space);const deep=store.add('tasks',inner);
+  assert.equal(store.spaceOf(deep),space);assert.equal(store.spaceOf('note-main'),null);
+  assert.equal(store.canMove(space,'folder-work'),false);
+  store.move(note,null);assert.equal(store.get(note).parentId,null);
+  // survives a reload and validation (older builds see an ordinary folder)
+  assert.ok(validateWorkspace(JSON.parse(store.export()),registry).nodes.some(n=>n.id===space&&n.data.space===true));
+  store.removeTree(space);
+  assert.equal(store.get(space),undefined);assert.equal(store.get(deep),undefined);assert.ok(store.get(note));
+  store.undo();assert.ok(store.get(deep));
+});
