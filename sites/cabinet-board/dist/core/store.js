@@ -3,6 +3,8 @@ import {t,isLang,getLang,browserLang,retranslateNodes} from './i18n.js';
 const KEY='cabinet-board:workspace:v1';
 // Light / dark theme saved with the board, so it follows sync; nothing saved means "as in the system".
 export const isThemeMode=value=>value==='light'||value==='dark';
+// Card material saved with the board: glass (translucent, blurred) by default, 'solid' when the owner turns it off.
+export const isCardStyle=value=>value==='solid';
 const clone=value=>structuredClone(value);
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 /** own: the input is a private copy the caller no longer needs, so its nodes are checked in place instead of copied again. */
@@ -24,6 +26,7 @@ export function validateWorkspace(input,registry,{own=false}={}){
   if(isColorKey(input.background))result.background=input.background;
   if(isThemeMode(input.theme))result.theme=input.theme;
   if(isLang(input.lang))result.lang=input.lang;
+  if(isCardStyle(input.cards))result.cards=input.cards;
   return result;
 }
 export const isSpace=node=>node?.type==='folder'&&node.parentId===null&&node.data?.space===true;
@@ -103,6 +106,8 @@ export class BoardStore {
   /** Board background: a key from core/colors.js, or '' for the default (grey). */
   setBackground(key){this.commit(draft=>{if(key)draft.background=key;else delete draft.background;});}
   /** Theme: 'light' | 'dark', or anything else for "as in the system". */
+  /** Cards: 'solid' turns the glass off; anything else means glass. */
+  setCards(style){this.commit(draft=>{if(isCardStyle(style))draft.cards=style;else delete draft.cards;});}
   setTheme(mode){this.commit(draft=>{if(isThemeMode(mode))draft.theme=mode;else delete draft.theme;});}
   /** Interface language: 'en' | 'ru'; anything else means the browser language. */
   setLang(lang){const from=getLang();this.commit(draft=>{if(isLang(lang))draft.lang=lang;else delete draft.lang;retranslateNodes(draft.nodes,from,isLang(lang)?lang:browserLang());});}
