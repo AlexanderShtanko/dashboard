@@ -23,4 +23,7 @@
   media.addEventListener('change', apply);
   window.addEventListener('storage', event => { if (event.key === KEY) apply(); });
   apply();
+  // Card material: the board decides (app.js); this copy only paints the first frame.
+  try { document.documentElement.dataset.cards = localStorage.getItem('cabinet-board:cards') === 'solid' ? 'solid' : 'glass'; }
+  catch { document.documentElement.dataset.cards = 'glass'; }
 })();

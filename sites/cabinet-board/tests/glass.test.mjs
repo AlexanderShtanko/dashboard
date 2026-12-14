@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {BoardStore, validateWorkspace} from '../dist/core/store.js';
+import {mergeBoards} from '../dist/core/sync.js';
+import {registry} from '../dist/widgets/index.js';
+import {seed} from '../dist/seed.js';
+
+test('glass cards are the default; "solid" is saved with the board and undoes', () => {
+  const saved = new Map();
+  const store = new BoardStore(registry, seed, {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)});
+  assert.equal('cards' in store.state, false);
+  store.setCards('solid');
+  assert.equal(JSON.parse([...saved.values()][0]).cards, 'solid');
+  store.undo();
+  assert.equal('cards' in store.state, false);
+  store.setCards('solid'); store.setCards('glass');
+  assert.equal('cards' in store.state, false);
+  assert.equal('cards' in validateWorkspace({...seed, cards: 'neon'}, registry), false);
+  assert.equal(validateWorkspace({...seed, cards: 'solid'}, registry).cards, 'solid');
+});
+
+test('the card material follows sync like the theme', () => {
+  const base = structuredClone(seed), solid = {...structuredClone(seed), cards: 'solid'};
+  assert.equal(mergeBoards(base, structuredClone(seed), solid).cards, 'solid');
+  assert.equal('cards' in mergeBoards(solid, solid, structuredClone(seed)), false);
+  // A device joining the cloud keeps the choice saved there.
+  assert.equal(mergeBoards(null, structuredClone(seed), solid).cards, 'solid');
+});
+
+test('glass has a toggle in the menu, a solid fallback and rests during gestures', () => {
+  const dist = new URL('../dist/', import.meta.url), read = name => readFileSync(new URL(name, dist), 'utf8');
+  const html = read('index.html'), css = read('style.css');
+  assert.ok(html.includes('id="cards-switch"') && html.includes('data-cards="glass"') && html.includes('data-cards="solid"'));
+  assert.ok(css.includes('html[data-cards=glass]') && css.includes('backdrop-filter:var(--glass-blur)'));
+  assert.ok(css.includes('.board:is(.dragging,.zooming)'), 'blur rests while the board moves');
+  assert.ok(css.includes('prefers-reduced-transparency:reduce){html[data-cards=glass]'));
+  assert.ok(read('theme.js').includes("dataset.cards"), 'first frame painted from the device copy');
+});

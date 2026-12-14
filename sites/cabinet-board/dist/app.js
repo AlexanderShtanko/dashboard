@@ -486,6 +486,13 @@ function navigate(){
 // only to paint the first frame in the right colours before the board is loaded.
 function applyBoardTheme(){if(!store.savedSnapshot)return; // Nothing saved yet: the device choice stands.
   const mode=store.state.theme||'auto',theme=window.cabinetTheme;if(theme&&theme.mode!==mode)theme.set(mode);}
+// Glass cards (translucent, blurred) are the default; 'solid' in the board turns them off and follows sync.
+// theme.js paints the first frame from a copy kept on this device.
+function applyCards(){
+  const style=store.state.cards==='solid'?'solid':'glass';document.documentElement.dataset.cards=style;
+  try{if(style==='solid')localStorage.setItem('cabinet-board:cards','solid');else localStorage.removeItem('cabinet-board:cards');}catch{}
+  all('#cards-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cards===style)));
+}
 let paintedPhoto=null;
 function paintBackground(){
   applyBoardTheme();
@@ -499,6 +506,7 @@ function paintBackground(){
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[shown]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
+  applyCards();
   all('#bg-swatches .swatch,#bg-ornaments .swatch,#bg-doodles .swatch,#bg-live .swatch,#bg-photo .swatch').forEach(button=>{const on=button.dataset.bg===key;button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});
 }
 // Menu → View → Board background: one row at a time, by kind. The menu opens on the kind now on the board.
@@ -554,6 +562,7 @@ $('#photo-file').onchange=async event=>{
 };
 buildSwatches();
 all('#theme-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setTheme(button.dataset.themeMode));});
+all('#cards-switch button').forEach(button=>{button.onclick=()=>attempt(()=>store.setCards(button.dataset.cards));});
 // Boards saved before 0.20.2 kept the theme only on the device: move that choice into the board once.
 if(store.state.theme===undefined&&store.savedSnapshot&&!store.readOnly&&['light','dark'].includes(window.cabinetTheme?.mode)){store.setTheme(window.cabinetTheme.mode);store.history.pop();}
 window.addEventListener('cabinet-theme',paintBackground);
@@ -921,7 +930,9 @@ function endDrag(event,cancel=false){
   inspect();
 }
 board.addEventListener('pointerup',event=>endDrag(event));board.addEventListener('pointercancel',event=>endDrag(event,true));board.addEventListener('lostpointercapture',event=>endDrag(event,true));
-board.addEventListener('wheel',event=>{if(list||drag||!event.ctrlKey&&!event.metaKey)return;event.preventDefault();const r=board.getBoundingClientRect();zoom(Math.exp(-event.deltaY*.006),event.clientX-r.left,event.clientY-r.top);},{passive:false});
+// While the wheel zooms, .zooming lets glass cards drop their blur (style.css): re-blurring every card each frame is costly.
+let zoomRest=0;
+board.addEventListener('wheel',event=>{if(list||drag||!event.ctrlKey&&!event.metaKey)return;event.preventDefault();board.classList.add('zooming');clearTimeout(zoomRest);zoomRest=setTimeout(()=>board.classList.remove('zooming'),200);const r=board.getBoundingClientRect();zoom(Math.exp(-event.deltaY*.006),event.clientX-r.left,event.clientY-r.top);},{passive:false});
 document.addEventListener('keydown',event=>{
   // Ctrl+K (⌘K) anywhere, or "/" outside a text field: find a card.
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.code==='KeyK'||event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){
@@ -1034,6 +1045,7 @@ function chooseTemplate(id){
     const board=buildTemplate(id,registry,getLang());
     if(background)board.background=background;else if(mode==='replace'&&store.state.background)board.background=store.state.background;
     if(mode==='replace'&&store.state.theme)board.theme=store.state.theme;
+    if(mode==='replace'&&store.state.cards)board.cards=store.state.cards;
     if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(board);return true;}))return;
     selected=null;history.replaceState(null,'','#/board');navigate();fit();
     if(mode!=='replace')return;

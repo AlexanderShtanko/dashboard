@@ -84,7 +84,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     if (b && equal(rv, read(b))) return {value: lv};
     return {value: lv, conflict: true};
   };
-  // Look settings (card colour, background, theme, language). Without a common base (the first sync of a
+  // Look settings (card colour, background, theme, language, glass cards). Without a common base (the first sync of a
   // device with Google Drive or Chrome) there is no telling which side changed, and keeping the
   // local value would overwrite the look saved in the cloud with this device's defaults.
   // So a choice that exists in the cloud wins there; otherwise the usual rules apply.
@@ -147,6 +147,8 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
   if (theme) result.theme = theme;
   const lang = look(base, local, remote, board => board.lang ?? null);
   if (lang) result.lang = lang;
+  const cards = look(base, local, remote, board => board.cards ?? null);
+  if (cards) result.cards = cards;
   return result;
 }
 
