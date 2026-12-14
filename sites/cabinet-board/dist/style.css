@@ -2451,6 +2451,8 @@ a.rss-item:hover{background:var(--state-hover,#1f1f1f14);}
 #catalog .catalog-group:first-child{margin-top:4px;}
 #catalog .catalog-group[hidden]{display:none;}
 #catalog .catalog-item{padding:14px 16px;gap:6px;}
+/* The round icon is 36px: its column is as wide, with a clear gap before the title (0.41.1). */
+.catalog-item{grid-template-columns:36px minmax(0,1fr);column-gap:14px;}
 #catalog .catalog-item p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 
 /* Extra boards (0.40.0): tabs at the top of a board, rows with ⋯ in the menu */
