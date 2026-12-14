@@ -557,6 +557,8 @@ $('#photo-file').onchange=async event=>{
   try{url=await preparePhoto(file);}catch(error){status(error.message==='size'?t('Фото слишком большое.'):t('Не удалось открыть это изображение.'));return;}
   try{storage.setItem(PHOTO_KEY,url);}catch{status(t('Не хватило места в браузере для этого фото.'));return;}
   buildPhotoRow();
+  // On the first start the board does not exist yet: the photo becomes the background picked in that window.
+  if(onboardingMode==='first'){onboardingBg='photo';try{sessionStorage.setItem(ONBOARDING_BG_KEY,'photo');}catch{}buildOnboarding();paintBackground();return;}
   if(store.state.background==='photo')paintBackground();else attempt(()=>store.setBackground('photo'));
   status(t('Фото стоит на фоне. Оно хранится только на этом устройстве.'));
 };
@@ -1011,6 +1013,7 @@ function buildOnboarding(){
   }});
   $('#onboarding-bg').replaceChildren(...BOARD_BACKGROUNDS.map(pickBg));
   $('#onboarding-live').replaceChildren(...BOARD_LIVE.map(pickBg));
+  buildOnboardingPhoto(pickBg);
   paintOnboardingBg();paintOnboardingSync();
   // First start: a template is only picked here (everything above can still change); «Создать» makes the board.
   // Menu → Board templates: a tap replaces the board at once (after a confirmation).
@@ -1021,8 +1024,15 @@ function buildOnboarding(){
 const ONBOARDING_TPL_KEY='cabinet-board:onboarding-template';
 function paintOnboardingTemplate(){all('#onboarding-grid .onboarding-item').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.template===onboardingTemplate)));}
 $('#onboarding-create').onclick=()=>{if(onboardingMode==='first')chooseTemplate(onboardingTemplate);};
+// First start: your own photo as the background, next to the colours and live backgrounds (kept on this device).
+function buildOnboardingPhoto(pickBg){
+  const photo=storage.getItem(PHOTO_KEY),pick=()=>$('#photo-file').click();
+  if(!isPhoto(photo)){$('#onboarding-photo').replaceChildren(el('button',{type:'button',class:'button photo-pick',onClick:pick},t('Выбрать фото…')));return;}
+  const swatch=pickBg(['photo','Своё фото']);swatch.classList.add('photo-swatch');swatch.style.backgroundImage=`url("${photo}")`;
+  $('#onboarding-photo').replaceChildren(swatch,el('button',{type:'button',class:'text-button',onClick:pick},t('Заменить')));
+}
 const ONBOARDING_BG_KEY='cabinet-board:onboarding-bg'; // survives the trip to Google's sign-in page and back
-function paintOnboardingBg(){all('#onboarding-bg .swatch,#onboarding-live .swatch').forEach(button=>{const on=button.dataset.bg===(onboardingBg||DEFAULT_BACKGROUND);button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});}
+function paintOnboardingBg(){all('#onboarding-bg .swatch,#onboarding-live .swatch,#onboarding-photo .swatch').forEach(button=>{const on=button.dataset.bg===(onboardingBg||DEFAULT_BACKGROUND);button.setAttribute('aria-pressed',String(on));button.replaceChildren(...(on?[icon('check')]:[]));});}
 // Sync on the first start: Chrome keeps the board in step between computers by itself (extension); Google Drive adds
 // phones and other browsers. A board already in the cloud arrives through the usual sync and closes this window.
 function paintOnboardingSync(){

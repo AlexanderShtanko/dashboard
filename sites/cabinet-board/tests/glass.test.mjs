@@ -45,3 +45,11 @@ test('first start: a template is only picked, «Создать» makes the board
   assert.ok(app.includes("$('#onboarding-create').onclick=()=>{if(onboardingMode==='first')chooseTemplate(onboardingTemplate);}"));
   assert.ok(app.includes("if(!first){chooseTemplate(template.id);return;}"), 'replace mode still applies on tap');
 });
+
+test('first start offers your own photo as the background', () => {
+  const dist = new URL('../dist/', import.meta.url), read = name => readFileSync(new URL(name, dist), 'utf8');
+  assert.ok(read('index.html').includes('id="onboarding-photo"'));
+  const app = read('app.js');
+  assert.ok(app.includes("if(onboardingMode==='first'){onboardingBg='photo';"), 'a photo picked on the first start is the new board background');
+  assert.ok(app.includes('#onboarding-photo .swatch'));
+});
