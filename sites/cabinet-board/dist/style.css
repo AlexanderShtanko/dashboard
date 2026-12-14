@@ -2499,3 +2499,6 @@ html[data-cards=glass] .board:is(.dragging,.zooming) :is(.widget.drop-target,.wi
 .onboarding-actions{position:sticky;bottom:-24px;z-index:1;margin:16px -24px -24px;padding:12px 24px 20px;background:var(--surface-1,#f8fafd);}
 .onboarding-actions[hidden]{display:none;}
 .onboarding-actions .button{min-width:140px;}
+/* First start: own photo under the live backgrounds (0.43.0). */
+.ob-photo{margin-top:10px;}
+.ob-photo .photo-swatch{width:56px;height:40px;border-radius:12px;}
