@@ -2435,7 +2435,12 @@ a.rss-item:hover{background:var(--state-hover,#1f1f1f14);}
 }
 
 /* Board background picker (0.39.0): kinds as tabs, one row shown at a time */
-.bg-tabs{align-self:flex-start;flex-wrap:wrap;}
+/* Chips, not a segmented bar: five kinds (and long words in some languages) wrap cleanly on a phone. */
+#bg-tabs.bg-tabs{align-self:stretch;display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;}
+#bg-tabs.bg-tabs button{min-height:32px;padding:5px 14px;border:1px solid var(--outline,#747775);border-radius:999px;background:none;font-weight:500;white-space:nowrap;}
+#bg-tabs.bg-tabs button+button{border-inline-start:1px solid var(--outline,#747775);}
+#bg-tabs.bg-tabs button[aria-pressed=true]{background:var(--secondary-container,#c2e7ff);color:var(--on-secondary-container,#001d35);border-color:transparent;}
+@media(max-width:700px){#bg-tabs.bg-tabs button{min-height:36px;padding:6px 14px;}}
 .bg-picker .bg-pane{display:none;}
 .bg-picker[data-tab=plain] [data-pane=plain],.bg-picker[data-tab=live] [data-pane=live],.bg-picker[data-tab=ornaments] [data-pane=ornaments],.bg-picker[data-tab=doodles] [data-pane=doodles],.bg-picker[data-tab=photo] [data-pane=photo]{display:flex;}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
