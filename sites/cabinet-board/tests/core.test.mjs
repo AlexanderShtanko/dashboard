@@ -299,7 +299,7 @@ test('fireplace background: a flowing flame, hot at the logs and torn into tongu
   const {t,setLang}=await import('../dist/core/i18n.js');
   for(const [lang,word] of [['en','Fireplace'],['fr','Cheminée'],['de','Kamin'],['el','Τζάκι'],['he','אח']]){setLang(lang);assert.equal(t('Камин'),word);}
   setLang('ru');
-  const {hearth,flameHeat,flameColor,makeSpark,stepSpark,flicker}=await import('../dist/core/fireplace.js');
+  const {hearth,surround,flameHeat,flameColor,makeSpark,stepSpark,flicker}=await import('../dist/core/fireplace.js');
   let seed=17;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
   const mean=(u,v)=>{let sum=0,n=0;for(let time=0;time<40;time+=.13){const h=flameHeat(u,v,time);assert.ok(h>=0&&h<=1);sum+=h;n++;}return sum/n;};
   // Hot at the heart, cooler higher up, nothing at the tip, outside the fire or below the logs.
@@ -316,6 +316,9 @@ test('fireplace background: a flowing flame, hot at the logs and torn into tongu
   for(let h=0,prev=0;h<=1;h+=.02){const a=flameColor(h)[3];assert.ok(a>=prev-1e-9);prev=a;}
   for(const [W,H] of [[1920,1080],[390,844]]){
     const fire=hearth(W,H);assert.ok(fire.w<=W&&fire.base<H&&fire.base-fire.reach*1.2>0,'the fire fits the screen');
+    // The fireplace around it: the fire fits inside the firebox, the mantel is above the arch, all of it on screen.
+    const S=surround(W,H);assert.ok(S.x>=0&&S.x+S.w<=W&&S.x-S.pillar>=0&&S.x+S.w+S.pillar<=W,'surround on screen');
+    assert.ok(S.w>fire.w&&S.top<fire.base-fire.reach*1.12&&S.mantel<S.top&&S.mantel>0&&S.floor>fire.base&&S.floor+S.slab<H);
     const spark=makeSpark(fire,rand),sy=spark.y;let alive=true,steps=0;while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;}
     assert.ok(!alive&&spark.y<sy&&steps<=95);
   }
