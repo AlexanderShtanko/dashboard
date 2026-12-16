@@ -637,7 +637,7 @@ function point(event){const r=board.getBoundingClientRect();return {x:(event.cli
 function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
 // The catalog in groups; a widget not named here goes to the last group.
-const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
+const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
 let catalogHeads=[];
 function buildCatalog(){
   const defs=registry.list(),groupOf=def=>{const i=CATALOG_GROUPS.findIndex(([,types])=>types.includes(def.type));return i<0?CATALOG_GROUPS.length-1:i;};
