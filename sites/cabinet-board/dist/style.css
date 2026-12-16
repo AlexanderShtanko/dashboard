@@ -2554,3 +2554,28 @@ html.ui-idle :is(.app-shell,.workspace-dock){opacity:0;transition:opacity 1.2s e
 html.ui-idle .workspace-dock{animation:none;}
 html.ui-idle,html.ui-idle *{cursor:none!important;}
 @media(prefers-reduced-motion:reduce){.app-shell,html.ui-idle :is(.app-shell,.workspace-dock){transition:none;}}
+
+/* News ticker (0.49.0): headlines run along one line. The track holds the headlines twice, and one lap moves it by
+   half its width, so the loop has no seam; --ticker-lap is set from the track width and the chosen speed. */
+.widget[data-type=ticker] .widget-content{display:flex;overflow:hidden;}
+.ticker-card{display:flex;flex-direction:column;justify-content:center;gap:4px;width:100%;min-width:0;height:100%;min-height:0;}
+.ticker-empty{flex:1;flex-direction:row;min-height:0;gap:10px;}
+.ticker-line{overflow:hidden;min-width:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);}
+.ticker-line[hidden],.ticker-note[hidden]{display:none;}
+.ticker-track{display:flex;width:max-content;list-style:none;margin:0;padding:0;animation:ticker-run var(--ticker-lap,40s) linear infinite;}
+[dir=rtl] .ticker-track{--ticker-to:50%;}
+.ticker-track>li{flex:none;}
+.ticker-item{position:relative;display:inline-flex;align-items:baseline;gap:8px;padding:6px 32px 6px 4px;white-space:nowrap;color:inherit;text-decoration:none;border-radius:10px;}
+.ticker-item::after{content:'';position:absolute;inset-inline-end:13px;top:50%;width:5px;height:5px;margin-top:-2px;border-radius:50%;background:currentColor;opacity:.3;}
+[dir=rtl] .ticker-item{padding:6px 4px 6px 32px;}
+.ticker-source{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--primary,#0b57d0);}
+.ticker-title{font-size:15px;font-weight:500;}
+a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text-decoration:underline;text-underline-offset:3px;}
+.ticker-line:hover .ticker-track,.ticker-line:focus-within .ticker-track,html.ui-idle .ticker-track,.board.dragging .ticker-track{animation-play-state:paused;}
+@keyframes ticker-run{from{transform:translateX(0);}to{transform:translateX(var(--ticker-to,-50%));}}
+.ticker-settings{display:grid;gap:10px;}
+.ticker-settings h2{margin:0;font-size:18px;}
+.ticker-speeds{display:flex;flex-wrap:wrap;gap:6px;}
+.ticker-speeds .chip-button[aria-checked=true]{background:var(--primary-container,#d3e3fd);color:var(--on-primary-container,#041e49);border-color:transparent;}
+/* With "reduce motion" the line stands still and scrolls by hand; the loop's second copy is not needed. */
+@media(prefers-reduced-motion:reduce){.ticker-line{overflow-x:auto;scrollbar-width:thin;-webkit-mask-image:none;mask-image:none;}.ticker-copy{display:none;}}

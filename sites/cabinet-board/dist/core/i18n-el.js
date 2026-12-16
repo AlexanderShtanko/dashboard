@@ -888,4 +888,13 @@ export const EL = {
   'Delete the board “{title}”?': 'Διαγραφή του πίνακα «{title}»;',
   'Its cards go with it: {n}. You can undo this.': 'Θα διαγραφούν και οι κάρτες του: {n}. Μπορείτε να το αναιρέσετε.',
   'The board is empty.': 'Ο πίνακας είναι άδειος.',
+  'News ticker': 'Κυλιόμενες ειδήσεις',
+  'Scrolling news ticker': 'Γραμμή κυλιόμενων ειδήσεων',
+  'Headlines from RSS feeds run along one line, like on a news channel. Point at it to stop.': 'Οι τίτλοι από ροές RSS κυλούν σε μία γραμμή, όπως σε ειδησεογραφικό κανάλι. Στρέψτε το ποντίκι πάνω της για να σταματήσει.',
+  'news': 'ειδήσεις',
+  'feed': 'ροή',
+  'Ticker speed': 'Ταχύτητα κύλισης',
+  'Slow': 'Αργά',
+  'Normal': 'Κανονικά',
+  'Fast': 'Γρήγορα',
 };

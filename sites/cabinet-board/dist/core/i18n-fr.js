@@ -888,4 +888,13 @@ export const FR = {
   'Delete the board “{title}”?': 'Supprimer le tableau « {title} » ?',
   'Its cards go with it: {n}. You can undo this.': 'Ses cartes seront supprimées aussi : {n}. Vous pourrez annuler.',
   'The board is empty.': 'Le tableau est vide.',
+  'News ticker': 'Bandeau d’actualités',
+  'Scrolling news ticker': 'Bandeau défilant d’actualités',
+  'Headlines from RSS feeds run along one line, like on a news channel. Point at it to stop.': 'Les titres des flux RSS défilent sur une ligne, comme sur une chaîne d’info. Survolez-la pour l’arrêter.',
+  'news': 'actualités',
+  'feed': 'flux',
+  'Ticker speed': 'Vitesse du bandeau',
+  'Slow': 'Lent',
+  'Normal': 'Normal',
+  'Fast': 'Rapide',
 };

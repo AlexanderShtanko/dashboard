@@ -1,0 +1,73 @@
+import {el} from '../core/dom.js';
+import {icon} from '../core/icons.js';
+import {t,tk} from '../core/i18n.js';
+import {loader, feedsScreen, when} from './rss.js';
+import {SPEEDS, MAX_TICKER_ITEMS, validateTicker, lapSeconds} from './ticker-data.js';
+
+// A news ticker: headlines of the card's RSS feeds run along one line, like a news channel's crawl.
+// Feeds are loaded, cached and edited exactly as in the RSS card. The line stops while the pointer is on it
+// (or a headline has keyboard focus), while the board is hidden by the idle mode, and with "reduce motion"
+// it does not move at all: then it scrolls by hand. A click on a headline opens it.
+
+const SPEED_NAMES = {slow:tk('Медленно'), normal:tk('Обычно'), fast:tk('Быстро')};
+
+function headline(item, copy) {
+  const inner = [el('span', {class:'ticker-source'}, item.source), el('span', {class:'ticker-title'}, item.title)];
+  const attrs = {class:'ticker-item', title:[item.title, item.source, when(item.date)].filter(Boolean).join(' · ')};
+  // The second copy only closes the loop: screen readers and Tab skip it.
+  if (copy) Object.assign(attrs, {'aria-hidden':'true', tabindex:-1});
+  return el('li', copy ? {class:'ticker-copy'} : {}, item.link ? el('a', {...attrs, href:item.link, rel:'noreferrer', draggable:'false', 'data-no-card-drag':true}, ...inner)
+    : el('span', attrs, ...inner));
+}
+
+export const ticker = {
+  type:'ticker', version:1, title:tk('Бегущая строка'), catalogTitle:tk('Бегущая строка новостей'),
+  description:tk('Заголовки из RSS-лент бегут по строке, как на новостном канале. Наведите мышь, чтобы остановить.'),
+  keywords:['RSS', tk('новости'), tk('лента')],
+  icon:'ticker', size:{w:640,h:112}, minSize:{w:260,h:96},
+  createData:() => ({feeds:[], speed:'normal'}),
+  validate:validateTicker,
+  renderCard(ctx) {
+    const element = el('div', {class:'ticker-card'});
+    if (!ctx.node.data.feeds.length) {
+      element.append(el('button', {type:'button', class:'weather-empty ticker-empty', onClick:ctx.open}, icon('ticker'), el('span', {}, t('Добавить ленту'))));
+      return {element};
+    }
+    const track = el('ul', {class:'ticker-track'});
+    const line = el('div', {class:'ticker-line', role:'marquee', 'aria-label':t('Бегущая строка')}, track);
+    const note = el('p', {class:'muted rss-note ticker-note', role:'status'});
+    const blockedButton = el('button', {type:'button', class:'text-button rss-allow', 'data-no-card-drag':true, hidden:true}, t('Разрешить чтение лент'));
+    element.append(blockedButton, line, note);
+    let shown = '';
+    const pace = () => element.style.setProperty('--ticker-lap', lapSeconds(track.scrollWidth, ctx.latest().data.speed) + 's');
+    const resize = new ResizeObserver(pace);
+    resize.observe(track);
+    const data = loader(ctx, ({feeds, items, errors, loading, blocked}) => {
+      blockedButton.hidden = !blocked.length;
+      blockedButton.onclick = data.unblock;
+      const list = items.slice(0, MAX_TICKER_ITEMS);
+      const failed = Object.keys(errors).filter(url => feeds.some(feed => feed.url === url));
+      line.hidden = !list.length;
+      note.textContent = list.length ? '' : loading ? t('Загружаем ленты…') : failed.length ? errors[failed[0]] : blocked.length ? '' : t('В лентах пока пусто.');
+      note.hidden = !note.textContent;
+      // Rebuild the line only when the headlines change, so a refresh does not make it jump back.
+      const key = JSON.stringify(list.map(item => [item.link, item.title, item.source]));
+      if (key === shown) return;
+      shown = key;
+      track.replaceChildren(...list.map(item => headline(item, false)), ...list.map(item => headline(item, true)));
+      pace();
+    });
+    data.load();
+    return {element, dispose() { data.dispose();resize.disconnect(); }};
+  },
+  renderScreen(ctx) {
+    const chips = el('div', {class:'ticker-speeds', role:'radiogroup', 'aria-label':t('Скорость строки')});
+    const paint = () => {
+      const current = ctx.latest().data.speed ?? 'normal';
+      chips.replaceChildren(...Object.keys(SPEEDS).map(speed => el('button', {type:'button', class:'chip-button', role:'radio',
+        'aria-checked':String(speed === current), onClick:() => { ctx.update({...ctx.latest().data, speed}, {render:false});paint(); }}, t(SPEED_NAMES[speed]))));
+    };
+    paint();
+    return feedsScreen(ctx, {before:el('section', {class:'ticker-settings'}, el('h2', {}, t('Скорость строки')), chips)});
+  },
+};

@@ -16,5 +16,6 @@ import {search} from './search.js';
 import {sites} from './sites.js';
 import {currency} from './currency.js';
 import {rss} from './rss.js';
+import {ticker} from './ticker.js';
 export const registry=new WidgetRegistry();
-for(const definition of [search,note,tasks,kanban,daily,folder,links,sites,focus,clock,todayWidget,calendar,weather,currency,rss,hebrew,savings])registry.register(definition);
+for(const definition of [search,note,tasks,kanban,daily,folder,links,sites,focus,clock,todayWidget,calendar,weather,currency,rss,ticker,hebrew,savings])registry.register(definition);

@@ -888,4 +888,13 @@ export const DE = {
   'Delete the board “{title}”?': 'Board „{title}“ löschen?',
   'Its cards go with it: {n}. You can undo this.': 'Ihre Karten werden mitgelöscht: {n}. Das lässt sich rückgängig machen.',
   'The board is empty.': 'Das Board ist leer.',
+  'News ticker': 'Nachrichtenticker',
+  'Scrolling news ticker': 'Laufender Nachrichtenticker',
+  'Headlines from RSS feeds run along one line, like on a news channel. Point at it to stop.': 'Schlagzeilen aus RSS-Feeds laufen über eine Zeile wie bei einem Nachrichtensender. Zum Anhalten mit der Maus darauf zeigen.',
+  'news': 'Nachrichten',
+  'feed': 'Feed',
+  'Ticker speed': 'Tempo des Tickers',
+  'Slow': 'Langsam',
+  'Normal': 'Normal',
+  'Fast': 'Schnell',
 };
