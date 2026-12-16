@@ -102,7 +102,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars','fireflies','clouds']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -240,4 +240,53 @@ test('starry sky background: stars twinkle softly, shooting stars fly and burn o
   let alive=true,steps=0;while(alive&&steps<200){alive=stepMeteor(meteor,1/60);steps++;assert.ok(meteorLight(meteor)>=0&&meteorLight(meteor)<=1);}
   assert.ok(!alive&&steps<120,'burns out in under two seconds');
   for(let i=0;i<50;i++){const d=nextMeteor(true,rand),l=nextMeteor(false,rand);assert.ok(d>=4&&d<=10);assert.ok(l>=8&&l<=18);}
+});
+
+test('fireflies background: fireflies wander visibly, flash in turn and stay over the meadow',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('fireflies'),'fireflies');assert.ok(BACKGROUND_THEME.fireflies&&BACKGROUND_THEME_DARK.fireflies);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=fireflies]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=fireflies]')&&css.includes('.fireflies-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','Fireflies'],['fr','Lucioles'],['de','Glühwürmchen'],['el','Πυγολαμπίδες'],['he','גחליליות']]){setLang(lang);assert.equal(t('Светлячки'),word);}
+  setLang('ru');
+  const {makeFireflies,fireflyAt,fireflyGlow,treeLine,FIREFLY_LAYERS,EMBER}=await import('../dist/core/fireflies.js');
+  let seed=5;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const big=makeFireflies(1920,1080,rand),small=makeFireflies(390,844,rand);
+  assert.equal(big.length,FIREFLY_LAYERS.length);
+  const total=layers=>layers.reduce((sum,layer)=>sum+layer.length,0);
+  assert.ok(total(big)>=80&&total(big)<=220,'desktop '+total(big));assert.ok(total(small)<total(big)&&small.every(layer=>layer.length>=3));
+  for(const fly of big.flat()){
+    let low=1,high=0,moved=0,prev=fireflyAt(fly,0);
+    for(let time=0;time<20;time+=.1){const at=fireflyAt(fly,time),glow=fireflyGlow(fly,time);low=Math.min(low,glow);high=Math.max(high,glow);
+      assert.ok(at.y>1080*.2&&at.y<1080+10,'over the meadow '+at.y);moved=Math.max(moved,Math.hypot(at.x-prev.x,at.y-prev.y));prev=at;}
+    assert.ok(low>=EMBER-1e-9&&high<=1&&high>.9,'flashes and glows faintly in between');
+    // Clearly moving, yet never jumping: between 0.5 and 25 px in a tenth of a second at its fastest.
+    assert.ok(moved>.5&&moved<25,'moves '+moved);}
+  // Not all at once: at any moment only some of them are flashing.
+  for(const time of [3,7.5,12]){const lit=big.flat().filter(fly=>fireflyGlow(fly,time)>.5).length;assert.ok(lit>0&&lit<total(big)*.6,'lit '+lit);}
+  for(const x of [0,400,1200,1900])assert.ok(treeLine(x,1080)>1080*.5&&treeLine(x,1080)<1080*.7);
+});
+test('clouds background: clouds drift in three layers, near ones faster, and come round again',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('clouds'),'clouds');assert.ok(BACKGROUND_THEME.clouds&&BACKGROUND_THEME_DARK.clouds);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=clouds]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=clouds]')&&css.includes('.clouds-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','Clouds'],['fr','Nuages'],['de','Wolken'],['el','Σύννεφα'],['he','עננים']]){setLang(lang);assert.equal(t('Облака'),word);}
+  setLang('ru');
+  const {makeClouds,cloudX,cloudPuffs,CLOUD_LAYERS,MARGIN}=await import('../dist/core/clouds.js');
+  let seed=7;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const layers=makeClouds(1920,1080,rand);assert.equal(layers.length,CLOUD_LAYERS.length);
+  for(const [index,layer] of layers.entries())for(const cloud of layer){
+    const {w,y}=CLOUD_LAYERS[index];assert.ok(cloud.w>=w[0]&&cloud.w<=w[1]&&cloud.w<MARGIN);assert.ok(cloud.y>=y[0]&&cloud.y<=y[1]);
+    // Visible drift: at least 5 px a second; it leaves on the right and comes back from the left.
+    assert.ok(cloud.speed>=5);
+    const a=cloudX(cloud,10,1920),b=cloudX(cloud,11,1920);assert.ok(b>a||b<a-1000,'drifts right');
+    for(let time=0;time<300;time+=7){const x=cloudX(cloud,time,1920);assert.ok(x>=-MARGIN&&x<1920+MARGIN);}}
+  // Depth: the near layer moves faster and its clouds are bigger than the far one's.
+  assert.ok(CLOUD_LAYERS[2].speed>CLOUD_LAYERS[0].speed*3&&CLOUD_LAYERS[2].w[0]>CLOUD_LAYERS[0].w[1]);
+  // The sky is never empty: on a desktop screen there are clouds of every layer in view at any time.
+  for(const time of [0,60,240])for(const layer of layers)assert.ok(layer.some(cloud=>{const x=cloudX(cloud,time,1920);return x+cloud.w>0&&x<1920;}),'in view at '+time);
+  for(const flat of [0,.6])for(const puff of cloudPuffs(rand,flat)){assert.ok(puff.x-puff.r*1.25>-.02&&puff.x+puff.r*1.25<1.02,'fits across');assert.ok(puff.y>0&&puff.y<.5);}
 });

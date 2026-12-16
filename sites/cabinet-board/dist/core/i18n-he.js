@@ -214,6 +214,8 @@ export const HE = {
   'Aquarium': 'אקווריום',
   'Northern lights': 'זוהר צפוני',
   'Starry sky': 'שמיים זרועי כוכבים',
+  'Fireflies': 'גחליליות',
+  'Clouds': 'עננים',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive מחובר. מסנכרן…',

@@ -24,6 +24,8 @@ import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
 import {createAurora} from './core/aurora.js';
 import {createStars} from './core/stars.js';
+import {createFireflies} from './core/fireflies.js';
+import {createClouds} from './core/clouds.js';
 import {t,tk,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
@@ -34,6 +36,8 @@ const rain=createRain(); // Rain drops on glass; idle unless the background is '
 const aquarium=createAquarium(); // Fish in a lit tank; idle unless the background is 'aquarium'.
 const aurora=createAurora(); // Northern lights over pines; idle unless the background is 'aurora'.
 const stars=createStars(); // A twinkling night sky with shooting stars; idle unless the background is 'stars'.
+const fireflies=createFireflies(); // Fireflies over a meadow at dusk; idle unless the background is 'fireflies'.
+const clouds=createClouds(); // Clouds drifting across the sky; idle unless the background is 'clouds'.
 const rememberCamera=()=>{if(!list&&!board.hidden)cameras.set(currentParent,camera,board.clientWidth,board.clientHeight);};
 let cloud=null;
 // The first-start window (see buildOnboarding): its mode and the background picked in it.
@@ -354,7 +358,7 @@ function backTarget(){
   const from=store.get(cameFrom.id);return from&&from.type==='folder'&&!lockFor(from.id)?from.id:parent;
 }
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.get(node.type)?.minSize||{w:220,h:170};$('#item-width').min=min.w;$('#item-height').min=min.h;}
-function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);}
+function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
 /**
  * Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held).
@@ -502,7 +506,7 @@ function paintBackground(){
   const photo=key==='photo'?storage.getItem(PHOTO_KEY):null,shown=key==='photo'&&!isPhoto(photo)?DEFAULT_BACKGROUND:key;
   if(key==='photo'&&isPhoto(photo)&&paintedPhoto!==photo){document.documentElement.style.setProperty('--photo',`url("${photo}")`);paintedPhoto=photo;}
   if(key!=='photo'&&paintedPhoto){document.documentElement.style.removeProperty('--photo');paintedPhoto=null;}
-  document.documentElement.dataset.bg=shown;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');
+  document.documentElement.dataset.bg=shown;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');fireflies.set(key==='fireflies');clouds.set(key==='clouds');
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[shown]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));
