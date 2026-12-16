@@ -20,7 +20,8 @@ export function createWidgetMenu(onAction){
   }
   // screen: the menu of an open widget screen; it has no board-only items (open, size, order).
   // at: {x,y} of a right click; the menu opens there instead of under the button.
-  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel='',screen=false,at=null}={}){
+  // header: whether the card shows its title bar now (null: no such item, as in the list view).
+  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel='',screen=false,at=null,header=null}={}){
     if(anchor===button&&!menu.hidden&&!at){close(true);return;}
     close();anchor=button;
     button.setAttribute('aria-expanded','true');
@@ -30,6 +31,7 @@ export function createWidgetMenu(onAction){
       canOpen&&!screen?['open',t(node.type==='folder'?'Открыть папку':'Открыть'),'open']:null,
       ['rename',t('Переименовать'),'edit'],
       list||screen?null:['settings',t('Размер и поворот'),'sliders'],
+      header===null||screen?null:['header',t(header?'Скрыть заголовок':'Показать заголовок'),'header'],
       ['duplicate',t('Дублировать'),'duplicate'],
       '-',
       outLabel?['out',outLabel,'out']:null,

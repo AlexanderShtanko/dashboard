@@ -14,6 +14,7 @@ export function validateWorkspace(input,registry,{own=false}={}){
     if(!object(node)||typeof node.id!=='string'||!node.id||node.id.length>100||typeof node.type!=='string'||typeof node.title!=='string'||node.title.length>160||!Number.isInteger(node.version)||node.version<1||!object(node.data)||!object(node.layout)||!(node.parentId===null||typeof node.parentId==='string'))throw new Error(t('Повреждена запись виджета.'));
     if(node.pinProtected!==undefined&&typeof node.pinProtected!=='boolean')throw new Error(t('Некорректная настройка PIN у виджета.'));
     if(node.color!==undefined&&!isColorKey(node.color))throw new Error(t('Некорректный цвет виджета.'));
+    if(node.header!==undefined&&typeof node.header!=='boolean')throw new Error(t('Некорректная настройка заголовка виджета.'));
     for(const key of ['x','y','w','h','rotation'])if(!Number.isFinite(node.layout[key]))throw new Error(t('Некорректное положение виджета.'));
     if(Math.abs(node.layout.x)>100000||Math.abs(node.layout.y)>100000||node.layout.w<1||node.layout.h<1||node.layout.w>1600||node.layout.h>1600)throw new Error(t('Размер или положение виджета вне допустимого диапазона.'));
     return registry.normalize(node,own); // normalize() returns its own copy unless the node is ours already
@@ -103,6 +104,11 @@ export class BoardStore {
   }
   /** Card colour: a key from core/colors.js, or '' for the default. */
   setColor(id,color){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;if(color)n.color=color;else delete n.color;});}
+  /** Title bar of a card: true shows it, false hides it; `fallback` is the widget's own default (absent = that). */
+  setHeader(id,shown,fallback=true){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;
+    if(shown===fallback)delete n.header;else n.header=shown;
+    if(shown&&n.layout.h<110)n.layout.h+=52; // room for the title bar on a short card (the ticker)
+  });}
   /** Board background: a key from core/colors.js, or '' for the default (grey). */
   setBackground(key){this.commit(draft=>{if(key)draft.background=key;else delete draft.background;});}
   /** Theme: 'light' | 'dark', or anything else for "as in the system". */

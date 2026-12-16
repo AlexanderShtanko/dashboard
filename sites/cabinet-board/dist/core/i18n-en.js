@@ -902,4 +902,7 @@ export const EN = {
   'Обычно': 'Normal',
   'Быстро': 'Fast',
   'Показывать название ленты': 'Show the feed name',
+  'Некорректная настройка заголовка виджета.': 'Invalid widget title setting.',
+  'Скрыть заголовок': 'Hide title',
+  'Показать заголовок': 'Show title',
 };

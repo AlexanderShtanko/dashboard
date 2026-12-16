@@ -107,6 +107,8 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     node.layout = structuredClone(pick(b, l, r, n => n.layout).value);
     const color = look(b, l, r, n => n.color ?? null);
     if (color) node.color = color; else delete node.color;
+    const header = pick(b, l, r, n => n.header ?? null).value;
+    if (header === null) delete node.header; else node.header = header;
     const protectedFlag = pick(b, l, r, n => Boolean(n.pinProtected)).value;
     if (protectedFlag) node.pinProtected = true; else delete node.pinProtected;
     const body = pick(b, l, r, content);

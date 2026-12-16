@@ -898,4 +898,7 @@ export const EL = {
   'Normal': 'Κανονικά',
   'Fast': 'Γρήγορα',
   'Show the feed name': 'Εμφάνιση ονόματος ροής',
+  'Invalid widget title setting.': 'Μη έγκυρη ρύθμιση τίτλου γραφικού στοιχείου.',
+  'Hide title': 'Απόκρυψη τίτλου',
+  'Show title': 'Εμφάνιση τίτλου',
 };
