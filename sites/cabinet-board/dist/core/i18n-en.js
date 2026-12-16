@@ -892,4 +892,13 @@ export const EN = {
   'Удалить доску «{title}»?': 'Delete the board “{title}”?',
   'Вместе с ней удалятся карточки: {n}. Удаление можно отменить.': 'Its cards go with it: {n}. You can undo this.',
   'Доска пустая.': 'The board is empty.',
+  'Бегущая строка': 'News ticker',
+  'Бегущая строка новостей': 'Scrolling news ticker',
+  'Заголовки из RSS-лент бегут по строке, как на новостном канале. Наведите мышь, чтобы остановить.': 'Headlines from RSS feeds run along one line, like on a news channel. Point at it to stop.',
+  'новости': 'news',
+  'лента': 'feed',
+  'Скорость строки': 'Ticker speed',
+  'Медленно': 'Slow',
+  'Обычно': 'Normal',
+  'Быстро': 'Fast',
 };

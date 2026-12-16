@@ -889,4 +889,13 @@ export const HE = {
   'Delete the board “{title}”?': 'למחוק את הלוח „{title}”?',
   'Its cards go with it: {n}. You can undo this.': 'גם הכרטיסים שלו יימחקו: {n}. אפשר לבטל.',
   'The board is empty.': 'הלוח ריק.',
+  'News ticker': 'מבזק רץ',
+  'Scrolling news ticker': 'פס חדשות רץ',
+  'Headlines from RSS feeds run along one line, like on a news channel. Point at it to stop.': 'כותרות מפידי RSS רצות בשורה אחת, כמו בערוץ חדשות. הצביעו עליה עם העכבר כדי לעצור.',
+  'news': 'חדשות',
+  'feed': 'פיד',
+  'Ticker speed': 'מהירות הפס',
+  'Slow': 'לאט',
+  'Normal': 'רגיל',
+  'Fast': 'מהר',
 };

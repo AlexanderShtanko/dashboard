@@ -17,17 +17,17 @@ const SUGGESTED = {
 const suggestions = () => [...(SUGGESTED[getLang()] ?? []), ...SUGGESTED.common].filter(([, url], index, list) => list.findIndex(([, other]) => other === url) === index).slice(0, 5);
 
 const fill = (node, ...children) => node.replaceChildren(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
-const failure = problem => problem?.code === 'EXTENSION_RELOAD_REQUIRED' || problem?.code === 'NEEDS_ACCESS' ? problem.message
+export const failure = problem => problem?.code === 'EXTENSION_RELOAD_REQUIRED' || problem?.code === 'NEEDS_ACCESS' ? problem.message
   : problem?.name === 'TimeoutError' || problem instanceof TypeError ? t('Лента не открылась: нет связи или сайт не пускает.') : problem?.message || t('Не удалось загрузить ленту.');
 
 let relative = null, relativeLang = null;
-function when(date) {
+export function when(date) {
   if (relativeLang !== getLang()) { relativeLang = getLang(); relative = new Intl.RelativeTimeFormat(locale(), {numeric:'auto', style:'short'}); }
   return age(date, Date.now(), (value, unit) => relative.format(value, unit));
 }
 
 /** Loads every feed of the card, keeps them fresh while visible. paint({items, errors, loading, blocked}). */
-function loader(ctx, paint) {
+export function loader(ctx, paint) {
   let disposed = false, running = 0;
   const loaded = {}, errors = {};
   let blocked = [];
@@ -90,7 +90,11 @@ export const rss = {
     data.load();
     return {element, dispose:data.dispose};
   },
-  renderScreen(ctx) {
+  renderScreen:ctx => feedsScreen(ctx),
+};
+
+/** The screen that edits a card's feeds and lists their latest items; `before` goes above the address field. Shared with the ticker. */
+export function feedsScreen(ctx, {before = null} = {}) {
     const root = el('div', {class:'rss-layout'});
     const input = el('input', {type:'url', inputmode:'url', maxlength:500, placeholder:t('Адрес ленты или сайта'), 'aria-label':t('Адрес ленты или сайта'), autocomplete:'off', spellcheck:'false', enterkeyhint:'go'});
     const formStatus = el('p', {class:'muted rss-form-status', role:'status'});
@@ -147,10 +151,9 @@ export const rss = {
     });
     const form = el('form', {class:'weather-search rss-add', onSubmit:event => { event.preventDefault();add(input.value); }},
       icon('rss'), input, el('button', {type:'submit', class:'button primary'}, t('Добавить')));
-    root.append(form, formStatus, feedsBox, itemsBox,
+    root.append(...[before].flat().filter(Boolean), form, formStatus, feedsBox, itemsBox,
       inExtension() ? null : el('p', {class:'muted weather-credit'}, t('Сайты, которые не дают читать ленту с другой страницы, открываются через публичный посредник.')));
     paintFeeds();
     data.load();
     return {element:root, dispose:data.dispose};
-  },
-};
+}
