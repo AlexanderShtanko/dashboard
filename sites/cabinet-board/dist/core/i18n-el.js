@@ -216,6 +216,7 @@ export const EL = {
   'Fireflies': 'Πυγολαμπίδες',
   'Clouds': 'Σύννεφα',
   'Fireplace': 'Τζάκι',
+  'New Year room': 'Πρωτοχρονιάτικο δωμάτιο',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Το Google Drive συνδέθηκε. Συγχρονισμός…',

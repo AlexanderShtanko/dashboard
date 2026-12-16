@@ -215,6 +215,7 @@ export const EN = {
   'Светлячки': 'Fireflies',
   'Облака': 'Clouds',
   'Камин': 'Fireplace',
+  'Новогодняя комната': 'New Year room',
 
   // ── Saving, sync, Google Drive ──
   'Google Диск подключён. Синхронизирую…': 'Google Drive connected. Syncing…',

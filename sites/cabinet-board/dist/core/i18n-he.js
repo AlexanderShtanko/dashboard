@@ -217,6 +217,7 @@ export const HE = {
   'Fireflies': 'גחליליות',
   'Clouds': 'עננים',
   'Fireplace': 'אח',
+  'New Year room': 'חדר השנה החדשה',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive מחובר. מסנכרן…',
