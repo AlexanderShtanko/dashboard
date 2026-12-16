@@ -2545,3 +2545,12 @@ html[data-cards=solid] :is(.widget.drop-target,.widget[data-type=folder].drop-ta
 /* First start: own photo under the live backgrounds (0.43.0). */
 .ob-photo{margin-top:10px;}
 .ob-photo .photo-swatch{width:56px;height:40px;border-radius:12px;}
+
+/* Calm live background (0.48.0): after 10 s without the mouse moving, only the animation is left on screen.
+   html.ui-idle is set by core/idle.js; a move brings everything back a little faster than it went. */
+.app-shell{transition:opacity .35s ease;}
+html.ui-idle :is(.app-shell,.workspace-dock){opacity:0;transition:opacity 1.2s ease,box-shadow .3s ease;}
+/* The dock's rise animation holds its opacity: it is lifted while hidden, and plays again when the dock comes back. */
+html.ui-idle .workspace-dock{animation:none;}
+html.ui-idle,html.ui-idle *{cursor:none!important;}
+@media(prefers-reduced-motion:reduce){.app-shell,html.ui-idle :is(.app-shell,.workspace-dock){transition:none;}}
