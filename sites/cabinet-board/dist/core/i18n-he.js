@@ -899,4 +899,7 @@ export const HE = {
   'Normal': 'רגיל',
   'Fast': 'מהר',
   'Show the feed name': 'להציג את שם הפיד',
+  'Invalid widget title setting.': 'הגדרת כותרת לא תקינה של הווידג׳ט.',
+  'Hide title': 'הסתרת הכותרת',
+  'Show title': 'הצגת הכותרת',
 };

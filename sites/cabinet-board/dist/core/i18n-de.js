@@ -898,4 +898,7 @@ export const DE = {
   'Normal': 'Normal',
   'Fast': 'Schnell',
   'Show the feed name': 'Namen des Feeds anzeigen',
+  'Invalid widget title setting.': 'Ungültige Titeleinstellung des Widgets.',
+  'Hide title': 'Titel ausblenden',
+  'Show title': 'Titel einblenden',
 };

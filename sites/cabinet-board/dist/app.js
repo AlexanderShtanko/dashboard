@@ -139,6 +139,7 @@ const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(!store.get(id)||lockFor(id))return;
   if(action==='color'){attempt(()=>store.setColor(id,cardColor(value)));return;}
   if(action==='lock'){lockCards(id);return;}
+  if(action==='header'){const node=store.get(id);attempt(()=>store.setHeader(id,!headerShown(node),!registry.get(node.type)?.bare));return;}
   if(action==='protect'){
     requirePin(t('Защитить карточку'),()=>{
       if(!store.get(id))return;
@@ -396,13 +397,16 @@ function cardMenu(button,id,at=null){
   const node=store.get(id);if(!node||lockFor(id))return;
   const siblings=store.children(currentParent),index=siblings.findIndex(item=>item.id===id);
   selected=id;inspect();highlight();
-  widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node),at});
+  widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node),at,header:list?null:headerShown(node)});
 }
 let renderedParent;
 /** Everything a card's face depends on. Its place, size and turn are not part of it: those are only repainted. */
+const CARD_CONTROLS='a[href],button,input,textarea,select,label,summary,details,dialog,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=link],[role=menuitem],[role=switch],[role=tab],[role=slider],[tabindex]:not([tabindex="-1"]),.transform-handle';
+/** Whether the card shows its title bar: the card's own choice, else the widget's default (bare widgets start without). */
+const headerShown=node=>node.header??!registry.get(node.type)?.bare;
 function cardSignature(node,locked){
   const inside=node.type==='folder'?store.children(node.id).map(child=>[child.id,child.type,child.title,child.color,!!lockFor(child.id)]):0;
-  return JSON.stringify([locked,node.type,node.version,node.title,node.color,node.data,inside]);
+  return JSON.stringify([locked,node.type,node.version,node.title,node.color,node.header,node.data,inside]);
 }
 function buildCard(node,index,locked){
   cardCleanup=[];
@@ -431,17 +435,24 @@ function buildCard(node,index,locked){
     const options=el('button',{class:'widget-options',type:'button','aria-label':t('Параметры: {title}',{title:node.title}),'aria-haspopup':'menu','aria-controls':'widget-menu','aria-expanded':'false',onClick:event=>cardMenu(event.currentTarget,node.id)},icon('more'));
     const done=el('button',{class:'card-edit-done',type:'button',hidden:true,'aria-label':t('Закончить редактирование: {title}',{title:node.title}),onClick:finishEditing},icon('check'));
     const header=el('header',{class:'widget-header'},dragHandle,options,done);frame.append(header);
-    if(def?.bare){
-      // A card without a title bar (the ticker): its menu opens on a right click, and while it is being
-      // edited (a long press on touch) the ⋯ and ✓ buttons float in its corner. The header stays for keyboard and screen readers.
-      frame.classList.add('bare');
-      frame.addEventListener('contextmenu',event=>{
-        if(event.pointerType==='touch'||event.pointerType==='pen'||event.target.closest('input,textarea'))return;
-        event.preventDefault();
-        const box=frame.getBoundingClientRect(),keyboard=!event.clientX&&!event.clientY;
-        cardMenu(options,node.id,keyboard?{x:box.left+12,y:box.top+12}:{x:event.clientX,y:event.clientY});
-      });
-    }
+    // A click on the card opens its details; a press and move (4 px with the mouse, a long press on touch) carries it
+    // instead. Controls inside the card (links, buttons, fields, checkboxes, anything focusable) keep their own click,
+    // and so does a click that ends a text selection or an inner drag (those stop the click themselves).
+    if(opensDetails)frame.addEventListener('click',event=>{
+      if(event.defaultPrevented||event.button!==0||editingId===node.id||event.target.closest(CARD_CONTROLS))return;
+      if(String(getSelection?.()??'').trim()&&frame.contains(getSelection().anchorNode))return;
+      openNode(node.id);
+    });
+    // Any card's menu opens on a right click (not over text fields, and not where the widget has its own menu).
+    frame.addEventListener('contextmenu',event=>{
+      if(event.defaultPrevented||event.pointerType==='touch'||event.pointerType==='pen'||event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
+      event.preventDefault();
+      const box=frame.getBoundingClientRect(),keyboard=!event.clientX&&!event.clientY;
+      cardMenu(options,node.id,keyboard?{x:box.left+12,y:box.top+12}:{x:event.clientX,y:event.clientY});
+    });
+    // A card without its title bar (menu → «Скрыть заголовок»; the ticker starts so). While it is being edited
+    // (a long press on touch) the ⋯ and ✓ buttons float in its corner. The header stays for keyboard and screen readers.
+    if(!headerShown(node))frame.classList.add('bare');
     const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
     const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));
   }

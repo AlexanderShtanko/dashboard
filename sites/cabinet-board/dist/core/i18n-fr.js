@@ -898,4 +898,7 @@ export const FR = {
   'Normal': 'Normal',
   'Fast': 'Rapide',
   'Show the feed name': 'Afficher le nom du flux',
+  'Invalid widget title setting.': 'Réglage de titre du widget incorrect.',
+  'Hide title': 'Masquer le titre',
+  'Show title': 'Afficher le titre',
 };

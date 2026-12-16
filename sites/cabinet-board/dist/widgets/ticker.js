@@ -8,7 +8,7 @@ import {SPEEDS, MAX_TICKER_ITEMS, validateTicker, lapSeconds} from './ticker-dat
 // Feeds are loaded, cached and edited exactly as in the RSS card. The line stops while the pointer is on it
 // (or a headline has keyboard focus), while the board is hidden by the idle mode, and with "reduce motion"
 // it does not move at all: then it scrolls by hand. A click on a headline opens it.
-// The card has no title bar (bare): a right click opens its menu, and a drag from anywhere moves it.
+// The card starts without its title bar (bare); menu → «Показать заголовок» brings it back.
 
 const SPEED_NAMES = {slow:tk('Медленно'), normal:tk('Обычно'), fast:tk('Быстро')};
 

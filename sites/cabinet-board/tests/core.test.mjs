@@ -322,3 +322,14 @@ test('fireplace background: a flowing flame, hot at the logs and torn into tongu
   low=1;high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
   assert.ok(low>=.79&&high<=1.001&&high-low>.08,'breathes within bounds');
 });
+test('a card title bar can be hidden and shown again; only booleans are accepted',()=>{
+  const {store}=setup();
+  const h0=store.get('note-main').layout.h;
+  store.setHeader('note-main',false);assert.equal(store.get('note-main').header,false);assert.equal(store.get('note-main').layout.h,h0);
+  store.setHeader('note-main',true);assert.equal('header' in store.get('note-main'),false);
+  store.undo();assert.equal(store.get('note-main').header,false);
+  // A widget that starts without it (the ticker) stores the choice to show it, and gets room for the bar.
+  store.setHeader('note-main',true,false);assert.equal(store.get('note-main').header,true);
+  const bad=structuredClone(seed);bad.nodes[0].header='yes';
+  assert.throws(()=>validateWorkspace(bad,registry));
+});

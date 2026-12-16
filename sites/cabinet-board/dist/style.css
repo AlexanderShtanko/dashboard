@@ -2585,6 +2585,7 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 .board:not(.list-view) .widget.bare .widget-drag,.board:not(.list-view) .widget.bare:not(.editing) .widget-options{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .board:not(.list-view) .widget.bare.editing .widget-options{display:inline-flex;}
 .board:not(.list-view) .widget.bare.editing>.widget-header :is(.widget-options,.card-edit-done){background:var(--surface-2,#e9eef6);box-shadow:var(--elev-1);}
-.board:not(.list-view) .widget.bare>.widget-content{padding:4px 14px;height:100%;}
-.board.list-view .widget.bare{height:auto!important;min-height:0;}
+.board:not(.list-view) .widget.bare>.widget-content{padding-top:18px;}
+.board:not(.list-view) .widget.bare[data-type=ticker]>.widget-content{padding:4px 14px;}
+.board.list-view .widget[data-type=ticker]{height:auto!important;min-height:0;}
 .widget.bare .ticker-empty{min-height:0;padding:4px 12px;}
