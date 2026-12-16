@@ -215,6 +215,7 @@ export const EL = {
   'Starry sky': 'Έναστρος ουρανός',
   'Fireflies': 'Πυγολαμπίδες',
   'Clouds': 'Σύννεφα',
+  'Fireplace': 'Τζάκι',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Το Google Drive συνδέθηκε. Συγχρονισμός…',

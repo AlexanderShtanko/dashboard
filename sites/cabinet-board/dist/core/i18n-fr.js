@@ -215,6 +215,7 @@ export const FR = {
   'Starry sky': 'Ciel étoilé',
   'Fireflies': 'Lucioles',
   'Clouds': 'Nuages',
+  'Fireplace': 'Cheminée',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive connecté. Synchronisation…',

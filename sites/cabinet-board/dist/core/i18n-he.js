@@ -216,6 +216,7 @@ export const HE = {
   'Starry sky': 'שמיים זרועי כוכבים',
   'Fireflies': 'גחליליות',
   'Clouds': 'עננים',
+  'Fireplace': 'אח',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive מחובר. מסנכרן…',
