@@ -27,6 +27,7 @@ import {createStars} from './core/stars.js';
 import {createFireflies} from './core/fireflies.js';
 import {createClouds} from './core/clouds.js';
 import {createFireplace} from './core/fireplace.js';
+import {createNewYear} from './core/newyear.js';
 import {createIdle} from './core/idle.js';
 import {t,tk,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
@@ -41,6 +42,7 @@ const stars=createStars(); // A twinkling night sky with shooting stars; idle un
 const fireflies=createFireflies(); // Fireflies over a meadow at dusk; idle unless the background is 'fireflies'.
 const clouds=createClouds(); // Clouds drifting across the sky; idle unless the background is 'clouds'.
 const fireplace=createFireplace(); // A wood fire in a brick hearth; idle unless the background is 'fireplace'.
+const newyear=createNewYear(); // A room with a New Year tree, gifts and garlands; idle unless the background is 'newyear'.
 // With a live background the cards fade out after 10 s without the mouse moving, and come back on any move.
 // Kept on screen while something is in use: a menu or window, a field being typed in, a drag or a card being edited.
 const calm=createIdle({onChange:on=>document.documentElement.classList.toggle('ui-idle',on),busy:()=>document.hidden||!!drag||!!pendingMouseDrag||!!editingId||document.body.classList.contains('detail-mode')||!!document.querySelector('dialog[open],#widget-menu:not([hidden])')||!!document.activeElement?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])')});
@@ -534,7 +536,7 @@ function paintBackground(){
   const photo=key==='photo'?storage.getItem(PHOTO_KEY):null,shown=key==='photo'&&!isPhoto(photo)?DEFAULT_BACKGROUND:key;
   if(key==='photo'&&isPhoto(photo)&&paintedPhoto!==photo){document.documentElement.style.setProperty('--photo',`url("${photo}")`);paintedPhoto=photo;}
   if(key!=='photo'&&paintedPhoto){document.documentElement.style.removeProperty('--photo');paintedPhoto=null;}
-  document.documentElement.dataset.bg=shown;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');fireflies.set(key==='fireflies');clouds.set(key==='clouds');fireplace.set(key==='fireplace');calm.set(BOARD_LIVE.some(([k])=>k===shown));
+  document.documentElement.dataset.bg=shown;snow.set(key==='snow');rain.set(key==='rain');aquarium.set(key==='aquarium');aurora.set(key==='aurora');stars.set(key==='stars');fireflies.set(key==='fireflies');clouds.set(key==='clouds');fireplace.set(key==='fireplace');newyear.set(key==='newyear');calm.set(BOARD_LIVE.some(([k])=>k===shown));
   const theme=window.cabinetTheme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',(theme?.theme==='dark'?BACKGROUND_THEME_DARK:BACKGROUND_THEME)[shown]);
   all('#theme-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeMode===(theme?.mode||'auto'))));

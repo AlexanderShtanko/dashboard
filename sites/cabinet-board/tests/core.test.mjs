@@ -102,7 +102,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars','fireflies','clouds','fireplace']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars','fireflies','clouds','fireplace','newyear']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -337,4 +337,37 @@ test('a card title bar can be hidden and shown again; the card and its minimum f
   assert.equal(registry.minSizeOf({type:'ticker',header:true}).h,registry.get('ticker').minSize.h+52);
   const bad=structuredClone(seed);bad.nodes[0].header='yes';
   assert.throws(()=>validateWorkspace(bad,registry));
+});
+
+test('new year room background: lights twinkle on the tree, the star glows, snow falls in the window',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('newyear'),'newyear');assert.ok(BACKGROUND_THEME.newyear&&BACKGROUND_THEME_DARK.newyear);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=newyear]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=newyear]')&&css.includes('.newyear-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','New Year room'],['fr','Salon du Nouvel An'],['de','Neujahrszimmer'],['el','Πρωτοχρονιάτικο δωμάτιο'],['he','חדר השנה החדשה']]){setLang(lang);assert.equal(t('Новогодняя комната'),word);}
+  setLang('ru');
+  const {room,treeEdge,treeBulbs,bulbGlow,chaseGlow,starGlow,makeFlakes,stepFlake,BULB_COLORS,TIERS}=await import('../dist/core/newyear.js');
+  let seed=21;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  // The tree stands in the middle and fits; the window is beside it on a desktop screen and never off screen.
+  for(const [W,H] of [[1920,1080],[1280,720],[390,844]]){const r=room(W,H);
+    assert.equal(r.cx,W/2);assert.ok(r.top>0&&r.foot<H&&r.cx-r.half>=0&&r.cx+r.half<=W);
+    assert.ok(r.window.x>=0&&r.window.x+r.window.w<=W&&r.window.y+r.window.h<r.floor);
+    if(W>1000)assert.ok(r.window.x+r.window.w<r.cx-r.half,'window beside the tree');}
+  // A fir: narrow at the tip, widest at the lowest boughs, each tier wider than the one above.
+  assert.ok(treeEdge(.01)<.25&&treeEdge(.999)>.95&&treeEdge(.999)<=1.0001);assert.equal(treeEdge(-.1),0);assert.equal(treeEdge(1.1),0);
+  for(let tier=1;tier<TIERS;tier++)assert.ok(treeEdge((tier+.99)/TIERS)>treeEdge((tier-.01)/TIERS));
+  const bulbs=treeBulbs(rand);assert.ok(bulbs.length>=35&&bulbs.length<=80,'bulbs '+bulbs.length);
+  for(const bulb of bulbs){assert.ok(Math.abs(bulb.u)<1&&bulb.v>0&&bulb.v<1&&bulb.color<BULB_COLORS.length);
+    let low=1,high=0;for(let time=0;time<12;time+=.05){const g=bulbGlow(bulb,time);low=Math.min(low,g);high=Math.max(high,g);}
+    assert.ok(low>=.25-1e-9&&high<=1&&high-low>.6,'twinkles, never out');}
+  // Not in step: at any moment some bulbs are bright and some dim.
+  for(const time of [1,4.2,9]){const lit=bulbs.filter(bulb=>bulbGlow(bulb,time)>.6).length;assert.ok(lit>3&&lit<bulbs.length-3);}
+  // The ceiling garland is a travelling wave; the star only breathes.
+  assert.ok(Math.abs(chaseGlow(0,1)-chaseGlow(3,1))>.05);for(let i=0;i<30;i++){const g=chaseGlow(i,2.5);assert.ok(g>=.3-1e-9&&g<=1);}
+  let low=1,high=0;for(let time=0;time<20;time+=.05){const g=starGlow(time);low=Math.min(low,g);high=Math.max(high,g);}
+  assert.ok(low>=.69&&high<=1.001&&high-low>.15);
+  const flakes=makeFlakes(40,rand),before=flakes.map(flake=>flake.y);
+  for(let step=0;step<600;step++)for(const flake of flakes){stepFlake(flake,1/30);assert.ok(flake.x>=0&&flake.x<=1&&flake.y>=0&&flake.y<=1);}
+  assert.ok(flakes.some((flake,i)=>flake.y!==before[i]));
 });

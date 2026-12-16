@@ -216,6 +216,7 @@ export const DE = {
   'Fireflies': 'Glühwürmchen',
   'Clouds': 'Wolken',
   'Fireplace': 'Kamin',
+  'New Year room': 'Neujahrszimmer',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive verbunden. Synchronisiere…',
