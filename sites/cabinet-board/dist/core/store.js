@@ -1,4 +1,5 @@
 import {isColorKey} from './colors.js';
+import {HEADER_H} from './registry.js';
 import {t,isLang,getLang,browserLang,retranslateNodes} from './i18n.js';
 const KEY='cabinet-board:workspace:v1';
 // Light / dark theme saved with the board, so it follows sync; nothing saved means "as in the system".
@@ -106,8 +107,10 @@ export class BoardStore {
   setColor(id,color){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;if(color)n.color=color;else delete n.color;});}
   /** Title bar of a card: true shows it, false hides it; `fallback` is the widget's own default (absent = that). */
   setHeader(id,shown,fallback=true){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;
+    const was=n.header??fallback;
     if(shown===fallback)delete n.header;else n.header=shown;
-    if(shown&&n.layout.h<110)n.layout.h+=52; // room for the title bar on a short card (the ticker)
+    // The card keeps its content area: it grows by the bar's height when the bar comes back and shrinks when it goes.
+    if(shown!==was)n.layout.h=Math.min(1600,Math.max(40,n.layout.h+(shown?HEADER_H:-HEADER_H)));
   });}
   /** Board background: a key from core/colors.js, or '' for the default (grey). */
   setBackground(key){this.commit(draft=>{if(key)draft.background=key;else delete draft.background;});}

@@ -322,14 +322,19 @@ test('fireplace background: a flowing flame, hot at the logs and torn into tongu
   low=1;high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
   assert.ok(low>=.79&&high<=1.001&&high-low>.08,'breathes within bounds');
 });
-test('a card title bar can be hidden and shown again; only booleans are accepted',()=>{
+test('a card title bar can be hidden and shown again; the card and its minimum follow',()=>{
   const {store}=setup();
-  const h0=store.get('note-main').layout.h;
-  store.setHeader('note-main',false);assert.equal(store.get('note-main').header,false);assert.equal(store.get('note-main').layout.h,h0);
-  store.setHeader('note-main',true);assert.equal('header' in store.get('note-main'),false);
+  const h0=store.get('note-main').layout.h,min=registry.minSizeOf(store.get('note-main')).h;
+  store.setHeader('note-main',false);assert.equal(store.get('note-main').header,false);assert.equal(store.get('note-main').layout.h,h0-52);
+  assert.equal(registry.minSizeOf(store.get('note-main')).h,min-52);
+  store.setHeader('note-main',true);assert.equal('header' in store.get('note-main'),false);assert.equal(store.get('note-main').layout.h,h0);
   store.undo();assert.equal(store.get('note-main').header,false);
-  // A widget that starts without it (the ticker) stores the choice to show it, and gets room for the bar.
-  store.setHeader('note-main',true,false);assert.equal(store.get('note-main').header,true);
+  // A headerless card may stay shorter than the widget's minimum after a reload.
+  store.update('note-main',{layout:{h:min-40}});
+  const again=validateWorkspace(structuredClone(store.state),registry);
+  assert.equal(again.nodes.find(n=>n.id==='note-main').layout.h,min-40);
+  // The ticker starts without the bar: showing it stores the choice and adds room.
+  assert.equal(registry.minSizeOf({type:'ticker',header:true}).h,registry.get('ticker').minSize.h+52);
   const bad=structuredClone(seed);bad.nodes[0].header='yes';
   assert.throws(()=>validateWorkspace(bad,registry));
 });
