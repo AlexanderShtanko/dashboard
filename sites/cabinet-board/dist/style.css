@@ -2602,3 +2602,6 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
   .board:not(.list-view) .widget.bare.editing>.widget-header{top:100%;bottom:auto;inset-inline-end:auto;left:50%;translate:-50% 0;margin-top:calc(10px * var(--inverse,1));scale:var(--inverse,1);transform-origin:top center;display:flex;gap:6px;padding:4px;border-radius:999px;background:var(--surface-0,#fff);box-shadow:var(--elev-2,0 4px 14px #0003);}
   .board:not(.list-view) .widget.bare.editing .widget-options,.board:not(.list-view) .widget.bare.editing .card-edit-done:not([hidden]){position:static;width:36px;height:36px;min-width:0;padding:0;overflow:visible;clip-path:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
 }
+/* Folder card (0.51.3): no widget count, only «Открыть папку», centred at the bottom. */
+.folder-caption{justify-content:center;margin-top:auto;}
+.folder-caption .text-button{padding:4px 12px;}

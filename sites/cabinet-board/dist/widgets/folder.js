@@ -1,9 +1,8 @@
 import {el,symbol} from '../core/dom.js';
 import {openMenu} from '../core/ui.js';
-import {t,tk,plural} from '../core/i18n.js';
+import {t,tk} from '../core/i18n.js';
 
-// Like a folder of shortcuts: each tile opens its widget, the caption opens the whole folder.
-function count(n){return n+' '+plural(n,'виджет|виджета|виджетов');}
+// Like a folder of shortcuts: each tile opens its widget, the button under them opens the whole folder.
 
 // A tile can be carried straight out of the folder card: drag it with the mouse, or hold it
 // with a finger and drag. Dropped outside the folder it lands on the board at that spot.
@@ -92,7 +91,7 @@ export const folder={type:'folder',version:1,title:tk('Новая папка'),c
       el('span',{},t('Пусто')));
     return el('div',{class:'folder-preview'},
       nested.length?tiles:empty,
-      el('div',{class:'folder-caption'},el('span',{},nested.length?count(nested.length):''),
+      el('div',{class:'folder-caption'},
         el('button',{type:'button',class:'text-button',onClick:open},t('Открыть папку'))));
   },
 };
