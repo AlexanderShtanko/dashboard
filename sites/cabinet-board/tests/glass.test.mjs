@@ -60,3 +60,10 @@ test('a board seen for the first time opens at 100%, «Показать всё»
   assert.ok(app.includes("$('#fit').onclick=()=>{fit();"));
   assert.ok(!/navigate\(\);fit\(\)/.test(app), 'new boards from templates, backups or files start at most at 100%');
 });
+
+test('solid cards are slightly see-through, without blur', () => {
+  const css = readFileSync(new URL('../dist/style.css', import.meta.url), 'utf8');
+  const rule = css.match(/html\[data-cards=solid\] :is\(\.widget,[^{]*\)\{([^}]*)\}/);
+  assert.ok(rule && rule[1].includes('86%,transparent') && !rule[1].includes('backdrop-filter'));
+  assert.ok(css.includes('prefers-reduced-transparency:reduce){html[data-cards=solid]'));
+});
