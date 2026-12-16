@@ -41,3 +41,19 @@ test('feed items carry a picture when the feed has one', () => {
   const json = feedFromJson({status:'ok', feed:{title:'J'}, items:[{title:'X', link:'https://n.test/x', thumbnail:'https://img.test/x.jpg'}]}, 'https://n.test/');
   assert.equal(json.items[0].image, 'https://img.test/x.jpg');
 });
+
+import {remember, forget, recentFor, readHistory, saveHistory, HISTORY_KEY, MAX_HISTORY} from '../dist/widgets/search-data.js';
+test('recent searches: newest first, no repeats, capped, stored only as a plain list', () => {
+  let list = [];
+  for (const q of ['погода', 'курс евро', '  Погода  ', 'новости']) list = remember(list, q);
+  assert.deepEqual(list, ['новости', 'Погода', 'курс евро']);
+  for (let i = 0; i < 20; i++) list = remember(list, 'q' + i);
+  assert.equal(list.length, MAX_HISTORY);
+  assert.deepEqual(forget(['a', 'B'], 'b'), ['a']);
+  assert.deepEqual(recentFor(['курс евро', 'курс доллара', 'погода'], 'кур', 3), ['курс евро', 'курс доллара']);
+  assert.deepEqual(recentFor(['погода'], 'погода'), []);
+  const store = new Map(), storage = {getItem:k => store.get(k) ?? null, setItem:(k, v) => store.set(k, v), removeItem:k => store.delete(k)};
+  saveHistory(['a', 'b'], storage);assert.deepEqual(readHistory(storage), ['a', 'b']);
+  saveHistory([], storage);assert.equal(store.has(HISTORY_KEY), false);
+  store.set(HISTORY_KEY, '{broken');assert.deepEqual(readHistory(storage), []);
+});

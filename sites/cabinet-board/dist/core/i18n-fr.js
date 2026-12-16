@@ -902,4 +902,7 @@ export const FR = {
   'Invalid widget title setting.': 'Réglage de titre du widget incorrect.',
   'Hide title': 'Masquer le titre',
   'Show title': 'Afficher le titre',
+  'Remove from history: {text}': 'Retirer de l’historique : {text}',
+  'Remove from history': 'Retirer de l’historique',
+  'Clear history': 'Effacer l’historique',
 };

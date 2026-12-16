@@ -2616,3 +2616,11 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 /* Folder card (0.51.3): no widget count, only «Открыть папку», centred at the bottom. */
 .folder-caption{justify-content:center;margin-top:auto;}
 .folder-caption .text-button{padding:4px 12px;}
+/* Recent searches in the search card (0.52.0): × on each, «Очистить историю» under them. */
+.gsearch-option .gsearch-forget{margin-inline-start:auto;flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:var(--on-surface-variant);opacity:0;}
+.gsearch-option[aria-selected=true] .gsearch-forget,.gsearch-option:hover .gsearch-forget{opacity:1;}
+.gsearch-forget:hover{background:var(--state-hover);}
+.gsearch-forget svg{width:16px;height:16px;}
+.gsearch-history-foot{display:flex;justify-content:flex-end;padding:2px 12px 4px;}
+.gsearch-history-foot .text-button{font-size:13px;}
+@media(pointer:coarse){.gsearch-option .gsearch-forget{opacity:1;width:36px;height:36px;}}

@@ -1,6 +1,6 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
-import {cleanQuery, hasEngineSearch, highlightParts, isSearch, resultsUrl, searchTarget, MAX_QUERY} from './search-data.js';
+import {cleanQuery, hasEngineSearch, highlightParts, isSearch, resultsUrl, searchTarget, MAX_QUERY, readHistory, saveHistory, remember, forget, recentFor} from './search-data.js';
 import {fetchSuggestions} from './search-api.js';
 import {t,tk} from '../core/i18n.js';
 
@@ -10,7 +10,8 @@ import {t,tk} from '../core/i18n.js';
 // such API, so it searches Google. Hints come from Google's suggest service either way.
 // Hints appear as you type; ↑/↓ walk through them, Enter opens the results, Esc closes the list.
 // Ctrl/⌘/Shift + Enter (or a middle click on a hint) opens the results in a new tab.
-// Nothing typed here is saved with the board.
+// Nothing typed here is saved with the board. The last searches stay on this device only (localStorage): an empty
+// field shows them on focus, and while typing the matching ones come first. Each has × to forget it.
 
 let uid = 0;
 
@@ -23,6 +24,7 @@ function open(url, background) {
 
 /** Runs the query: with Chrome's default engine when the browser lets us, otherwise on Google. */
 function runSearch(query, background) {
+  saveHistory(remember(readHistory(), query));
   const target = searchTarget(query, {background});
   if (!target.engine) { open(target.url, background);return; }
   const fallback = () => open(resultsUrl(target.text), background);
@@ -88,9 +90,16 @@ function searchBox(ctx) {
       onPointermove:() => { if (active !== index) highlight(index, {fill:false}); },
       onClick:event => choose(index, event.ctrlKey || event.metaKey || event.shiftKey),
       onAuxclick:event => { if (event.button === 1) { event.preventDefault();choose(index, true); } }},
-      el('span', {class:'gsearch-option-icon', 'aria-hidden':'true'}, icon(item.url ? 'links' : 'search')),
+      el('span', {class:'gsearch-option-icon', 'aria-hidden':'true'}, icon(item.url ? 'links' : item.recent ? 'history' : 'search')),
       el('span', {class:'gsearch-option-text'}, ...(item.url ? [el('span', {}, item.text), item.title ? el('small', {}, ' — ' + item.title) : null]
-        : highlightParts(item.text, typed).map(part => part.typed ? part.text : el('b', {}, part.text)))))));
+        : highlightParts(item.text, typed).map(part => part.typed ? part.text : el('b', {}, part.text)))),
+      item.recent ? el('button', {type:'button', class:'gsearch-forget', tabindex:-1, 'aria-label':t('Удалить из истории: {text}', {text:item.text}), title:t('Удалить из истории'),
+        onPointerdown:event => event.preventDefault(),
+        onClick:event => { event.stopPropagation();saveHistory(forget(readHistory(), item.text));showRecent(); }}, icon('close')) : null)));
+    // Under the recent searches of an empty field: one button to forget them all.
+    if (items.some(item => item.recent) && !cleanQuery(typed)) list.append(el('li', {role:'presentation', class:'gsearch-history-foot'},
+      el('button', {type:'button', class:'text-button', tabindex:-1, onPointerdown:event => event.preventDefault(),
+        onClick:() => { saveHistory([]);close(); }}, t('Очистить историю'))));
     const visible = items.length > 0 && document.activeElement === input;
     list.hidden = !visible;
     form.classList.toggle('suggesting', visible);
@@ -101,18 +110,30 @@ function searchBox(ctx) {
       place();
     }
   }
+  /** Recent searches only: an empty field, or the list refreshed after one was forgotten. */
+  function showRecent() {
+    const recent = recentFor(readHistory(), typed, cleanQuery(typed) ? 3 : undefined).map(text => ({text, recent:true}));
+    if (cleanQuery(typed)) { suggest();return; }
+    if (recent.length) show(recent);else close();
+  }
   async function suggest() {
     request?.abort();
     const query = cleanQuery(typed);
-    if (!query) { close();return; }
+    if (!query) { showRecent();return; }
     const controller = request = new AbortController();
     try {
       const suggestions = await fetchSuggestions(query, {signal:controller.signal});
-      if (!disposed && request === controller && cleanQuery(typed) === query) show(suggestions);
+      if (!disposed && request === controller && cleanQuery(typed) === query) show(withRecent(suggestions));
     } catch {
-      // No network or Google said no: searching still works, just without hints.
-      if (!disposed && request === controller) close();
+      // No network or Google said no: searching still works, just without hints (recent searches still help).
+      if (!disposed && request === controller) { const recent = withRecent([]);if (recent.length) show(recent);else close(); }
     }
+  }
+  /** Up to 3 recent searches that start with the typed text, then the suggestions without them. */
+  function withRecent(suggestions) {
+    const recent = recentFor(readHistory(), typed, 3);
+    const known = new Set(recent.map(text => text.toLocaleLowerCase()));
+    return [...recent.map(text => ({text, recent:true})), ...suggestions.filter(item => item.url || !known.has(item.text.toLocaleLowerCase()))];
   }
   function choose(index, background = false) {
     const item = items[index];
@@ -133,22 +154,26 @@ function searchBox(ctx) {
   input.addEventListener('input', () => {
     typed = input.value;clear.hidden = !typed;active = -1;
     clearTimeout(debounce);
-    if (!cleanQuery(typed)) { close();return; }
+    if (!cleanQuery(typed)) { showRecent();return; }
     debounce = setTimeout(suggest, 120);
   });
-  input.addEventListener('focus', () => { if (cleanQuery(input.value) && shownFor === null) { typed = input.value;suggest(); } });
+  input.addEventListener('focus', () => { if (shownFor === null) { typed = input.value;if (cleanQuery(typed)) suggest();else showRecent(); } });
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 0));
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
     const open = !list.hidden && items.length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();event.stopPropagation();
-      if (!open) { if (cleanQuery(input.value)) { typed = input.value;suggest(); } return; }
+      if (!open) { typed = input.value;if (cleanQuery(typed)) suggest();else showRecent();return; }
       const step = event.key === 'ArrowDown' ? 1 : -1;
       // -1 is the typed text itself, as in Chrome: going past the ends returns to it.
       let next = active + step;
       if (next >= items.length) next = -1;else if (next < -1) next = items.length - 1;
       highlight(next);
+    } else if (event.key === 'Delete' && event.shiftKey && open && items[active]?.recent) {
+      // Shift+Delete forgets the highlighted recent search, as in Chrome's address bar.
+      event.preventDefault();event.stopPropagation();
+      saveHistory(forget(readHistory(), items[active].text));input.value = typed;showRecent();
     } else if (event.key === 'Escape') {
       event.preventDefault();event.stopPropagation();
       if (open) { input.value = typed;close(); } else if (input.value) { input.value = typed = '';clear.hidden = true; } else input.blur();

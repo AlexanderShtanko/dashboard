@@ -903,4 +903,7 @@ export const HE = {
   'Invalid widget title setting.': 'הגדרת כותרת לא תקינה של הווידג׳ט.',
   'Hide title': 'הסתרת הכותרת',
   'Show title': 'הצגת הכותרת',
+  'Remove from history: {text}': 'הסרה מההיסטוריה: {text}',
+  'Remove from history': 'הסרה מההיסטוריה',
+  'Clear history': 'ניקוי ההיסטוריה',
 };
