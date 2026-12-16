@@ -2317,6 +2317,34 @@ html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=newyear]{--swatch:r
 .today-screen .today-week{font-size:14px;}
 .mcal-title:disabled{opacity:1;color:var(--on-surface);}
 
+/* Analog clock (0.55.0): a round dial that fills the card and stays round; never mirrored in RTL. */
+.analog-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:100%;min-height:0;container-type:size;}
+.analog-dial{display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;direction:ltr;overflow:visible;}
+.analog-face{fill:color-mix(in srgb,var(--on-surface) 4%,transparent);stroke:var(--outline-variant);stroke-width:1.5;}
+.analog-tick{stroke:var(--on-surface-variant);stroke-width:1.2;stroke-linecap:round;opacity:.55;}
+.analog-tick.major{stroke:var(--on-surface);stroke-width:3;opacity:.9;}
+.analog-number{fill:var(--on-surface);font:500 20px var(--font);font-variant-numeric:tabular-nums;}
+.analog-number.roman{font-size:16px;letter-spacing:-.02em;}
+.analog-hand{stroke:var(--on-surface);stroke-linecap:round;}
+.analog-hand.second{stroke:var(--accent,var(--primary));}
+.analog-pin{fill:var(--on-surface);}
+.analog-pin-second{fill:var(--accent,var(--primary));}
+.analog-city{flex:none;font:500 13px/1.3 var(--font);color:var(--on-surface-variant);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.analog-city[hidden]{display:none;}
+.list-view .analog-card{height:220px;}
+.analog-layout{display:grid;gap:28px;max-width:560px;}
+.analog-screen-face{display:grid;justify-items:center;gap:4px;}
+.analog-screen-face .analog-dial{width:min(320px,70vw);height:auto;aspect-ratio:1;}
+.analog-screen-time{margin-top:10px;font:400 32px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--on-surface);}
+.analog-screen-date{font-size:15px;text-align:center;}
+.analog-place{display:flex;align-items:center;gap:8px;min-height:40px;font-size:16px;}
+.analog-place-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.analog-styles{display:flex;flex-wrap:wrap;gap:8px;}
+.analog-styles .chip-button{font-size:13px;padding:6px 14px;}
+.analog-styles .chip-button[aria-checked=true]{background:var(--primary-container,#d3e3fd);color:var(--on-primary-container,#041e49);border-color:transparent;}
+.analog-layout .form-error[hidden]{display:none;}
+.analog-layout .hebrew-settings h2:not(:first-child){margin-top:14px;}
+
 /* Backups (0.35.0): Menu → Data → Backups */
 .backups-note{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--muted,#5f6368);}
 #backup-list{display:grid;gap:2px;max-height:min(60vh,460px);overflow:auto;}
