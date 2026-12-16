@@ -2488,6 +2488,10 @@ html[data-cards=glass] .board:is(.dragging,.zooming) :is(.widget,.widget[data-ty
   background:color-mix(in srgb,var(--card,var(--surface-0)) 86%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;
 }
 html[data-cards=glass] .board:is(.dragging,.zooming) :is(.widget.drop-target,.widget[data-type=folder].drop-target){background:var(--primary-container);}
+/* Solid cards (0.44.0): the same slightly see-through card as glass at rest during a gesture, without the blur. */
+html[data-cards=solid] :is(.widget,.widget[data-type],.widget.locked-card[data-type]){background:color-mix(in srgb,var(--card,var(--surface-0)) 86%,transparent);}
+html[data-cards=solid] :is(.widget.drop-target,.widget[data-type=folder].drop-target){background:var(--primary-container);}
+@media(prefers-reduced-transparency:reduce){html[data-cards=solid] :is(.widget,.widget[data-type],.widget.locked-card[data-type]){background:var(--card,var(--surface-0));}}
 /* No blur available, or the system asks for less transparency: the usual solid cards. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html[data-cards=glass] :is(.widget,.widget[data-type],.widget.locked-card[data-type]){background:var(--card,var(--surface-0));box-shadow:var(--elev-1);}}
 @media(prefers-reduced-transparency:reduce){html[data-cards=glass] :is(.widget,.widget[data-type],.widget.locked-card[data-type]){background:var(--card,var(--surface-0));-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--elev-1);}}
