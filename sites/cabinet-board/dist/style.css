@@ -2624,3 +2624,24 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 .gsearch-history-foot{display:flex;justify-content:flex-end;padding:2px 12px 4px;}
 .gsearch-history-foot .text-button{font-size:13px;}
 @media(pointer:coarse){.gsearch-option .gsearch-forget{opacity:1;width:36px;height:36px;}}
+
+/* ───────── Dock at rest: a small pill at the bottom; hover, a tap or the keyboard opens the full dock ───────── */
+/* The dock keeps its size (fit and insets read it) and is clipped down to the pill, so it opens from it. */
+.dock-hotspot{position:fixed;z-index:2499;left:50%;translate:-50% 0;bottom:0;width:240px;height:52px;}
+body.detail-mode .dock-hotspot{display:none;}
+.workspace-dock{clip-path:inset(calc(100% - 16px) calc(50% - 34px) 4px round 999px);transition:clip-path .42s cubic-bezier(.2,.9,.3,1.1),box-shadow .3s ease;}
+.workspace-dock>*{opacity:0;scale:.9;transition:opacity .18s ease,scale .3s cubic-bezier(.3,1.4,.5,1);}
+:is(.workspace-dock.open,.workspace-dock:has(:focus-visible)){clip-path:inset(0 0 0 0 round 24px);}
+:is(.workspace-dock.open,.workspace-dock:has(:focus-visible))>*{opacity:1;scale:1;transition-delay:.08s;}
+@media(hover:hover){
+  .dock-hotspot:hover+.workspace-dock,.workspace-dock:hover{clip-path:inset(0 0 0 0 round 24px);}
+  :is(.dock-hotspot:hover+.workspace-dock,.workspace-dock:hover)>*{opacity:1;scale:1;transition-delay:.08s;}
+  .dock-hotspot:hover{cursor:pointer;}
+}
+@media(prefers-reduced-motion:reduce){.workspace-dock,.workspace-dock>*{transition:none !important;}}
+/* The dock and its pill look like a card: glass (or the solid card) with no rim; only a soft shadow when open. */
+html .workspace-dock{background:color-mix(in srgb,var(--card,var(--surface-0)) 86%,transparent);border:0;box-shadow:var(--elev-2);}
+html[data-cards=glass] .workspace-dock{background:var(--glass-sheen),color-mix(in srgb,var(--card,var(--surface-0)) var(--glass-mix),transparent);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);}
+@media(hover:hover){html .workspace-dock:hover{box-shadow:var(--elev-3);}}
+@media(prefers-reduced-transparency:reduce){html .workspace-dock{background:var(--card,var(--surface-0));-webkit-backdrop-filter:none;backdrop-filter:none;}}

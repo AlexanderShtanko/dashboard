@@ -742,6 +742,15 @@ function showCard(id){
   const flash=el('span',{class:'search-flash','aria-hidden':'true'});
   flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
 }
+// The dock rests as a small pill: a mouse opens it by hovering (CSS), a finger or pen by a first tap that only opens it.
+{const dock=$('.workspace-dock');let swallow=false;
+  const open=()=>dock.classList.add('open'),shut=()=>dock.classList.remove('open');
+  dock.addEventListener('pointerdown',event=>{swallow=event.pointerType!=='mouse'&&!dock.classList.contains('open');if(swallow)open();},true);
+  dock.addEventListener('click',event=>{if(swallow){swallow=false;event.preventDefault();event.stopPropagation();return;}setTimeout(shut,0);},true);
+  $('.dock-hotspot').addEventListener('pointerdown',event=>{if(event.pointerType!=='mouse')open();});
+  document.addEventListener('pointerdown',event=>{if(!dock.contains(event.target)&&!event.target.closest?.('.dock-hotspot'))shut();},true);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')shut();});
+}
 $('#board-menu').onclick=()=>{showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();};
 $('#pin-settings').onclick=()=>requirePin(t('Изменить PIN'),()=>status(t('PIN сохранён.')),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
