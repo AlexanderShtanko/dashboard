@@ -1,5 +1,7 @@
 /** Trusted, bundled widget modules. No runtime evaluation of external code. */
 import {t} from './i18n.js';
+/** Height of a card's title bar on the board; a card without it may be this much shorter. */
+export const HEADER_H=52;
 export class WidgetRegistry {
   #definitions=new Map();
   register(definition){
@@ -9,6 +11,14 @@ export class WidgetRegistry {
     this.#definitions.set(definition.type,Object.freeze({minSize:{w:220,h:170},...definition}));return this;
   }
   get(type){return this.#definitions.get(type);}
+  /** Whether the card shows its title bar: its own choice (node.header), else the widget's default (bare widgets start without). */
+  headerShown(node){return node.header??!this.get(node.type)?.bare;}
+  /** Smallest size of this card: the widget's minSize is for its default look, so a hidden or added title bar moves it. */
+  minSizeOf(node){
+    const def=this.get(node.type),min=def?.minSize??{w:220,h:170},shown=this.headerShown(node);
+    const h=shown===!def?.bare?min.h:shown?min.h+HEADER_H:Math.max(40,min.h-HEADER_H);
+    return {w:min.w,h};
+  }
   list(){return [...this.#definitions.values()];}
   /** Returns a checked (and, if needed, migrated) copy of the node; with own=true the node itself is used. */
   normalize(node,own=false){
@@ -18,7 +28,7 @@ export class WidgetRegistry {
     const result=own?node:structuredClone(node);
     while(result.version<definition.version){const migrate=definition.migrations?.[result.version];if(!migrate)throw new Error(t('Нет миграции для {type} v{version}',{type:node.type,version:result.version}));result.data=migrate(result.data);result.version++;}
     if(!definition.validate(result.data))throw new Error(t('Некорректные данные виджета «{title}».',{title:node.title}));
-    result.layout.w=Math.max(definition.minSize.w,result.layout.w);result.layout.h=Math.max(definition.minSize.h,result.layout.h);
+    const min=this.minSizeOf(result);result.layout.w=Math.max(min.w,result.layout.w);result.layout.h=Math.max(min.h,result.layout.h);
     return result;
   }
 }

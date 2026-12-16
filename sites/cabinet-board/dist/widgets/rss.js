@@ -2,6 +2,7 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {t,tk,getLang,locale} from '../core/i18n.js';
 import {validateRss, feedAddress, mergeFeeds, hostOf, age, MAX_FEEDS} from './rss-data.js';
+import {previewItem, attachPreview} from '../core/news-preview.js';
 import {cachedFeed, loadFeed, hasAccess, askAccess, inExtension, FRESH_FOR} from './rss-api.js';
 
 // News from RSS / Atom feeds: the newest items of all feeds together. Only the addresses are saved with the board.
@@ -59,12 +60,18 @@ export function loader(ctx, paint) {
     dispose() { disposed = true;clearInterval(interval);document.removeEventListener('visibilitychange', visible); }};
 }
 
+/** "Feed · 5 min ago" under a headline. */
+export const metaLine = item => [item.source, when(item.date)].filter(Boolean).join(' · ');
+
 function itemRow(item, {summary = false} = {}) {
   const inner = [el('span', {class:'rss-title'}, item.title),
     summary && item.summary ? el('span', {class:'rss-summary muted'}, item.summary) : null,
     el('span', {class:'rss-meta muted'}, [item.source, when(item.date)].filter(Boolean).join(' · '))];
-  return el('li', {}, item.link ? el('a', {class:'rss-item', href:item.link, rel:'noreferrer', draggable:'false', 'data-no-card-drag':true, title:item.title}, ...inner)
-    : el('div', {class:'rss-item'}, ...inner));
+  const row = item.link ? el('a', {class:'rss-item', href:item.link, rel:'noreferrer', draggable:'false', 'data-no-card-drag':true}, ...inner)
+    : el('div', {class:'rss-item'}, ...inner);
+  // On the card a headline shows its details (picture, full text) on hover; the screen already lists them.
+  if (!summary) previewItem(row, item, metaLine(item));
+  return el('li', {}, row);
 }
 
 export const rss = {
@@ -88,7 +95,8 @@ export const rss = {
         items.length && failed.length ? el('p', {class:'muted rss-note', role:'status'}, t('Не обновилось: {error}', {error:errors[failed[0]]})) : null);
     });
     data.load();
-    return {element, dispose:data.dispose};
+    const detach = attachPreview(element);
+    return {element, dispose() { data.dispose();detach(); }};
   },
   renderScreen:ctx => feedsScreen(ctx),
 };
