@@ -102,7 +102,7 @@ test('the language is saved with the board and follows sync; unknown values mean
 });
 test('snow background: a known key with its own sky, and flakes that fall and wrap around',async()=>{
   const {BOARD_LIVE,boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
-  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars','fireflies','clouds']);
+  assert.deepEqual(BOARD_LIVE.map(([key])=>key),['snow','rain','aquarium','aurora','stars','fireflies','clouds','fireplace']);
   assert.equal(boardBackground('snow'),'snow');assert.ok(BACKGROUND_THEME.snow&&BACKGROUND_THEME_DARK.snow);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=snow]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=snow]')&&css.includes('.snow-layer{'));
@@ -289,4 +289,34 @@ test('clouds background: clouds drift in three layers, near ones faster, and com
   // The sky is never empty: on a desktop screen there are clouds of every layer in view at any time.
   for(const time of [0,60,240])for(const layer of layers)assert.ok(layer.some(cloud=>{const x=cloudX(cloud,time,1920);return x+cloud.w>0&&x<1920;}),'in view at '+time);
   for(const flat of [0,.6])for(const puff of cloudPuffs(rand,flat)){assert.ok(puff.x-puff.r*1.25>-.02&&puff.x+puff.r*1.25<1.02,'fits across');assert.ok(puff.y>0&&puff.y<.5);}
+});
+
+test('fireplace background: flames rise from the logs, cool and burn out; sparks fly up; the light flickers',async()=>{
+  const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
+  assert.equal(boardBackground('fireplace'),'fireplace');assert.ok(BACKGROUND_THEME.fireplace&&BACKGROUND_THEME_DARK.fireplace);
+  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('html[data-theme=dark][data-bg=fireplace]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=fireplace]')&&css.includes('.fireplace-layer'));
+  const {t,setLang}=await import('../dist/core/i18n.js');
+  for(const [lang,word] of [['en','Fireplace'],['fr','Cheminée'],['de','Kamin'],['el','Τζάκι'],['he','אח']]){setLang(lang);assert.equal(t('Камин'),word);}
+  setLang('ru');
+  const {hearth,makeFlame,stepFlame,flameLook,makeSpark,stepSpark,flicker,FLAME_COLORS}=await import('../dist/core/fireplace.js');
+  let seed=17;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  for(const [W,H] of [[1920,1080],[390,844]]){
+    const fire=hearth(W,H);assert.ok(fire.w<=W&&fire.base<H&&fire.base-fire.reach>H*.2,'the fire fits the screen');
+    let top=H;
+    for(let i=0;i<200;i++){
+      const flame=makeFlame(fire,rand),y=flame.y;assert.ok(Math.abs(flame.x-fire.cx)<=fire.w*.5&&flame.life<=1.41);
+      let alive=true,steps=0,prev=-1;
+      while(alive&&steps<100){alive=stepFlame(flame,1/30,fire.w*.1);steps++;const look=flameLook(flame);
+        assert.ok(look.color>=prev&&look.color<FLAME_COLORS.length,'only cools');prev=look.color;assert.ok(look.alpha>=0&&look.alpha<=1&&look.size>.2&&look.size<=1);
+        assert.ok(flame.x>-fire.w*.2&&flame.x<W+fire.w*.2);}
+      assert.ok(!alive&&flame.y<y,'rises and burns out');top=Math.min(top,flame.y);
+    }
+    // Tall enough to be seen above the logs, never off the top of the screen.
+    assert.ok(top<fire.base-fire.reach*.5&&top>0,'reach '+top);
+    const spark=makeSpark(fire,rand),sy=spark.y;let alive=true,steps=0;while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;}
+    assert.ok(!alive&&spark.y<sy&&steps<=95);
+  }
+  let low=1,high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
+  assert.ok(low>=.69&&high<=1.001&&high-low>.15,'flickers visibly within bounds');
 });

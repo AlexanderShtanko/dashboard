@@ -214,6 +214,7 @@ export const EN = {
   'Звёздное небо': 'Starry sky',
   'Светлячки': 'Fireflies',
   'Облака': 'Clouds',
+  'Камин': 'Fireplace',
 
   // ── Saving, sync, Google Drive ──
   'Google Диск подключён. Синхронизирую…': 'Google Drive connected. Syncing…',
