@@ -2488,16 +2488,26 @@ body.detail-mode .board-tabs{display:none;}
 /* ───────── Glass cards (0.41.0): translucent, with the background blurred behind them ─────────
    On by default; Menu → View → Cards → Solid (board field cards:'solid') turns it off. theme.js / app.js set html[data-cards].
    The card colour stays the same hue, only see-through; a thin light rim keeps the edge readable on any background. */
-html[data-cards=glass]{--glass-mix:62%;--glass-rim:#ffffffa6;--glass-blur:blur(20px) saturate(165%);}
-html[data-cards=glass][data-theme=dark]{--glass-mix:58%;--glass-rim:#ffffff1f;--glass-blur:blur(22px) saturate(140%);}
+/* 0.46.0: clearer glass. Less tint and a lighter blur, so the background shows through as shapes rather than haze;
+   a diagonal sheen across the pane, a bright top edge and a faint lower edge, like the bevel of a glass plate. */
+html[data-cards=glass]{--glass-mix:34%;--glass-rim:#ffffff8c;--glass-top:#ffffffe6;--glass-low:#ffffff40;
+  --glass-sheen:linear-gradient(135deg,#ffffff66,#ffffff1a 32%,#ffffff00 55%,#ffffff12 80%,#ffffff2e);
+  --glass-blur:blur(12px) saturate(185%) brightness(1.06);}
+html[data-cards=glass][data-theme=dark]{--glass-mix:40%;--glass-rim:#ffffff26;--glass-top:#ffffff4d;--glass-low:#ffffff0f;
+  --glass-sheen:linear-gradient(135deg,#ffffff1f,#ffffff08 32%,#ffffff00 55%,#ffffff05 80%,#ffffff12);
+  --glass-blur:blur(14px) saturate(160%) brightness(.92);}
 html[data-cards=glass] :is(.widget,.widget[data-type],.widget.locked-card[data-type]){
-  background:color-mix(in srgb,var(--card,var(--surface-0)) var(--glass-mix),transparent);
+  background:var(--glass-sheen),color-mix(in srgb,var(--card,var(--surface-0)) var(--glass-mix),transparent);
   -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
-  box-shadow:inset 0 0 0 1px var(--glass-rim),var(--elev-1);
+  --glass-edge:inset 0 1px 0 var(--glass-top),inset 0 -1px 0 var(--glass-low),inset 0 0 0 1px var(--glass-rim);
+  box-shadow:var(--glass-edge),var(--elev-1);
 }
-@media(any-pointer:fine){html[data-cards=glass] .board:not(.list-view):not(.dragging) .widget:hover{box-shadow:inset 0 0 0 1px var(--glass-rim),var(--elev-2);}}
+@media(any-pointer:fine){html[data-cards=glass] .board:not(.list-view):not(.dragging) .widget:hover{box-shadow:var(--glass-edge),var(--elev-2);}}
 html[data-cards=glass] :is(.widget.selected,.widget.editing){box-shadow:0 0 0 2px var(--primary),var(--elev-2);}
-html[data-cards=glass] .widget.dragging-card{box-shadow:inset 0 0 0 1px var(--glass-rim),var(--elev-4);}
+html[data-cards=glass] .widget.dragging-card{box-shadow:var(--glass-edge),var(--elev-4);}
+/* Tiles inside a glass card (a folder's preview) are frosted panes too, not opaque chips. */
+html[data-cards=glass] .folder-tile{background:color-mix(in srgb,var(--surface-0,#fff) 55%,transparent);box-shadow:inset 0 1px 0 var(--glass-top),inset 0 0 0 1px var(--glass-rim);}
+html[data-cards=glass][data-theme=dark] .folder-tile{background:color-mix(in srgb,#ffffff 8%,transparent);}
 html[data-cards=glass] :is(.widget.drop-target,.widget[data-type=folder].drop-target){background:color-mix(in srgb,var(--primary-container) 85%,transparent);box-shadow:0 0 0 2px var(--primary),var(--elev-3);}
 /* While the board moves (pan, pinch, wheel zoom, carrying a card) every blurred card would be blurred again each frame,
    which is what makes a big board over a live background stutter. So for the gesture the blur rests and the card
