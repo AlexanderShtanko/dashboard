@@ -212,6 +212,8 @@ export const EN = {
   'Аквариум': 'Aquarium',
   'Северное сияние': 'Northern lights',
   'Звёздное небо': 'Starry sky',
+  'Светлячки': 'Fireflies',
+  'Облака': 'Clouds',
 
   // ── Saving, sync, Google Drive ──
   'Google Диск подключён. Синхронизирую…': 'Google Drive connected. Syncing…',

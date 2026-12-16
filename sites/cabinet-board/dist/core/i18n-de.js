@@ -213,6 +213,8 @@ export const DE = {
   'Aquarium': 'Aquarium',
   'Northern lights': 'Polarlicht',
   'Starry sky': 'Sternenhimmel',
+  'Fireflies': 'Glühwürmchen',
+  'Clouds': 'Wolken',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Google Drive verbunden. Synchronisiere…',

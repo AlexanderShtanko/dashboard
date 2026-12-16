@@ -2156,6 +2156,24 @@ html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=aurora]{--swatch:ra
 :is(#bg-live,.ob-live) .swatch[data-bg=stars]{--swatch:radial-gradient(circle at 16% 26%,#fff 0 1.3px,#fff0 2px),radial-gradient(circle at 38% 58%,#fffd 0 1px,#fff0 1.6px),radial-gradient(circle at 58% 20%,#fff 0 1.8px,#fff0 3px),radial-gradient(circle at 78% 46%,#dfe8ff 0 1.1px,#fff0 1.7px),radial-gradient(circle at 88% 18%,#fffc 0 .9px,#fff0 1.4px),linear-gradient(155deg,#0000 30%,#ffffffc0 31% 32%,#0000 40%),linear-gradient(180deg,#0e1d44,#1f3a73 50%,#a98aa8 85%,#f0b68e);}
 html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=stars]{--swatch:radial-gradient(circle at 16% 26%,#fff 0 1.3px,#fff0 2px),radial-gradient(circle at 38% 58%,#fffd 0 1px,#fff0 1.6px),radial-gradient(circle at 58% 20%,#fff 0 1.8px,#fff0 3px),radial-gradient(circle at 78% 46%,#dfe8ff 0 1.1px,#fff0 1.7px),radial-gradient(circle at 88% 18%,#fffc 0 .9px,#fff0 1.4px),radial-gradient(circle at 26% 78%,#fffa 0 .8px,#fff0 1.3px),linear-gradient(155deg,#0000 30%,#ffffffc0 31% 32%,#0000 40%),linear-gradient(200deg,#0000 35%,#aabbff22 45%,#0000 60%),linear-gradient(180deg,#01030a,#0a1730);}
 
+/* ───────── Live backgrounds: fireflies and clouds (0.45.0) ─────────
+   One canvas each (core/fireflies.js, core/clouds.js) paints its own sky; the gradients below only show
+   before the first frame. Fireflies: a summer evening / a moonlit night. Clouds: a bright day / a moonlit night. */
+html[data-bg=fireflies]{--bg:#5b4f8c;}
+html[data-theme=dark][data-bg=fireflies]{--bg:#071029;}
+html[data-theme][data-bg=fireflies]{background:linear-gradient(180deg,#283567,#5b4f8c 30%,#c77d86 52%,#f2b07a 66%,#2a2c3a 70%,#1f2618) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=fireflies]{background:linear-gradient(180deg,#02040c,#071029 35%,#0f1d3a 60%,#03060a 68%,#040806) fixed;}
+html[data-bg=clouds]{--bg:#67a8ea;}
+html[data-theme=dark][data-bg=clouds]{--bg:#0b1a3a;}
+html[data-theme][data-bg=clouds]{background:linear-gradient(180deg,#2f7fd8,#67a8ea 45%,#a9d0f3 80%,#dcecf8) fixed;background-color:var(--bg);}
+html[data-theme=dark][data-bg=clouds]{background:linear-gradient(180deg,#03081a,#0b1a3a 50%,#182c54 85%,#22385f) fixed;}
+html[data-theme][data-bg=fireflies]:not([data-bg=wallpaper]) body,html[data-theme][data-bg=clouds]:not([data-bg=wallpaper]) body{background:none;}
+.fireflies-layer,.clouds-layer{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;}
+:is(#bg-live,.ob-live) .swatch[data-bg=fireflies]{--swatch:radial-gradient(circle at 22% 62%,#fff6a8 0 1.6px,#f5ff8a66 2.4px,#fff0 5px),radial-gradient(circle at 52% 74%,#fff6a8 0 1.3px,#f5ff8a55 2px,#fff0 4px),radial-gradient(circle at 76% 56%,#eaffa0 0 1.8px,#eaff8a66 2.8px,#fff0 6px),radial-gradient(circle at 38% 46%,#fff6a8aa 0 1px,#fff0 3px),linear-gradient(180deg,#0000 68%,#1f2618 69%),linear-gradient(180deg,#283567,#5b4f8c 30%,#c77d86 52%,#f2b07a 66%);}
+html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=fireflies]{--swatch:radial-gradient(circle at 22% 62%,#f4ffa8 0 1.6px,#d8ff8a77 2.4px,#fff0 5px),radial-gradient(circle at 52% 74%,#f4ffa8 0 1.3px,#d8ff8a66 2px,#fff0 4px),radial-gradient(circle at 76% 56%,#eaffa0 0 1.8px,#d8ff8a77 2.8px,#fff0 6px),radial-gradient(circle at 38% 46%,#f4ffa8aa 0 1px,#fff0 3px),radial-gradient(circle at 80% 18%,#f3f0dc 0 2.4px,#fff0 3px),linear-gradient(180deg,#0000 68%,#040806 69%),linear-gradient(180deg,#02040c,#0f1d3a);}
+:is(#bg-live,.ob-live) .swatch[data-bg=clouds]{--swatch:radial-gradient(ellipse 9px 6px at 30% 40%,#fff 0 60%,#fff0 100%),radial-gradient(ellipse 7px 5px at 40% 36%,#fff 0 60%,#fff0 100%),radial-gradient(ellipse 11px 4px at 36% 46%,#fff 0 60%,#fff0 100%),radial-gradient(ellipse 8px 5px at 72% 66%,#fffffff0 0 60%,#fff0 100%),radial-gradient(ellipse 10px 3.5px at 76% 71%,#e6eef8 0 60%,#fff0 100%),linear-gradient(180deg,#2f7fd8,#67a8ea 50%,#a9d0f3);}
+html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=clouds]{--swatch:radial-gradient(circle at 82% 22%,#f4f1e2 0 2.4px,#fff0 3px),radial-gradient(ellipse 9px 6px at 30% 40%,#a4b0cc 0 60%,#a4b0cc00 100%),radial-gradient(ellipse 7px 5px at 40% 36%,#b4c0dc 0 60%,#b4c0dc00 100%),radial-gradient(ellipse 11px 4px at 36% 46%,#8592b2 0 60%,#8592b200 100%),radial-gradient(ellipse 8px 5px at 72% 66%,#94a2c4 0 60%,#94a2c400 100%),linear-gradient(180deg,#03081a,#182c54);}
+
 /* ───────── Dock: two buttons (menu + add) with hover motion; the rest lives in the menu ───────── */
 @keyframes dock-rise{from{translate:-50% 18px;opacity:0;}to{translate:-50% 0;opacity:1;}}
 .workspace-dock{gap:8px;padding:6px;animation:dock-rise .45s cubic-bezier(.2,.9,.3,1.15) both;transition:box-shadow .3s ease;}

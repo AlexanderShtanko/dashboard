@@ -213,6 +213,8 @@ export const EL = {
   'Aquarium': 'Ενυδρείο',
   'Northern lights': 'Βόρειο σέλας',
   'Starry sky': 'Έναστρος ουρανός',
+  'Fireflies': 'Πυγολαμπίδες',
+  'Clouds': 'Σύννεφα',
 
   // ── Saving, sync, Google Drive ──
   'Google Drive connected. Syncing…': 'Το Google Drive συνδέθηκε. Συγχρονισμός…',
