@@ -2589,3 +2589,11 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 .board:not(.list-view) .widget.bare[data-type=ticker]>.widget-content{padding:4px 14px;}
 .board.list-view .widget[data-type=ticker]{height:auto!important;min-height:0;}
 .widget.bare .ticker-empty{min-height:0;padding:4px 12px;}
+/* News details on hover (0.51.0): core/news-preview.js puts one card on <body>; it never takes the pointer. */
+.news-preview{position:fixed;z-index:3000;width:min(340px,calc(100vw - 20px));display:grid;gap:6px;padding:12px 14px 14px;border-radius:16px;background:var(--surface-0,#fff);color:var(--on-surface,#1f1f1f);box-shadow:var(--elev-3,0 8px 28px #0003);pointer-events:none;font:14px/1.4 var(--font);animation:news-preview-in .16s ease-out;}
+.news-preview[hidden]{display:none;}
+.news-preview-image{width:calc(100% + 28px);margin:-12px -14px 4px;height:auto;max-height:170px;object-fit:cover;border-radius:16px 16px 0 0;background:var(--surface-2,#0000000a);}
+.news-preview-title{font-size:15px;font-weight:600;line-height:1.35;}
+.news-preview-meta{font-size:12px;color:var(--muted,#5f6368);}
+.news-preview-text{margin:0;color:var(--on-surface-variant,#444746);display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;}
+@keyframes news-preview-in{from{opacity:0;translate:0 4px;}to{opacity:1;translate:0 0;}}

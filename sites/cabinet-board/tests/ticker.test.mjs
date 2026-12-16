@@ -24,3 +24,20 @@ test('ticker data: source name on the line is an optional boolean', () => {
   assert.ok(validateTicker({feeds:[], source:false}));
   assert.ok(!validateTicker({feeds:[], source:'yes'}));
 });
+
+import {parseFeed, feedFromJson} from '../dist/widgets/rss-data.js';
+test('feed items carry a picture when the feed has one', () => {
+  const rss = `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>T</title>
+    <item><title>A</title><link>https://n.test/a</link><media:thumbnail url="https://img.test/a.jpg" width="240"/></item>
+    <item><title>B</title><link>https://n.test/b</link><enclosure url="https://n.test/b.mp3" type="audio/mpeg"/><enclosure url="/b.png" type="image/png"/></item>
+    <item><title>C</title><link>https://n.test/c</link><description><![CDATA[<p><img src="https://img.test/c.webp"> text</p>]]></description></item>
+    <item><title>D</title><link>https://n.test/d</link><description>&lt;img src="javascript:alert(1)"&gt; plain</description></item>
+  </channel></rss>`;
+  const byTitle = Object.fromEntries(parseFeed(rss, 'https://n.test/rss').items.map(item => [item.title, item.image]));
+  assert.equal(byTitle.A, 'https://img.test/a.jpg');
+  assert.equal(byTitle.B, 'https://n.test/b.png');
+  assert.equal(byTitle.C, 'https://img.test/c.webp');
+  assert.equal(byTitle.D, undefined);
+  const json = feedFromJson({status:'ok', feed:{title:'J'}, items:[{title:'X', link:'https://n.test/x', thumbnail:'https://img.test/x.jpg'}]}, 'https://n.test/');
+  assert.equal(json.items[0].image, 'https://img.test/x.jpg');
+});

@@ -71,8 +71,23 @@ function parseDate(text) {
 }
 function stripBlocks(xml, name) { return xml.replace(new RegExp('<' + name + '\\b[\\s\\S]*?</' + name + '\\s*>', 'gi'), ''); }
 
+/** The item's picture: media:thumbnail / media:content / an image enclosure, else the first <img> of its text. */
+export function itemImage(block, base) {
+  for (const match of block.matchAll(/<(media:thumbnail|media:content|enclosure|itunes:image)\b[^>]*>/gi)) {
+    const element = match[0], name = match[1].toLowerCase();
+    const type = attr(element, 'type') ?? '', medium = attr(element, 'medium') ?? '';
+    if (name === 'enclosure' && !/^image\//i.test(type)) continue;
+    if (name === 'media:content' && !(medium === 'image' || /^image\//i.test(type) || (!type && !medium))) continue;
+    const url = absolute(attr(element, 'url') ?? attr(element, 'href') ?? '', base);
+    if (url) return url;
+  }
+  const text = decodeEntities(cdata(tag(block, 'content:encoded', 'content', 'description', 'summary') ?? ''));
+  const img = /<img\b[^>]*>/i.exec(text);
+  return img ? absolute(attr(img[0], 'src') ?? '', base) : null;
+}
+
 /**
- * Reads RSS 2.0, RSS 1.0 (RDF) and Atom. Returns {title, link, items:[{id,title,link,date,summary}]}, newest first;
+ * Reads RSS 2.0, RSS 1.0 (RDF) and Atom. Returns {title, link, items:[{id,title,link,date,summary,image}]}, newest first;
  * throws when the text is not a feed.
  */
 export function parseFeed(text, base) {
@@ -97,7 +112,8 @@ export function parseFeed(text, base) {
     if (!itemTitle && !summary) continue;
     const date = parseDate(tag(block, 'pubDate', 'published', 'updated', 'dc:date'));
     const id = plainText(tag(block, 'guid', 'id') ?? '') || itemLink || itemTitle;
-    items.push({id:id.slice(0, 300), title:itemTitle || summary.slice(0, 120), link:itemLink, date, summary:summary === itemTitle ? '' : summary});
+    const image = itemImage(block, itemLink || base);
+    items.push({id:id.slice(0, 300), title:itemTitle || summary.slice(0, 120), link:itemLink, date, summary:summary === itemTitle ? '' : summary, ...(image ? {image} : {})});
   }
   items.sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
   return {title, link, items:items.slice(0, MAX_ITEMS)};
@@ -163,7 +179,8 @@ export function feedFromJson(json, base) {
     const raw = typeof entry.pubDate === 'string' ? entry.pubDate.trim() : '';
     const time = /^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(raw) ? Date.parse(raw.replace(' ', 'T') + 'Z') : Date.parse(raw);
     const id = text(entry.guid) || itemLink || title;
-    items.push({id:id.slice(0, 300), title:title || summary.slice(0, 120), link:itemLink, date:Number.isFinite(time) ? time : null, summary:summary === title ? '' : summary});
+    const image = link(entry.thumbnail) || (typeof entry.enclosure?.type === 'string' && /^image\//i.test(entry.enclosure.type) ? link(entry.enclosure.link) : null);
+    items.push({id:id.slice(0, 300), title:title || summary.slice(0, 120), link:itemLink, date:Number.isFinite(time) ? time : null, summary:summary === title ? '' : summary, ...(image ? {image} : {})});
   }
   items.sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
   return {title:text(json.feed?.title).slice(0, 160), link:link(json.feed?.link), items:items.slice(0, MAX_ITEMS)};

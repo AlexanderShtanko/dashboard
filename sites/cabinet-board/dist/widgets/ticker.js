@@ -1,7 +1,8 @@
 import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {t,tk} from '../core/i18n.js';
-import {loader, feedsScreen, when} from './rss.js';
+import {loader, feedsScreen, metaLine} from './rss.js';
+import {previewItem, attachPreview} from '../core/news-preview.js';
 import {SPEEDS, MAX_TICKER_ITEMS, validateTicker, lapSeconds} from './ticker-data.js';
 
 // A news ticker: headlines of the card's RSS feeds run along one line, like a news channel's crawl.
@@ -14,11 +15,11 @@ const SPEED_NAMES = {slow:tk('Медленно'), normal:tk('Обычно'), fas
 
 function headline(item, copy, source) {
   const inner = [source ? el('span', {class:'ticker-source'}, item.source) : null, el('span', {class:'ticker-title'}, item.title)];
-  const attrs = {class:'ticker-item', title:[item.title, item.source, when(item.date)].filter(Boolean).join(' · ')};
+  const attrs = {class:'ticker-item'};
   // The second copy only closes the loop: screen readers and Tab skip it.
   if (copy) Object.assign(attrs, {'aria-hidden':'true', tabindex:-1});
-  return el('li', copy ? {class:'ticker-copy'} : {}, item.link ? el('a', {...attrs, href:item.link, rel:'noreferrer', draggable:'false'}, ...inner)
-    : el('span', attrs, ...inner));
+  const row = item.link ? el('a', {...attrs, href:item.link, rel:'noreferrer', draggable:'false'}, ...inner) : el('span', attrs, ...inner);
+  return el('li', copy ? {class:'ticker-copy'} : {}, previewItem(row, item, metaLine(item)));
 }
 
 export const ticker = {
@@ -60,7 +61,8 @@ export const ticker = {
       pace();
     });
     data.load();
-    return {element, dispose() { data.dispose();resize.disconnect(); }};
+    const detach = attachPreview(line); // details of a headline on hover (the line stops meanwhile)
+    return {element, dispose() { data.dispose();resize.disconnect();detach(); }};
   },
   renderScreen(ctx) {
     const chips = el('div', {class:'ticker-speeds', role:'radiogroup', 'aria-label':t('Скорость строки')});
