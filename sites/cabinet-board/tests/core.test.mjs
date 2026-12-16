@@ -291,7 +291,7 @@ test('clouds background: clouds drift in three layers, near ones faster, and com
   for(const flat of [0,.6])for(const puff of cloudPuffs(rand,flat)){assert.ok(puff.x-puff.r*1.25>-.02&&puff.x+puff.r*1.25<1.02,'fits across');assert.ok(puff.y>0&&puff.y<.5);}
 });
 
-test('fireplace background: flames rise from the logs, cool and burn out; sparks fly up; the light flickers',async()=>{
+test('fireplace background: a flowing flame, hot at the logs and torn into tongues above; sparks fly up; the light breathes',async()=>{
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('fireplace'),'fireplace');assert.ok(BACKGROUND_THEME.fireplace&&BACKGROUND_THEME_DARK.fireplace);
   const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
@@ -299,24 +299,26 @@ test('fireplace background: flames rise from the logs, cool and burn out; sparks
   const {t,setLang}=await import('../dist/core/i18n.js');
   for(const [lang,word] of [['en','Fireplace'],['fr','Cheminée'],['de','Kamin'],['el','Τζάκι'],['he','אח']]){setLang(lang);assert.equal(t('Камин'),word);}
   setLang('ru');
-  const {hearth,makeFlame,stepFlame,flameLook,makeSpark,stepSpark,flicker,FLAME_COLORS}=await import('../dist/core/fireplace.js');
+  const {hearth,flameHeat,flameColor,makeSpark,stepSpark,flicker}=await import('../dist/core/fireplace.js');
   let seed=17;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const mean=(u,v)=>{let sum=0,n=0;for(let time=0;time<40;time+=.13){const h=flameHeat(u,v,time);assert.ok(h>=0&&h<=1);sum+=h;n++;}return sum/n;};
+  // Hot at the heart, cooler higher up, nothing at the tip, outside the fire or below the logs.
+  assert.ok(mean(0,.15)>.7,'heart '+mean(0,.15));assert.ok(mean(0,.5)<mean(0,.15)&&mean(0,.5)>.1);assert.ok(mean(0,.97)<.1);
+  assert.equal(mean(.9,.5),0);assert.equal(flameHeat(0,-.1,3),0);assert.equal(flameHeat(0,1.1,3),0);
+  // Alive: half-way up the heat comes and goes as tongues pass.
+  let low=1,high=0;for(let time=0;time<40;time+=.05){const h=flameHeat(.1,.55,time);low=Math.min(low,h);high=Math.max(high,h);}
+  assert.ok(high-low>.4,'tongues '+(high-low));
+  // Flowing, not flickering: from one frame to the next the heat at a point changes only a little.
+  let jump=0;for(let time=0;time<20;time+=1/30)for(const [u,v] of [[0,.1],[.2,.3],[-.1,.6],[0,.8]])jump=Math.max(jump,Math.abs(flameHeat(u,v,time+1/30)-flameHeat(u,v,time)));
+  assert.ok(jump<.3,'smooth '+jump);
+  // Colour: nothing when cold, red then yellow then near white; opacity only grows.
+  assert.equal(flameColor(0)[3],0);const red=flameColor(.3),hot=flameColor(1);assert.ok(red[0]>red[1]*2&&hot[1]>230&&hot[3]===1);
+  for(let h=0,prev=0;h<=1;h+=.02){const a=flameColor(h)[3];assert.ok(a>=prev-1e-9);prev=a;}
   for(const [W,H] of [[1920,1080],[390,844]]){
-    const fire=hearth(W,H);assert.ok(fire.w<=W&&fire.base<H&&fire.base-fire.reach>H*.2,'the fire fits the screen');
-    let top=H;
-    for(let i=0;i<200;i++){
-      const flame=makeFlame(fire,rand),y=flame.y;assert.ok(Math.abs(flame.x-fire.cx)<=fire.w*.5&&flame.life<=1.41);
-      let alive=true,steps=0,prev=-1;
-      while(alive&&steps<100){alive=stepFlame(flame,1/30,fire.w*.1);steps++;const look=flameLook(flame);
-        assert.ok(look.color>=prev&&look.color<FLAME_COLORS.length,'only cools');prev=look.color;assert.ok(look.alpha>=0&&look.alpha<=1&&look.size>.2&&look.size<=1);
-        assert.ok(flame.x>-fire.w*.2&&flame.x<W+fire.w*.2);}
-      assert.ok(!alive&&flame.y<y,'rises and burns out');top=Math.min(top,flame.y);
-    }
-    // Tall enough to be seen above the logs, never off the top of the screen.
-    assert.ok(top<fire.base-fire.reach*.5&&top>0,'reach '+top);
+    const fire=hearth(W,H);assert.ok(fire.w<=W&&fire.base<H&&fire.base-fire.reach*1.2>0,'the fire fits the screen');
     const spark=makeSpark(fire,rand),sy=spark.y;let alive=true,steps=0;while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;}
     assert.ok(!alive&&spark.y<sy&&steps<=95);
   }
-  let low=1,high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
-  assert.ok(low>=.69&&high<=1.001&&high-low>.15,'flickers visibly within bounds');
+  low=1;high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
+  assert.ok(low>=.79&&high<=1.001&&high-low>.08,'breathes within bounds');
 });

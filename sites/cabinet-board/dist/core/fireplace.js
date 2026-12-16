@@ -2,38 +2,49 @@
 // with the draught, sparks fly up and burn out, the embers breathe and the warm light on the bricks
 // flickers with the fire.
 // Light theme: a sandstone hearth in a bright room. Dark theme: sooty bricks lit only by the fire.
-// Cheap by design: the bricks, the logs and the pool of light are cached pictures; the flame is a couple
-// of hundred soft blobs drawn on a canvas a quarter of the screen size and stretched (which is what blurs
-// them into fire), at 30 frames a second; nothing runs while the tab is hidden, and with "reduce motion"
+// Cheap by design: the bricks, the logs and the pool of light are cached pictures; the flame is one
+// small picture (160 × 136 points of heat, coloured and stretched over the hearth, which is what softens
+// it into fire), at 30 frames a second; nothing runs while the tab is hidden, and with "reduce motion"
 // the fire is drawn once and stays still.
 
-export const FLAME_COLORS=['255,238,160','255,214,110','255,176,60','250,120,30','214,70,22','170,44,18','120,30,16'];
-const TAU=Math.PI*2,FRAME=1000/31,SCALE=4,MAX_FLAMES=260,MAX_SPARKS=40;
+// Colour of the fire by heat, 0…1: nothing, dark red, orange, yellow, almost white. [heat, r, g, b, opacity]
+export const FLAME_RAMP=[[0,90,10,0,0],[.1,130,22,4,0],[.28,205,52,10,.6],[.48,246,122,22,.88],[.68,255,190,62,.96],[.86,255,234,150,1],[1,255,249,222,1]];
+const TAU=Math.PI*2,FRAME=1000/31,GW=160,GH=136,MAX_SPARKS=40;
 const clamp=(value,low=0,high=1)=>Math.max(low,Math.min(high,value));
+
+// Smooth value noise, 0…1, the same every run.
+const PERM=(()=>{let seed=41;const table=Array.from({length:256},(_,i)=>i);
+  for(let i=255;i>0;i--){seed=seed*16807%2147483647;const j=seed%(i+1);[table[i],table[j]]=[table[j],table[i]];}
+  return new Uint8Array([...table,...table]);})();
+function noise(x,y){
+  const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,X=xi&255,Y=yi&255;
+  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const a=PERM[PERM[X]+Y],b=PERM[PERM[X+1]+Y],c=PERM[PERM[X]+Y+1],d=PERM[PERM[X+1]+Y+1];
+  return (a+(b-a)*sx+(c+(d-c)*sx-(a+(b-a)*sx))*sy)/255;
+}
 
 /** Where the fire sits on a screen of the given size: centre, base line, width and how high the flames reach. */
 export function hearth(width,height){
   const w=clamp(width*.44,240,820);
-  return {cx:width/2,base:height*.87,w,reach:Math.min(height*.5,w*.75)};
+  return {cx:width/2,base:height*.87,w,reach:Math.min(height*.52,w*.8)};
 }
-/** A new tongue of flame: born along the logs (more in the middle), it rises, narrows and cools. */
-export function makeFlame(fire,rand=Math.random){
-  const side=(rand()+rand()-1),mid=1-Math.abs(side)**1.6; // -1…1, thicker in the middle; mid: 1 centre … 0 edge
-  const life=(.6+.8*rand())*(.4+.6*mid);
-  return {x:fire.cx+side*fire.w*.42,y:fire.base-fire.w*(.04+.05*rand()),vx:(rand()-.5)*fire.w*.05-side*fire.w*.06,
-    vy:-fire.reach*(.8+.5*rand())*(.4+.6*mid)/life*1.15,size:fire.w*(.055+.05*rand())*(.65+.35*mid),life,age:0,
-    sway:rand()*TAU,heat:rand()*.25};
+/** How hot the fire is at a point and a moment, 0…1. u: -1…1 across the fire, v: 0 at the logs … 1 at the tip of the
+    tallest flame. A wide bright body at the bottom narrows upward; rising noise tears it into tongues that lick,
+    lean with the draught and break off. Continuous in time, so the fire flows instead of flickering. */
+export function flameHeat(u,v,time){
+  if(v<0||v>1)return 0;
+  const x=u+(noise(v*2.4-time*1.9,time*.4+7)-.5)*.5*v+.1*Math.sin(time*.6)*v;
+  const wide=.5*(1-v)**.5+.03,side=Math.abs(x)/wide;
+  if(side>=1)return 0;
+  const body=1-side*side,tongues=.5+.5*noise(x*3.6+11,time*.8);
+  const rising=.5*noise(x*4.6,v*2.9-time*2.4)+.5*noise(x*9.2+5,v*5.4-time*3.8);
+  return clamp((body*tongues*(1.3-v*.95)+(rising-.5)*(.75+1.2*v)*Math.min(1,body*2.5)*Math.min(1,(1-v)*5)-v*.2)*Math.min(1,v/.05+.35));
 }
-/** One step of a flame; false once it has burnt out. draught: sideways push, px/s. */
-export function stepFlame(flame,dt,draught=0){
-  flame.age+=dt;const k=flame.age/flame.life;
-  flame.x+=(flame.vx+draught*k+Math.sin(flame.age*7+flame.sway)*flame.size*.5)*dt;flame.y+=flame.vy*(1-.35*k)*dt;
-  return flame.age<flame.life;
-}
-/** Colour step (index into FLAME_COLORS), size factor and opacity of a flame at its age: white-hot, then yellow, orange, red, smoke-dark. */
-export function flameLook(flame){
-  const k=clamp(flame.age/flame.life),hot=clamp(k*1.15+flame.heat);
-  return {color:Math.min(FLAME_COLORS.length-1,Math.floor(hot*FLAME_COLORS.length)),size:1-.72*k,alpha:k<.1?k/.1:(1-k)**1.3};
+/** The colour of a heat, as [r, g, b, opacity 0…1]. */
+export function flameColor(heat){
+  const h=clamp(heat);let i=1;while(i<FLAME_RAMP.length-1&&FLAME_RAMP[i][0]<h)i++;
+  const low=FLAME_RAMP[i-1],high=FLAME_RAMP[i],k=(h-low[0])/(high[0]-low[0]);
+  return [1,2,3,4].map(n=>low[n]+(high[n]-low[n])*k);
 }
 /** A spark: thrown up from the logs, drifts and wobbles, lives one to three seconds. */
 export function makeSpark(fire,rand=Math.random){
@@ -44,9 +55,9 @@ export function stepSpark(spark,dt){
   spark.age+=dt;spark.x+=(spark.vx+Math.sin(spark.age*5+spark.wobble)*26)*dt;spark.y+=spark.vy*dt;spark.vy*=1-.5*dt;
   return spark.age<spark.life;
 }
-/** How bright the fire's light on the walls is at a moment, .7…1: an uneven, lively flicker. */
+/** How bright the fire's light on the walls is at a moment, about .8…1: a soft, uneven breathing, not a strobe. */
 export function flicker(time){
-  return .85+.07*Math.sin(time*9.1)+.05*Math.sin(time*14.7+1.3)+.03*Math.sin(time*23.3+.7);
+  return .9+.05*Math.sin(time*3.1)+.03*Math.sin(time*6.7+1.3)+.02*Math.sin(time*11.3+.7);
 }
 
 function seeded(seed){return ()=>(seed=seed*16807%2147483647)/2147483647;}
@@ -60,15 +71,15 @@ const LOOKS={
 function blob(rgb){
   const size=48,half=24,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'),g=ctx.createRadialGradient(half,half,0,half,half,half);
-  g.addColorStop(0,`rgba(${rgb},.5)`);g.addColorStop(.5,`rgba(${rgb},.24)`);g.addColorStop(1,`rgba(${rgb},0)`);
+  g.addColorStop(0,`rgba(${rgb},.9)`);g.addColorStop(.45,`rgba(${rgb},.4)`);g.addColorStop(1,`rgba(${rgb},0)`);
   ctx.fillStyle=g;ctx.fillRect(0,0,size,size);return canvas;
 }
 
 export function createFireplace({root=document.body}={}){
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
   const isDark=()=>document.documentElement.dataset.theme==='dark';
-  let canvas=null,ctx=null,scene=null,glow=null,front=null,low=null,lowCtx=null,blobs=[],flames=[],sparks=[],embers=[];
-  let width=0,height=0,ratio=1,frame=0,last=0,time=0,dark=false,look=LOOKS.light,fire=hearth(1,1),spawn=0,nextSpark=0;
+  let canvas=null,ctx=null,scene=null,glow=null,front=null,low=null,lowCtx=null,pixels=null,ramp=null,blobs=[],sparks=[],embers=[];
+  let width=0,height=0,ratio=1,frame=0,last=0,time=0,dark=false,look=LOOKS.light,fire=hearth(1,1),nextSpark=0;
 
   function log(s,x,y,len,thick,angle,rand){
     s.save();s.translate(x,y);s.rotate(angle);
@@ -83,7 +94,7 @@ export function createFireplace({root=document.body}={}){
   }
   function paintScene(){
     dark=isDark();look=dark?LOOKS.dark:LOOKS.light;fire=hearth(width,height);
-    blobs=FLAME_COLORS.map(blob);
+    blobs=['255,214,110','250,120,30','255,176,60'].map(blob);
     const make=()=>{const c=document.createElement('canvas');c.width=Math.round(width*ratio);c.height=Math.round(height*ratio);const s=c.getContext('2d');s.setTransform(ratio,0,0,ratio,0,0);return [c,s];};
     let s;[scene,s]=make();
     const rand=seeded(13),floorY=fire.base+fire.w*.03;
@@ -117,57 +128,51 @@ export function createFireplace({root=document.body}={}){
     // Logs and the iron grate, drawn over the back flames.
     let f;[front,f]=make();
     const T=fire.w*.085,L=fire.w*.78,y0=fire.base;
-    log(f,fire.cx-fire.w*.06,y0-T*.5,L,T,-.03,rand);log(f,fire.cx+fire.w*.1,y0-T*.55,L*.8,T*.9,.05,rand);
-    log(f,fire.cx-fire.w*.02,y0-T*1.35,L*.72,T*.9,.16,rand);log(f,fire.cx+fire.w*.04,y0-T*1.5,L*.6,T*.8,-.2,rand);
+    // Two logs lie behind the fire (in the scene), two in front of it, so the flames come up between them.
+    log(s,fire.cx-fire.w*.02,y0-T*1.5,L*.74,T*.9,.14,rand);log(s,fire.cx+fire.w*.05,y0-T*1.75,L*.6,T*.8,-.2,rand);
+    log(f,fire.cx-fire.w*.06,y0-T*.5,L,T,-.03,rand);log(f,fire.cx+fire.w*.12,y0-T*.62,L*.78,T*.9,.06,rand);
     f.strokeStyle=dark?'#070505':'#1c1614';f.lineWidth=Math.max(3,fire.w*.012);f.lineCap='round';
     f.beginPath();f.moveTo(fire.cx-fire.w*.5,y0+2);f.lineTo(fire.cx+fire.w*.5,y0+2);
     for(const k of [-.46,-.23,0,.23,.46]){f.moveTo(fire.cx+fire.w*k,y0+2);f.lineTo(fire.cx+fire.w*k,y0-T*.9);}
     for(const k of [-.44,.44]){f.moveTo(fire.cx+fire.w*k,y0+2);f.lineTo(fire.cx+fire.w*k*1.04,y0+fire.w*.04);}
     f.stroke();
     // Glowing cracks in the logs.
-    embers=Array.from({length:22},()=>({x:fire.cx+(rand()-.5)*L*.8,y:y0-T*(.2+1.5*rand()),r:T*(.25+.5*rand()),phase:rand()*TAU,f:.6+rand()*1.6}));
-    low=document.createElement('canvas');low.width=Math.ceil(width/SCALE);low.height=Math.ceil(height/SCALE);lowCtx=low.getContext('2d');
+    embers=Array.from({length:13},()=>({x:fire.cx+(rand()-.5)*L*.8,y:y0-T*(.15+.9*rand()),r:T*(.25+.5*rand()),phase:rand()*TAU,f:.4+rand()*.9}));
+    low=document.createElement('canvas');low.width=GW;low.height=GH;lowCtx=low.getContext('2d');pixels=lowCtx.createImageData(GW,GH);
+    ramp=new Uint8ClampedArray(1024);for(let i=0;i<256;i++){const [r,g,b,a]=flameColor(i/255);ramp.set([r,g,b,a*255*look.flame],i*4);}
   }
   function resize(){
     if(!canvas)return;
     width=innerWidth;height=innerHeight;ratio=Math.min(devicePixelRatio||1,coarse.matches?1.25:1.5);
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
-    flames=[];sparks=[];paintScene();if(motion.matches)settle();draw();
+    sparks=[];paintScene();draw();
   }
   function advance(dt){
-    time+=dt;
-    const draught=fire.w*.12*Math.sin(time*.6)+fire.w*.05*Math.sin(time*1.7);
-    flames=flames.filter(flame=>stepFlame(flame,dt,draught));sparks=sparks.filter(spark=>stepSpark(spark,dt));
-    spawn+=dt*240;while(spawn>=1){spawn--;if(flames.length<MAX_FLAMES)flames.push(makeFlame(fire));}
+    time+=dt;sparks=sparks.filter(spark=>stepSpark(spark,dt));
     if(time>=nextSpark){nextSpark=time+.08+Math.random()*.5;if(sparks.length<MAX_SPARKS)sparks.push(makeSpark(fire));}
   }
-  // A fire that has been burning for a while, for the still frame.
-  function settle(){for(let i=0;i<50;i++)advance(1/30);}
-  function drawFlames(back){
-    lowCtx.setTransform(1,0,0,1,0,0);lowCtx.globalCompositeOperation='source-over';lowCtx.clearRect(0,0,low.width,low.height);
-    lowCtx.setTransform(1/SCALE,0,0,1/SCALE,0,0);lowCtx.globalCompositeOperation='lighter';
-    // The flames born behind the logs are drawn before them, the rest lick over the front.
-    for(let i=back?0:1;i<flames.length;i+=2){
-      const flame=flames[i],{color,size,alpha}=flameLook(flame),r=flame.size*size;
-      lowCtx.globalAlpha=alpha*look.flame;lowCtx.drawImage(blobs[color],flame.x-r,flame.y-r*2.2,r*2,r*4.4);
-    }
-    lowCtx.globalAlpha=1;
-    ctx.drawImage(low,0,0,width,height);
+  // The flame: heat at every point of a small grid, coloured and stretched over the hearth.
+  function drawFlames(){
+    const data=pixels.data;
+    for(let j=0,at=0;j<GH;j++){const v=1-j/(GH-1);
+      for(let i=0;i<GW;i++,at+=4){const c=Math.round(flameHeat((i/(GW-1)*2-1)*.8,v,time)*255)*4;
+        data[at]=ramp[c];data[at+1]=ramp[c+1];data[at+2]=ramp[c+2];data[at+3]=ramp[c+3];}}
+    lowCtx.putImageData(pixels,0,0);
+    const half=fire.w*.62,tall=fire.reach*1.12,foot=fire.base-fire.w*.06;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(low,fire.cx-half,foot-tall,half*2,tall);
   }
   function draw(){
     if(!ctx||!scene)return;
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(scene,0,0);
-    const lit=motion.matches?.88:flicker(time);
+    const lit=motion.matches?.9:flicker(time);
     ctx.globalCompositeOperation='lighter';ctx.globalAlpha=lit;ctx.drawImage(glow,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    drawFlames(true);
+    drawFlames();
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(front,0,0);ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.globalCompositeOperation='lighter';
-    for(const ember of embers){const r=ember.r;ctx.globalAlpha=.35+.3*Math.sin(time*ember.f+ember.phase)+.2*lit;ctx.drawImage(blobs[3],ember.x-r,ember.y-r*.6,r*2,r*1.2);ctx.drawImage(blobs[2],ember.x-r*.5,ember.y-r*.3,r,r*.6);}
-    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-    drawFlames(false);
-    ctx.globalCompositeOperation='lighter';
-    for(const spark of sparks){const k=spark.age/spark.life,r=spark.size*(3-1.5*k);ctx.globalAlpha=(1-k)**.6;const dot=blobs[k<.5?1:3];ctx.drawImage(dot,spark.x-r,spark.y-r,r*2,r*2);ctx.drawImage(dot,spark.x-r*.5,spark.y-r*.5,r,r);ctx.drawImage(dot,spark.x-r*.5,spark.y-r*.5,r,r);}
+    // Embers breathe slowly, each at its own pace.
+    for(const ember of embers){const r=ember.r;ctx.globalAlpha=.42+.2*Math.sin(time*ember.f+ember.phase);ctx.drawImage(blobs[1],ember.x-r,ember.y-r*.6,r*2,r*1.2);ctx.drawImage(blobs[2],ember.x-r*.5,ember.y-r*.3,r,r*.6);}
+    for(const spark of sparks){const k=spark.age/spark.life,r=spark.size*(3-1.5*k);ctx.globalAlpha=(1-k)**.6;const dot=blobs[k<.5?0:1];ctx.drawImage(dot,spark.x-r,spark.y-r,r*2,r*2);ctx.drawImage(dot,spark.x-r*.5,spark.y-r*.5,r,r);ctx.drawImage(dot,spark.x-r*.5,spark.y-r*.5,r,r);}
     ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   }
   function tick(now){
@@ -178,7 +183,7 @@ export function createFireplace({root=document.body}={}){
   function play(){
     cancelAnimationFrame(frame);frame=0;
     if(!canvas||document.hidden)return;
-    if(motion.matches){if(flames.length<60)settle();draw();return;} // A still fire, drawn once.
+    if(motion.matches){draw();return;} // A still fire, drawn once.
     last=performance.now();frame=requestAnimationFrame(tick);
   }
   function onTheme(){if(canvas&&dark!==isDark()){paintScene();draw();}}
@@ -186,14 +191,14 @@ export function createFireplace({root=document.body}={}){
   function start(){
     if(canvas)return;
     canvas=document.createElement('canvas');canvas.className='fireplace-layer';canvas.setAttribute('aria-hidden','true');
-    ctx=canvas.getContext('2d');root.prepend(canvas);time=0;spawn=0;nextSpark=0;
+    ctx=canvas.getContext('2d');root.prepend(canvas);time=Math.random()*50;nextSpark=0;
     addEventListener('resize',resize);document.addEventListener('visibilitychange',play);
     addEventListener('cabinet-theme',onTheme);motion.addEventListener('change',onReduce);
-    resize();settle();play();
+    resize();play();
   }
   function stop(){
     if(!canvas)return;
-    cancelAnimationFrame(frame);frame=0;canvas.remove();canvas=ctx=scene=glow=front=low=lowCtx=null;flames=[];sparks=[];embers=[];blobs=[];
+    cancelAnimationFrame(frame);frame=0;canvas.remove();canvas=ctx=scene=glow=front=low=lowCtx=pixels=ramp=null;sparks=[];embers=[];blobs=[];
     removeEventListener('resize',resize);document.removeEventListener('visibilitychange',play);
     removeEventListener('cabinet-theme',onTheme);motion.removeEventListener('change',onReduce);
   }
