@@ -87,10 +87,17 @@ function blob(rgb){
   ctx.fillStyle=g;ctx.fillRect(0,0,size,size);return canvas;
 }
 
+/* Angles of the mantel clock's hands for a moment, in radians clockwise from 12: the hour hand moves
+   between the hours, the minute hand between the minutes, the second hand ticks. Local time. */
+export function clockHands(date){
+  const sec=date.getSeconds(),min=date.getMinutes()+sec/60,hour=date.getHours()%12+min/60;
+  return {hour:hour*TAU/12,minute:min*TAU/60,second:sec*TAU/60};
+}
+
 export function createFireplace({root=document.body}={}){
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
   const isDark=()=>document.documentElement.dataset.theme==='dark';
-  let canvas=null,ctx=null,scene=null,glow=null,front=null,low=null,lowCtx=null,pixels=null,ramp=null,blobs=[],sparks=[],embers=[],candles=[];
+  let canvas=null,ctx=null,scene=null,glow=null,front=null,low=null,lowCtx=null,pixels=null,ramp=null,blobs=[],sparks=[],embers=[],candles=[],dial=null,tickTimer=0;
   let width=0,height=0,ratio=1,frame=0,last=0,time=0,dark=false,look=LOOKS.light,S=surround(1,1),fire=S.fire,nextSpark=0;
 
   // The firebox opening: straight sides and an arched top.
@@ -125,7 +132,7 @@ export function createFireplace({root=document.body}={}){
     for(let i=0,n=Math.round(w*h/900);i<n;i++){s.fillStyle=`rgba(${rand()<.5?'255,255,255':'0,0,0'},${.02+rand()*.05})`;s.fillRect(x+rand()*w,y+rand()*h,2+rand()*6,1+rand()*3);}
   }
   function paintScene(){
-    dark=isDark();look=dark?LOOKS.dark:LOOKS.light;S=surround(width,height);fire=S.fire;
+    dark=isDark();look=dark?LOOKS.dark:LOOKS.light;S=surround(width,height);fire=S.fire;dial=null;
     blobs=['255,214,110','250,120,30','255,176,60'].map(blob);
     const make=()=>{const c=document.createElement('canvas');c.width=Math.round(width*ratio);c.height=Math.round(height*ratio);const s=c.getContext('2d');s.setTransform(ratio,0,0,ratio,0,0);return [c,s];};
     let s;[scene,s]=make();
@@ -184,7 +191,7 @@ export function createFireplace({root=document.body}={}){
       s.fillStyle=look.shelf[0];s.beginPath();s.arc(cx,cy,cr*1.08,0,TAU);s.fill();
       s.fillStyle=dark?'#cdbf9f':'#fbf5e6';s.beginPath();s.arc(cx,cy,cr*.86,0,TAU);s.fill();
       s.strokeStyle='#3a2a1c';s.lineWidth=1.2;s.beginPath();for(let i=0;i<12;i++){const a=i*TAU/12;s.moveTo(cx+Math.cos(a)*cr*.7,cy+Math.sin(a)*cr*.7);s.lineTo(cx+Math.cos(a)*cr*.8,cy+Math.sin(a)*cr*.8);}s.stroke();
-      s.lineWidth=2;s.lineCap='round';s.beginPath();s.moveTo(cx,cy);s.lineTo(cx-cr*.38,cy-cr*.22);s.moveTo(cx,cy);s.lineTo(cx+cr*.32,cy-cr*.5);s.stroke();
+      dial={x:cx,y:cy,r:cr}; // The hands are drawn live, from the real time.
     }
     candles=[];
     for(const [k,tall] of [[-.42,1.5],[-.34,1.05],[.34,1.2],[.42,1.6]]){
@@ -240,12 +247,24 @@ export function createFireplace({root=document.body}={}){
         data[at]=ramp[c];data[at+1]=ramp[c+1];data[at+2]=ramp[c+2];data[at+3]=ramp[c+3];}}
     lowCtx.putImageData(pixels,0,0);
   }
+  // The mantel clock shows the time of this computer.
+  function paintHands(still){
+    if(!dial)return;
+    const {x,y,r}=dial,a=clockHands(new Date());
+    const hand=(angle,len,tail,w,color)=>{const dx=Math.sin(angle),dy=-Math.cos(angle);
+      ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x-dx*r*tail,y-dy*r*tail);ctx.lineTo(x+dx*r*len,y+dy*r*len);ctx.stroke();};
+    ctx.lineCap='round';
+    hand(a.hour,.45,.08,Math.max(2,r*.09),'#3a2a1c');hand(a.minute,.68,.1,Math.max(1.5,r*.06),'#3a2a1c');
+    if(!still)hand(a.second,.72,.18,1,'#a3341f');
+    ctx.fillStyle='#3a2a1c';ctx.beginPath();ctx.arc(x,y,Math.max(1.5,r*.07),0,TAU);ctx.fill();
+  }
   function draw(){
     if(!ctx||!scene)return;
     const still=motion.matches,lit=still?.9:flicker(time);
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(scene,0,0);
     ctx.globalCompositeOperation='lighter';ctx.globalAlpha=lit;ctx.drawImage(glow,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
     ctx.setTransform(ratio,0,0,ratio,0,0);
+    paintHands(still);
     paintFlames();
     const half=fire.w*.62,tall=fire.reach*1.12,foot=fire.base-fire.w*.06;
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -276,10 +295,14 @@ export function createFireplace({root=document.body}={}){
     if(now-last<FRAME)return;
     const dt=Math.min(.05,(now-last)/1000||0);last=now;advance(dt);draw();
   }
+  function still(){
+    draw();
+    if(canvas&&!document.hidden)tickTimer=setTimeout(still,60000-Date.now()%60000+50);
+  }
   function play(){
-    cancelAnimationFrame(frame);frame=0;
+    cancelAnimationFrame(frame);frame=0;clearTimeout(tickTimer);tickTimer=0;
     if(!canvas||document.hidden)return;
-    if(motion.matches){draw();return;} // A still fire, drawn once.
+    if(motion.matches){still();return;} // A still fire, redrawn only when the clock's minute changes.
     last=performance.now();frame=requestAnimationFrame(tick);
   }
   function onTheme(){if(canvas&&dark!==isDark()){paintScene();draw();}}
@@ -294,7 +317,7 @@ export function createFireplace({root=document.body}={}){
   }
   function stop(){
     if(!canvas)return;
-    cancelAnimationFrame(frame);frame=0;canvas.remove();canvas=ctx=scene=glow=front=low=lowCtx=pixels=ramp=null;sparks=[];embers=[];candles=[];blobs=[];
+    cancelAnimationFrame(frame);frame=0;clearTimeout(tickTimer);tickTimer=0;dial=null;canvas.remove();canvas=ctx=scene=glow=front=low=lowCtx=pixels=ramp=null;sparks=[];embers=[];candles=[];blobs=[];
     removeEventListener('resize',resize);document.removeEventListener('visibilitychange',play);
     removeEventListener('cabinet-theme',onTheme);motion.removeEventListener('change',onReduce);
   }

@@ -322,6 +322,11 @@ test('fireplace background: a flowing flame, hot at the logs and torn into tongu
     const spark=makeSpark(fire,rand),sy=spark.y;let alive=true,steps=0;while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;}
     assert.ok(!alive&&spark.y<sy&&steps<=95);
   }
+  // The mantel clock shows the real local time: 3:00, half past nine, the hour hand between the hours.
+  const {clockHands}=await import('../dist/core/fireplace.js'),near=(a,b)=>Math.abs(a-b)<1e-9,Q=Math.PI/2;
+  let h=clockHands(new Date(2026,11,16,15,0,0));assert.ok(near(h.hour,Q)&&near(h.minute,0)&&near(h.second,0));
+  h=clockHands(new Date(2026,11,16,9,30,15));assert.ok(near(h.hour,Math.PI*2*9.5/12+Math.PI*2/12*(.25/60))&&near(h.minute,Math.PI+Math.PI*2*(.25/60))&&near(h.second,Q));
+  h=clockHands(new Date(2026,11,16,0,0,0));assert.ok(near(h.hour,0));
   low=1;high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
   assert.ok(low>=.79&&high<=1.001&&high-low>.08,'breathes within bounds');
 });
