@@ -176,3 +176,21 @@ test('theme changes sync like the background, and reset to "as in the system"', 
   // Without a common base, a look chosen here still stands when the cloud has none.
   assert.equal(mergeBoards(null, {...structuredClone(seed), background: 'blue'}, structuredClone(seed)).background, 'blue');
 });
+
+test('a hidden card title syncs, also to a device joining the cloud', async () => {
+  const cloud = area(), a = computer(cloud), b = computer(cloud);
+  await save(a, board(s => s.setHeader('note-main', false)));
+  await a.engine.run();
+  // B has its own saved board but has never synced: the title hidden in the cloud must stay hidden.
+  await save(b, board(s => s.update('tasks-main', {title: 'Дела на B'})));
+  await b.engine.run();
+  await a.engine.run();
+  for (const pc of [a, b]) assert.equal(note(await load(pc)).header, false);
+  // Later changes go both ways: shown again on B, hidden on A for another card.
+  const stateB = await load(b); delete note(stateB).header;
+  await b.local.set({[KEY]: JSON.stringify(stateB)}); await b.engine.run(); await a.engine.run();
+  assert.equal('header' in note(await load(a)), false);
+  const stateA = await load(a); note(stateA, 'tasks-main').header = false;
+  await a.local.set({[KEY]: JSON.stringify(stateA)}); await a.engine.run(); await b.engine.run();
+  assert.equal(note(await load(b), 'tasks-main').header, false);
+});

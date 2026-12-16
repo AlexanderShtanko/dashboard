@@ -84,7 +84,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     if (b && equal(rv, read(b))) return {value: lv};
     return {value: lv, conflict: true};
   };
-  // Look settings (card colour, background, theme, language, glass cards). Without a common base (the first sync of a
+  // Look settings (card colour, title bar shown or hidden, background, theme, language, glass cards). Without a common base (the first sync of a
   // device with Google Drive or Chrome) there is no telling which side changed, and keeping the
   // local value would overwrite the look saved in the cloud with this device's defaults.
   // So a choice that exists in the cloud wins there; otherwise the usual rules apply.
@@ -107,7 +107,7 @@ export function mergeBoards(base, local, remote, makeId = () => crypto.randomUUI
     node.layout = structuredClone(pick(b, l, r, n => n.layout).value);
     const color = look(b, l, r, n => n.color ?? null);
     if (color) node.color = color; else delete node.color;
-    const header = pick(b, l, r, n => n.header ?? null).value;
+    const header = look(b, l, r, n => n.header ?? null);
     if (header === null) delete node.header; else node.header = header;
     const protectedFlag = pick(b, l, r, n => Boolean(n.pinProtected)).value;
     if (protectedFlag) node.pinProtected = true; else delete node.pinProtected;
