@@ -19,8 +19,9 @@ export function createWidgetMenu(onAction){
     if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});
   }
   // screen: the menu of an open widget screen; it has no board-only items (open, size, order).
-  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel='',screen=false}={}){
-    if(anchor===button&&!menu.hidden){close(true);return;}
+  // at: {x,y} of a right click; the menu opens there instead of under the button.
+  function show(button,node,{canOpen=false,list=false,first=false,last=false,outLabel='',screen=false,at=null}={}){
+    if(anchor===button&&!menu.hidden&&!at){close(true);return;}
     close();anchor=button;
     button.setAttribute('aria-expanded','true');
     menu.setAttribute('aria-label',t('Действия: {title}',{title:node.title}));
@@ -54,9 +55,9 @@ export function createWidgetMenu(onAction){
         onClick:()=>{close();onAction(action,node.id);}},el('span',{'aria-hidden':'true'},icon(glyph)),label);
     }));
     menu.hidden=false;
-    const rect=button.getBoundingClientRect(),gap=8,padding=10;
+    const rect=at?{left:at.x,right:at.x,top:at.y,bottom:at.y}:button.getBoundingClientRect(),gap=at?2:8,padding=10;
     const width=menu.offsetWidth,height=menu.offsetHeight;
-    const left=Math.max(padding,Math.min(rect.right-width,window.innerWidth-width-padding));
+    const left=Math.max(padding,Math.min(at?at.x:rect.right-width,window.innerWidth-width-padding));
     const top=rect.bottom+gap+height<=window.innerHeight-padding?rect.bottom+gap:Math.max(padding,rect.top-height-gap);
     menu.style.left=left+'px';menu.style.top=top+'px';
     menu.querySelector('.widget-menu-item').focus({preventScroll:true});

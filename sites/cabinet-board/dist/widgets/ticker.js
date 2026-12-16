@@ -8,6 +8,7 @@ import {SPEEDS, MAX_TICKER_ITEMS, validateTicker, lapSeconds} from './ticker-dat
 // Feeds are loaded, cached and edited exactly as in the RSS card. The line stops while the pointer is on it
 // (or a headline has keyboard focus), while the board is hidden by the idle mode, and with "reduce motion"
 // it does not move at all: then it scrolls by hand. A click on a headline opens it.
+// The card has no title bar (bare): a right click opens its menu, and a drag from anywhere moves it.
 
 const SPEED_NAMES = {slow:tk('Медленно'), normal:tk('Обычно'), fast:tk('Быстро')};
 
@@ -16,7 +17,7 @@ function headline(item, copy) {
   const attrs = {class:'ticker-item', title:[item.title, item.source, when(item.date)].filter(Boolean).join(' · ')};
   // The second copy only closes the loop: screen readers and Tab skip it.
   if (copy) Object.assign(attrs, {'aria-hidden':'true', tabindex:-1});
-  return el('li', copy ? {class:'ticker-copy'} : {}, item.link ? el('a', {...attrs, href:item.link, rel:'noreferrer', draggable:'false', 'data-no-card-drag':true}, ...inner)
+  return el('li', copy ? {class:'ticker-copy'} : {}, item.link ? el('a', {...attrs, href:item.link, rel:'noreferrer', draggable:'false'}, ...inner)
     : el('span', attrs, ...inner));
 }
 
@@ -24,7 +25,7 @@ export const ticker = {
   type:'ticker', version:1, title:tk('Бегущая строка'), catalogTitle:tk('Бегущая строка новостей'),
   description:tk('Заголовки из RSS-лент бегут по строке, как на новостном канале. Наведите мышь, чтобы остановить.'),
   keywords:['RSS', tk('новости'), tk('лента')],
-  icon:'ticker', size:{w:640,h:112}, minSize:{w:260,h:96},
+  icon:'ticker', size:{w:640,h:60}, minSize:{w:240,h:48}, bare:true,
   createData:() => ({feeds:[], speed:'normal'}),
   validate:validateTicker,
   renderCard(ctx) {
