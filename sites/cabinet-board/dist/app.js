@@ -392,11 +392,11 @@ function paintGuides(guides){
 /** While a card is carried it is only shifted (translate): the page is not laid out again on every pointer move. */
 function paintDrag(){if(drag.kind==='move')drag.frame.style.translate=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;else paintLayout(drag.frame,drag.preview);}
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
-function cardMenu(button,id){
+function cardMenu(button,id,at=null){
   const node=store.get(id);if(!node||lockFor(id))return;
   const siblings=store.children(currentParent),index=siblings.findIndex(item=>item.id===id);
   selected=id;inspect();highlight();
-  widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node)});
+  widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node),at});
 }
 let renderedParent;
 /** Everything a card's face depends on. Its place, size and turn are not part of it: those are only repainted. */
@@ -431,6 +431,17 @@ function buildCard(node,index,locked){
     const options=el('button',{class:'widget-options',type:'button','aria-label':t('Параметры: {title}',{title:node.title}),'aria-haspopup':'menu','aria-controls':'widget-menu','aria-expanded':'false',onClick:event=>cardMenu(event.currentTarget,node.id)},icon('more'));
     const done=el('button',{class:'card-edit-done',type:'button',hidden:true,'aria-label':t('Закончить редактирование: {title}',{title:node.title}),onClick:finishEditing},icon('check'));
     const header=el('header',{class:'widget-header'},dragHandle,options,done);frame.append(header);
+    if(def?.bare){
+      // A card without a title bar (the ticker): its menu opens on a right click, and while it is being
+      // edited (a long press on touch) the ⋯ and ✓ buttons float in its corner. The header stays for keyboard and screen readers.
+      frame.classList.add('bare');
+      frame.addEventListener('contextmenu',event=>{
+        if(event.pointerType==='touch'||event.pointerType==='pen'||event.target.closest('input,textarea'))return;
+        event.preventDefault();
+        const box=frame.getBoundingClientRect(),keyboard=!event.clientX&&!event.clientY;
+        cardMenu(options,node.id,keyboard?{x:box.left+12,y:box.top+12}:{x:event.clientX,y:event.clientY});
+      });
+    }
     const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
     const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));
   }

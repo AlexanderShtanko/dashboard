@@ -18,3 +18,9 @@ test('ticker lap: half the track at the chosen speed, never under 8 s', () => {
   assert.equal(lapSeconds(0), 8);
   assert.equal(lapSeconds(2400, 'unknown'), lapSeconds(2400, 'normal'));
 });
+
+test('ticker data: source name on the line is an optional boolean', () => {
+  assert.ok(validateTicker({feeds:[], source:true}));
+  assert.ok(validateTicker({feeds:[], source:false}));
+  assert.ok(!validateTicker({feeds:[], source:'yes'}));
+});

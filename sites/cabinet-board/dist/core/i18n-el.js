@@ -897,4 +897,5 @@ export const EL = {
   'Slow': 'Αργά',
   'Normal': 'Κανονικά',
   'Fast': 'Γρήγορα',
+  'Show the feed name': 'Εμφάνιση ονόματος ροής',
 };

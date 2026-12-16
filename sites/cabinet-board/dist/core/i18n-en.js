@@ -901,4 +901,5 @@ export const EN = {
   'Медленно': 'Slow',
   'Обычно': 'Normal',
   'Быстро': 'Fast',
+  'Показывать название ленты': 'Show the feed name',
 };

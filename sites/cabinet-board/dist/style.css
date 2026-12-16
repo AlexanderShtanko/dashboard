@@ -2579,3 +2579,12 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 .ticker-speeds .chip-button[aria-checked=true]{background:var(--primary-container,#d3e3fd);color:var(--on-primary-container,#041e49);border-color:transparent;}
 /* With "reduce motion" the line stands still and scrolls by hand; the loop's second copy is not needed. */
 @media(prefers-reduced-motion:reduce){.ticker-line{overflow-x:auto;scrollbar-width:thin;-webkit-mask-image:none;mask-image:none;}.ticker-copy{display:none;}}
+/* Cards without a title bar (bare: the ticker). The header is kept for keyboard and screen readers but takes no room;
+   a right click opens the card's menu. While the card is edited (a long press on touch) ⋯ and ✓ float in its corner. */
+.board:not(.list-view) .widget.bare>.widget-header{position:absolute;top:6px;inset-inline-end:6px;z-index:3;min-height:0;padding:0;gap:4px;}
+.board:not(.list-view) .widget.bare .widget-drag,.board:not(.list-view) .widget.bare:not(.editing) .widget-options{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.board:not(.list-view) .widget.bare.editing .widget-options{display:inline-flex;}
+.board:not(.list-view) .widget.bare.editing>.widget-header :is(.widget-options,.card-edit-done){background:var(--surface-2,#e9eef6);box-shadow:var(--elev-1);}
+.board:not(.list-view) .widget.bare>.widget-content{padding:4px 14px;height:100%;}
+.board.list-view .widget.bare{height:auto!important;min-height:0;}
+.widget.bare .ticker-empty{min-height:0;padding:4px 12px;}

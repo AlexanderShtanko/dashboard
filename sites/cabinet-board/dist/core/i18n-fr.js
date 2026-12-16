@@ -897,4 +897,5 @@ export const FR = {
   'Slow': 'Lent',
   'Normal': 'Normal',
   'Fast': 'Rapide',
+  'Show the feed name': 'Afficher le nom du flux',
 };
