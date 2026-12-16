@@ -2582,14 +2582,7 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 /* Cards without a title bar (bare: the ticker). The header is kept for keyboard and screen readers but takes no room;
    a right click opens the card's menu. While the card is edited (a long press on touch) ⋯ and ✓ float in its corner. */
 .board:not(.list-view) .widget.bare>.widget-header{position:absolute;top:6px;inset-inline-end:6px;z-index:3;min-height:0;padding:0;gap:4px;}
-[dir=rtl] .board:not(.list-view) .widget.bare.editing>.widget-header{transform-origin:bottom left;}
-/* While edited, ⋯ and ✓ sit above the card's top edge, clear of its content and of the corner resize handle. */
-.board:not(.list-view) .widget.bare.editing>.widget-header{top:auto;bottom:100%;inset-inline-end:34px;margin-bottom:calc(10px * var(--inverse,1));scale:var(--inverse,1);transform-origin:bottom right;}
-.board:not(.list-view) .widget.bare.editing>.widget-header :is(.widget-options,.card-edit-done){width:36px;height:36px;min-height:0;padding:0;border-radius:50%;}
-.board:not(.list-view) .widget.bare.editing .card-edit-done{color:var(--primary,#0b57d0);}
-.board:not(.list-view) .widget.bare .widget-drag,.board:not(.list-view) .widget.bare:not(.editing) .widget-options{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-.board:not(.list-view) .widget.bare.editing .widget-options{display:inline-flex;}
-.board:not(.list-view) .widget.bare.editing>.widget-header :is(.widget-options,.card-edit-done){background:var(--surface-2,#e9eef6);box-shadow:var(--elev-1);}
+.board:not(.list-view) .widget.bare .widget-drag,.board:not(.list-view) .widget.bare .widget-options,.board:not(.list-view) .widget.bare .card-edit-done{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .board:not(.list-view) .widget.bare>.widget-content{padding-top:18px;}
 .board:not(.list-view) .widget.bare[data-type=ticker]>.widget-content{padding:4px 14px;}
 .board.list-view .widget[data-type=ticker]{height:auto!important;min-height:0;}
@@ -2602,3 +2595,13 @@ a.ticker-item:hover .ticker-title,a.ticker-item:focus-visible .ticker-title{text
 .news-preview-meta{font-size:12px;color:var(--muted,#5f6368);}
 .news-preview-text{margin:0;color:var(--on-surface-variant,#444746);display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;}
 @keyframes news-preview-in{from{opacity:0;translate:0 4px;}to{opacity:1;translate:0 0;}}
+/* Headerless cards while edited. With a mouse nothing extra shows: the menu is on the right click, and a click
+   outside, Esc or «Готово» ends editing. On touch (no right click) ⋯ and ✓ sit in a small bar under the card's
+   bottom edge, in the middle, where no resize or turn handle is. */
+@media(pointer:coarse){
+  .board:not(.list-view) .widget.bare.editing>.widget-header{top:100%;bottom:auto;inset-inline-end:auto;left:50%;translate:-50% 0;margin-top:calc(10px * var(--inverse,1));scale:var(--inverse,1);transform-origin:top center;display:flex;gap:6px;padding:4px;border-radius:999px;background:var(--surface-0,#fff);box-shadow:var(--elev-2,0 4px 14px #0003);}
+  .board:not(.list-view) .widget.bare.editing .widget-options,.board:not(.list-view) .widget.bare.editing .card-edit-done:not([hidden]){position:static;width:36px;height:36px;min-width:0;padding:0;overflow:visible;clip-path:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
+}
+/* Folder card (0.51.3): no widget count, only «Открыть папку», centred at the bottom. */
+.folder-caption{justify-content:center;margin-top:auto;}
+.folder-caption .text-button{padding:4px 12px;}
