@@ -898,4 +898,5 @@ export const HE = {
   'Slow': 'לאט',
   'Normal': 'רגיל',
   'Fast': 'מהר',
+  'Show the feed name': 'להציג את שם הפיד',
 };

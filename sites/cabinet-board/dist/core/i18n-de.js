@@ -897,4 +897,5 @@ export const DE = {
   'Slow': 'Langsam',
   'Normal': 'Normal',
   'Fast': 'Schnell',
+  'Show the feed name': 'Namen des Feeds anzeigen',
 };

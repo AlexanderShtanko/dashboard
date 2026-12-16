@@ -12,8 +12,8 @@ import {SPEEDS, MAX_TICKER_ITEMS, validateTicker, lapSeconds} from './ticker-dat
 
 const SPEED_NAMES = {slow:tk('Медленно'), normal:tk('Обычно'), fast:tk('Быстро')};
 
-function headline(item, copy) {
-  const inner = [el('span', {class:'ticker-source'}, item.source), el('span', {class:'ticker-title'}, item.title)];
+function headline(item, copy, source) {
+  const inner = [source ? el('span', {class:'ticker-source'}, item.source) : null, el('span', {class:'ticker-title'}, item.title)];
   const attrs = {class:'ticker-item', title:[item.title, item.source, when(item.date)].filter(Boolean).join(' · ')};
   // The second copy only closes the loop: screen readers and Tab skip it.
   if (copy) Object.assign(attrs, {'aria-hidden':'true', tabindex:-1});
@@ -52,10 +52,11 @@ export const ticker = {
       note.textContent = list.length ? '' : loading ? t('Загружаем ленты…') : failed.length ? errors[failed[0]] : blocked.length ? '' : t('В лентах пока пусто.');
       note.hidden = !note.textContent;
       // Rebuild the line only when the headlines change, so a refresh does not make it jump back.
-      const key = JSON.stringify(list.map(item => [item.link, item.title, item.source]));
+      const source = !!ctx.latest().data.source;
+      const key = JSON.stringify([source, list.map(item => [item.link, item.title, item.source])]);
       if (key === shown) return;
       shown = key;
-      track.replaceChildren(...list.map(item => headline(item, false)), ...list.map(item => headline(item, true)));
+      track.replaceChildren(...list.map(item => headline(item, false, source)), ...list.map(item => headline(item, true, source)));
       pace();
     });
     data.load();
@@ -69,6 +70,9 @@ export const ticker = {
         'aria-checked':String(speed === current), onClick:() => { ctx.update({...ctx.latest().data, speed}, {render:false});paint(); }}, t(SPEED_NAMES[speed]))));
     };
     paint();
-    return feedsScreen(ctx, {before:el('section', {class:'ticker-settings'}, el('h2', {}, t('Скорость строки')), chips)});
+    const sourceBox = el('input', {type:'checkbox', class:'task-check', checked:!!ctx.node.data.source,
+      onChange:() => ctx.update({...ctx.latest().data, source:sourceBox.checked}, {render:false})});
+    return feedsScreen(ctx, {before:el('section', {class:'ticker-settings'}, el('h2', {}, t('Скорость строки')), chips,
+      el('label', {class:'clock-option'}, sourceBox, el('span', {}, t('Показывать название ленты')))) });
   },
 };
