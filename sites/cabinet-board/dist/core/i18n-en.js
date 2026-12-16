@@ -905,4 +905,7 @@ export const EN = {
   'Некорректная настройка заголовка виджета.': 'Invalid widget title setting.',
   'Скрыть заголовок': 'Hide title',
   'Показать заголовок': 'Show title',
+  'Удалить из истории: {text}': 'Remove from history: {text}',
+  'Удалить из истории': 'Remove from history',
+  'Очистить историю': 'Clear history',
 };

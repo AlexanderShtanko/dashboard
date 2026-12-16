@@ -85,3 +85,30 @@ export function highlightParts(suggestion, typed) {
     return [{text:suggestion.slice(0, query.length), typed:true}, {text:suggestion.slice(query.length), typed:false}].filter(part => part.text);
   return [{text:suggestion, typed:false}];
 }
+
+// Recent searches: kept on this device only (localStorage), never in the board, so they are not synced.
+export const HISTORY_KEY = 'cabinet-board:search-history:v1';
+export const MAX_HISTORY = 8;
+/** The saved list, newest first; anything broken reads as empty. */
+export function readHistory(storage = globalThis.localStorage) {
+  try {
+    const list = JSON.parse(storage?.getItem(HISTORY_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter(item => typeof item === 'string' && cleanQuery(item)).map(cleanQuery).slice(0, MAX_HISTORY) : [];
+  } catch { return []; }
+}
+const same = (a, b) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+/** The list with `query` on top (an earlier copy, in any letter case, moves up), at most MAX_HISTORY. */
+export function remember(list, query) {
+  const text = cleanQuery(query);
+  if (!text) return list.slice(0, MAX_HISTORY);
+  return [text, ...list.filter(item => !same(item, text))].slice(0, MAX_HISTORY);
+}
+export const forget = (list, query) => list.filter(item => !same(item, query));
+/** Recent searches that start with what is typed (all of them for an empty field); at most `limit`. */
+export function recentFor(list, typed, limit = MAX_HISTORY) {
+  const text = cleanQuery(typed).toLocaleLowerCase();
+  return list.filter(item => !text || (item.toLocaleLowerCase().startsWith(text) && item.toLocaleLowerCase() !== text)).slice(0, limit);
+}
+export function saveHistory(list, storage = globalThis.localStorage) {
+  try { if (list.length) storage?.setItem(HISTORY_KEY, JSON.stringify(list));else storage?.removeItem(HISTORY_KEY); } catch {}
+}

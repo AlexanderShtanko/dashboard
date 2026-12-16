@@ -901,4 +901,7 @@ export const EL = {
   'Invalid widget title setting.': 'Μη έγκυρη ρύθμιση τίτλου γραφικού στοιχείου.',
   'Hide title': 'Απόκρυψη τίτλου',
   'Show title': 'Εμφάνιση τίτλου',
+  'Remove from history: {text}': 'Αφαίρεση από το ιστορικό: {text}',
+  'Remove from history': 'Αφαίρεση από το ιστορικό',
+  'Clear history': 'Εκκαθάριση ιστορικού',
 };

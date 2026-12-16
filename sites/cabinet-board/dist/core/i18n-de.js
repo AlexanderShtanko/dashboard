@@ -901,4 +901,7 @@ export const DE = {
   'Invalid widget title setting.': 'Ungültige Titeleinstellung des Widgets.',
   'Hide title': 'Titel ausblenden',
   'Show title': 'Titel einblenden',
+  'Remove from history: {text}': 'Aus dem Verlauf entfernen: {text}',
+  'Remove from history': 'Aus dem Verlauf entfernen',
+  'Clear history': 'Verlauf löschen',
 };
