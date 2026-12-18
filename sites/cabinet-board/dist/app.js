@@ -30,6 +30,7 @@ import {createFireplace} from './core/fireplace.js';
 import {createNewYear} from './core/newyear.js';
 import {createIdle} from './core/idle.js';
 import {t,tk,plural,setLang,getLang,localizeDom,LANGS,browserLang} from './core/i18n.js';
+import {ROOT,nestPath,createNesting} from './core/nesting.js';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 localizeDom(); // Records the static page in Russian before anything is drawn; the board's language is applied below.
 const storage=await openStorage([KEY,BACKUP_KEY,PHOTO_KEY,PIN_KEY,SYNC_STATUS_KEY,CAMERA_KEY,...CLOUD_KEYS]);
@@ -72,7 +73,7 @@ let selected=null,hand=false,space=false,drag=null,pendingMouseDrag=null,cardCle
 // shows has changed (its signature); a change to one card, or just moving one, leaves the others as they are.
 let cards=new Map();
 const frameOf=id=>cards.get(id)?.frame;
-let list=matchMedia('(max-width:700px)').matches,camera={x:0,y:0,z:1},currentParent=null,route={kind:'board',id:null},arrived=false,cameFrom=null;
+let list=matchMedia('(max-width:700px)').matches,camera={x:0,y:0,z:1},currentParent=null,route={kind:'board',id:null};
 let confirmAction,hasNavigated=false,inspectorVisible=false,statusTimeout;
 let editingId=null,seenCards=new Set(),suppressClickUntil=0;
 const unlocked=new Set(),externalProtected=new Set();
@@ -262,8 +263,9 @@ function saved(){
   else if(!problem)shownSyncProblem='';
 }
 function parseRoute(){const parts=location.hash.slice(1).split('/').filter(Boolean);let id;try{id=decodeURIComponent(parts[1]||'');}catch{return {kind:'board',id:null};}return parts[0]==='folder'?{kind:'board',id}:parts[0]==='widget'?{kind:'widget',id}:{kind:'board',id:null};}
-function go(parent=null){$('#board-options').close();location.hash=parent?'#/folder/'+encodeURIComponent(parent):'#/board';}
-function openNode(id){const node=store.get(id);if(!node)return;$('#board-options').close();location.hash=node.type==='folder'?'#/folder/'+encodeURIComponent(id):'#/widget/'+encodeURIComponent(id);}
+// Pages open through `nesting`, so the browser's Back always leads one level up (see core/nesting.js).
+function go(parent=null,then){$('#board-options').close();nesting.open(parent?'#/folder/'+encodeURIComponent(parent):ROOT,then);}
+function openNode(id){const node=store.get(id);if(!node)return;$('#board-options').close();nesting.open(node.type==='folder'?'#/folder/'+encodeURIComponent(id):'#/widget/'+encodeURIComponent(id));}
 function disposeCard(card){for(const dispose of card.dispose)attempt(dispose);card.frame.remove();}
 function disposeCards(){for(const card of cards.values())disposeCard(card);cards=new Map();}
 function disposeScreen(){const dispose=screenCleanup;screenCleanup=null;if(dispose)attempt(dispose);}
@@ -358,14 +360,9 @@ function heading(){
     crumbs.append(el('span',{class:'crumb-sep','aria-hidden':'true'},icon('chevron-right')),crumb);
   }
 }
-// Back from a widget screen leads to the board it was opened from: a widget opened from a folder's
-// card on the main board returns to the main board, not into the folder.
-function backTarget(){
-  const locked=lockFor(route.id),parent=(locked||store.get(route.id))?.parentId??null;
-  if(route.kind!=='widget'||locked||!cameFrom)return parent;
-  if(cameFrom.id===null)return null;
-  const from=store.get(cameFrom.id);return from&&from.type==='folder'&&!lockFor(from.id)?from.id:parent;
-}
+// Back from a widget screen leads one level up, to the folder or board that holds it (0.57.0),
+// the same as the browser's Back.
+function backTarget(){const locked=lockFor(route.id);return (locked||store.get(route.id))?.parentId??null;}
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.minSizeOf(node);$('#item-width').min=min.w;$('#item-height').min=min.h;}
 function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
@@ -507,9 +504,8 @@ function renderScreen(){
 function navigate(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();inspectorVisible=false;editingId=null;seenCards.clear();
   if(hasNavigated)rememberCamera();hasNavigated=true;
-  disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();const previous=arrived?route:null;arrived=true;route=parseRoute();selected=null;
-  if(route.kind==='board')cameFrom=null;else if(previous?.kind==='board')cameFrom={id:previous.id};
-  const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState(null,'','#/board');route={kind:'board',id:null};}
+  disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
+  const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState({nest:(Array.isArray(history.state?.nest)?history.state.nest.slice(0,-1):[]).concat(ROOT)},'',ROOT);route={kind:'board',id:null};}
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id||isSpace(node);$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
   if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
@@ -616,7 +612,7 @@ function refresh(){
   saved();
 }
 store.subscribe(refresh);
-window.addEventListener('hashchange',navigate);
+const nesting=createNesting({win:window,pathOf:hash=>nestPath(hash,id=>store.ancestors(id)),render:navigate});
 function restoreCamera(){
   const saved=list?null:cameras.get(currentParent,board.clientWidth,board.clientHeight);
   // A board or folder seen for the first time opens at 100% around its cards; zoomed out only when they do not fit.
@@ -820,13 +816,13 @@ function restoreBackup(entry){
   let data;try{data=JSON.parse(entry.json);}catch{status(t('Копия повреждена.'));return;}
   confirm(t('Восстановить копию?'),t('Доска станет такой, как {date}. Текущую доску сохраню отдельной копией.',{date:backupDate(entry.at)}),t('Восстановить'),()=>{
     if(!attempt(()=>{backupNow('restore');disposeScreen();unlocked.clear();store.import(data);return true;}))return;
-    $('#backups-dialog').close();selected=null;history.replaceState(null,'','#/board');navigate();fit(1);
+    $('#backups-dialog').close();selected=null;go(null,()=>fit(1));
     const mark=store.history.at(-1);
     status(t('Копия восстановлена.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
   });
 }
 $('#backups').onclick=()=>{if(storage.getItem(PIN_KEY)||store.state.nodes.some(isProtected))requirePin(t('Резервные копии'),showBackups);else showBackups();};
-$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{backupNow('import');disposeScreen();unlocked.clear();store.import(data);selected=null;history.replaceState(null,'','#/board');navigate();fit(1);status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
+$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(!file)return;if(file.size>5*1024*1024){status(t('Файл слишком большой. Максимум — 5 МБ.'));return;}try{const data=JSON.parse(await file.text());confirm(t('Заменить текущую доску?'),t('Текущая доска будет заменена. Замену можно отменить в этой вкладке.'),t('Импортировать'),()=>{backupNow('import');disposeScreen();unlocked.clear();store.import(data);selected=null;go(null,()=>fit(1));status(t('Доска импортирована.'));});}catch(error){status(t('Не удалось прочитать файл: {message}',{message:error.message}));}};
 // Two fingers on the board: pinch to zoom and move the field at the same time.
 const touches=new Map();let pinch=null;
 function pinchFrame(){const [a,b]=[touches.get(pinch.a),touches.get(pinch.b)],r=board.getBoundingClientRect();return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};}
@@ -1108,7 +1104,7 @@ function chooseTemplate(id){
     if(mode==='replace'&&store.state.theme)board.theme=store.state.theme;
     if(mode==='replace'&&store.state.cards)board.cards=store.state.cards;
     if(!attempt(()=>{if(mode==='replace')backupNow('template');disposeScreen();unlocked.clear();store.import(board);return true;}))return;
-    selected=null;history.replaceState(null,'','#/board');navigate();fit(1);
+    selected=null;go(null,()=>fit(1));
     if(mode!=='replace')return;
     const mark=store.history.at(-1);
     status(t('Доска заменена шаблоном.'),{label:t('Отменить'),run:()=>{if(store.history.at(-1)===mark){store.undo();navigate();}}});
@@ -1138,7 +1134,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     }catch{/* Offline or mid-update: the next launch shows the new version anyway. */}
   });
 }
-navigate();
+nesting.init();navigate();
 if(!store.savedSnapshot&&!store.readOnly&&route.kind!=='widget')openTemplates('first');
 if(cloudNotice)status(cloudNotice);
 // Task reminders in the web version, while the page is open (the extension rings them from its service worker).
