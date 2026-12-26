@@ -129,7 +129,6 @@ export const EL = {
   'Import': 'Εισαγωγή',
   'Board imported.': 'Ο πίνακας εισήχθη.',
   'Could not read the file: {message}': 'Δεν ήταν δυνατή η ανάγνωση του αρχείου: {message}',
-  'Board updated from another device.': 'Ο πίνακας ενημερώθηκε από άλλη συσκευή.',
   'Could not load the changes: {message} Reload the page.': 'Δεν ήταν δυνατή η φόρτωση των αλλαγών: {message} Ανανεώστε τη σελίδα.',
   'Not saved': 'Δεν αποθηκεύτηκε',
   'Not saved: {message}': 'Δεν αποθηκεύτηκε: {message}',
@@ -1033,4 +1032,20 @@ export const EL = {
   'Choose': 'Επιλογή',
   // ── A bookmark folder (0.64.0) ──
   'Folder': 'Φάκελος',
+  // ── Saving from any page (0.65.0) ──
+  'This page cannot be saved as a link.': 'Αυτή η σελίδα δεν μπορεί να αποθηκευτεί ως σύνδεσμος.',
+  'Enter some text.': 'Πληκτρολογήστε κείμενο.',
+  'This note has no room left.': 'Δεν υπάρχει άλλος χώρος σε αυτή τη σημείωση.',
+  'Open the board first: it has not been created yet.': 'Ανοίξτε πρώτα τον πίνακα: δεν έχει δημιουργηθεί ακόμη.',
+  'Open the board': 'Άνοιγμα του πίνακα',
+  'Link': 'Σύνδεσμος',
+  'Where': 'Πού',
+  'Saved to the board': 'Αποθηκεύτηκε στον πίνακα',
+  'Save to the board': 'Αποθήκευση στον πίνακα',
+  'Save the page to the board': 'Αποθήκευση της σελίδας στον πίνακα',
+  'Save the link to the board': 'Αποθήκευση του συνδέσμου στον πίνακα',
+  'Save as a note': 'Αποθήκευση ως σημείωση',
+  'Save as a task': 'Αποθήκευση ως εργασία',
+  'Save the open page to the board': 'Αποθήκευση της ανοιχτής σελίδας στον πίνακα',
+  'The board has been updated.': 'Ο πίνακας ενημερώθηκε.',
 };

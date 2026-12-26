@@ -127,7 +127,6 @@ export const EN = {
   'Импортировать': 'Import',
   'Доска импортирована.': 'Board imported.',
   'Не удалось прочитать файл: {message}': 'Could not read the file: {message}',
-  'Доска обновлена с другого устройства.': 'Board updated from another device.',
   'Не удалось загрузить изменения: {message} Обнови страницу.': 'Could not load the changes: {message} Reload the page.',
   'Не сохранено': 'Not saved',
   'Не сохранено: {message}': 'Not saved: {message}',
@@ -1040,4 +1039,20 @@ export const EN = {
   'Выбрать': 'Choose',
   // ── A bookmark folder (0.64.0) ──
   'Папка': 'Folder',
+  // ── Saving from any page (0.65.0) ──
+  'Эту страницу нельзя сохранить ссылкой.': 'This page cannot be saved as a link.',
+  'Введите текст.': 'Enter some text.',
+  'В этой заметке больше нет места.': 'This note has no room left.',
+  'Сначала откройте доску: она ещё не создана.': 'Open the board first: it has not been created yet.',
+  'Открыть доску': 'Open the board',
+  'Ссылка': 'Link',
+  'Куда': 'Where',
+  'Сохранено на доску': 'Saved to the board',
+  'Сохранить на доску': 'Save to the board',
+  'Сохранить страницу на доску': 'Save the page to the board',
+  'Сохранить ссылку на доску': 'Save the link to the board',
+  'Сохранить как заметку': 'Save as a note',
+  'Сохранить как задачу': 'Save as a task',
+  'Сохранить открытую страницу на доску': 'Save the open page to the board',
+  'Доска обновлена.': 'The board has been updated.',
 };

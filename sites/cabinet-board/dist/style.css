@@ -2828,3 +2828,6 @@ kbd{display:inline-block;margin:1px 0;padding:2px 8px;border-radius:7px;backgrou
 .bookmarks-list .site-row{width:100%;border:0;background:none;text-align:start;cursor:pointer;}
 .bookmarks-list .site-row:hover{background:var(--state-hover);}
 .bookmarks-folder svg{width:16px;height:16px;}
+.task-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0;}
+.task-link{text-decoration:none;max-width:100%;}
+.task-link:hover{color:var(--primary);}

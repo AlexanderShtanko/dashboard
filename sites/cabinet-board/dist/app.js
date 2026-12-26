@@ -27,6 +27,7 @@ import {dueLabel,repeatLabel} from './widgets/tasks.js';
 import {normalizeUrl,hostOf,MAX_LINKS} from './widgets/links-data.js';
 import {resultsUrl,hasEngineSearch} from './widgets/search-data.js';
 import {askReminderPermission} from './core/reminders.js';
+import {inExtension} from './core/chrome-sites.js';
 import {createSnow} from './core/snow.js';
 import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
@@ -833,6 +834,7 @@ function showKeys(){
   const rows=[[mod+'K, /',t('Найти, выполнить команду, записать мысль')],['N',t('Добавить карточку')],['F',t('Показать всё')],[mod+'Z, '+mod+'Shift+Z',t('Отменить и вернуть')],[mod+'V',t('Вставить на доску текст или ссылку')],
     ['Shift+'+t('клик'),t('Выбрать несколько карточек')],['Shift+'+t('мышь'),t('Обвести карточки рамкой')],[mod+'A',t('Выбрать все карточки')],['Delete',t('Удалить выбранные')],
     [t('Пробел')+'+'+t('мышь'),t('Двигать поле')],[mod+t('колесо'),t('Менять масштаб')],['Ctrl',t('Прилипание к соседним карточкам при перемещении')],['Alt+1…9',t('Перейти на другую доску')],['Esc',t('Закрыть, снять выделение, назад')]];
+  if(inExtension())rows.push(['Alt+Shift+S',t('Сохранить открытую страницу на доску')]);
   openDialog({title:t('Горячие клавиши'),submitLabel:null,className:'keys-dialog',body:[el('dl',{class:'keys-list'},rows.map(([keys,label])=>el('div',{},el('dt',{},...keys.split(', ').flatMap((combo,i)=>[i?' ':null,el('kbd',{},combo)])),el('dd',{},label))))]});
 }
 function openSearch(){
@@ -1307,7 +1309,7 @@ function adoptExternal(){
     store.adopt(raw);
     if(onboardingMode==='first'){onboardingMode=null;onboardingBg=null;try{sessionStorage.removeItem(ONBOARDING_BG_KEY);sessionStorage.removeItem(ONBOARDING_TPL_KEY);}catch{}$('#onboarding').close();paintBackground();}
     if(route.id&&!store.get(route.id))navigate();
-    status(t('Доска обновлена с другого устройства.'));
+    status(t('Доска обновлена.'));
   }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
 }
 storage.onExternalChange(event=>{

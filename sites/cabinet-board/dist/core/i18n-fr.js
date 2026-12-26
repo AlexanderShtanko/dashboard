@@ -129,7 +129,6 @@ export const FR = {
   'Import': 'Importer',
   'Board imported.': 'Tableau importé.',
   'Could not read the file: {message}': 'Impossible de lire le fichier : {message}',
-  'Board updated from another device.': 'Tableau mis à jour depuis un autre appareil.',
   'Could not load the changes: {message} Reload the page.': 'Impossible de charger les modifications : {message} Recharge la page.',
   'Not saved': 'Non enregistré',
   'Not saved: {message}': 'Non enregistré : {message}',
@@ -1033,4 +1032,20 @@ export const FR = {
   'Choose': 'Choisir',
   // ── A bookmark folder (0.64.0) ──
   'Folder': 'Dossier',
+  // ── Saving from any page (0.65.0) ──
+  'This page cannot be saved as a link.': 'Cette page ne peut pas être enregistrée comme lien.',
+  'Enter some text.': 'Saisissez un texte.',
+  'This note has no room left.': 'Cette note est pleine.',
+  'Open the board first: it has not been created yet.': 'Ouvrez d\'abord le tableau : il n\'existe pas encore.',
+  'Open the board': 'Ouvrir le tableau',
+  'Link': 'Lien',
+  'Where': 'Où',
+  'Saved to the board': 'Enregistré sur le tableau',
+  'Save to the board': 'Enregistrer sur le tableau',
+  'Save the page to the board': 'Enregistrer la page sur le tableau',
+  'Save the link to the board': 'Enregistrer le lien sur le tableau',
+  'Save as a note': 'Enregistrer comme note',
+  'Save as a task': 'Enregistrer comme tâche',
+  'Save the open page to the board': 'Enregistrer la page ouverte sur le tableau',
+  'The board has been updated.': 'Le tableau a été mis à jour.',
 };

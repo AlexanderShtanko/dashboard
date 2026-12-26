@@ -1,4 +1,5 @@
-import {el} from '../core/dom.js';
+import {el,safeUrl} from '../core/dom.js';
+import {hostOf} from './links-data.js';
 import {icon} from '../core/icons.js';
 import {addRow,moreButton,contextMenu,sortable,coarsePointer,openDialog,field} from '../core/ui.js';
 import {MAX_TASKS,REPEATS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen,validDue,withDue,dueState,localDayKey,completeTask} from './tasks-data.js';
@@ -117,11 +118,13 @@ function checklist(ctx,{screen=false}={}){
     const more=moreButton(t('Действия с задачей: {text}',{text:item.text}),()=>menu(item,openIndex));
     contextMenu(li,more,()=>menu(item,openIndex));
     const state=dueState(item);
+    const source=item.url&&safeUrl(item.url)?el('a',{class:'task-due task-link',href:safeUrl(item.url),rel:'noopener noreferrer',title:item.url,draggable:'false','data-no-card-drag':true},icon('links'),hostOf(item.url)):null;
     if(state){
       const chip=el('button',{type:'button',class:'task-due is-'+state,'data-no-card-drag':true,title:item.repeat&&!item.done?repeatLabel(item.repeat):t('Срок и напоминание'),onClick:()=>dueDialog(item)},
         item.time?icon('bell'):null,dueLabel(item),item.repeat&&!item.done?icon('repeat'):null);
-      li.append(el('span',{class:'task-main'},text,chip),more);
-    }else li.append(text,more);
+      li.append(el('span',{class:'task-main'},text,el('span',{class:'task-chips'},chip,source)),more);
+    }else if(source)li.append(el('span',{class:'task-main'},text,el('span',{class:'task-chips'},source)),more);
+    else li.append(text,more);
     return li;
   }
 

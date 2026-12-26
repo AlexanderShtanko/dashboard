@@ -25,8 +25,9 @@ async function list(dir) {
 
 await rm(site, {recursive: true, force: true});
 // Scripts: only the bundle, the first-paint theme script and the service worker are published.
+const EXTENSION_ONLY = /^save\.(?:html|css)$/; // the window of the extension's button
 const keepScript = new Set(['theme.js', 'service-worker.js']);
-await cp(source, site, {recursive: true, filter: path => !path.endsWith('.js') || keepScript.has(relative(source, path))});
+await cp(source, site, {recursive: true, filter: path => !EXTENSION_ONLY.test(relative(source, path)) && (!path.endsWith('.js') || keepScript.has(relative(source, path)))});
 for (const dir of ['core', 'widgets']) if (!(await readdir(join(site, dir)).catch(() => [''])).length) await rm(join(site, dir), {recursive: true});
 const {script} = await bundle(source);
 await writeFile(join(site, 'app.bundle.js'), script);

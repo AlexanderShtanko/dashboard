@@ -1,0 +1,47 @@
+/* The window of the extension's button (save.html). The colours are those of the board. */
+@font-face{font-family:"Google Sans";font-weight:400;src:url(./fonts/google-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC;}
+@font-face{font-family:"Google Sans";font-weight:500;src:url(./fonts/google-sans-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC;}
+@font-face{font-family:"Google Sans";font-weight:400;src:url(./fonts/google-sans-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0400-045F,U+0490-0491,U+2116;}
+@font-face{font-family:"Google Sans";font-weight:500;src:url(./fonts/google-sans-cyrillic-500-normal.woff2) format("woff2");unicode-range:U+0400-045F,U+0490-0491,U+2116;}
+:root{color-scheme:light;--primary:#0b57d0;--on-primary:#fff;--primary-container:#d3e3fd;--on-primary-container:#041e49;--ground:#f8fafd;--field:#eef2f8;--text:#1f1f1f;--soft:#444746;--hover:#1f1f1f14;--error:#b3261e;}
+:root[data-theme=dark]{color-scheme:dark;--primary:#a8c7fa;--on-primary:#062e6f;--primary-container:#0842a0;--on-primary-container:#d3e3fd;--ground:#1f2023;--field:#2b2d31;--text:#e3e3e3;--soft:#c4c7c5;--hover:#e3e3e314;--error:#f2b8b5;}
+*{box-sizing:border-box;}
+body{width:360px;margin:0;background:var(--ground);color:var(--text);font:400 14px/1.45 "Google Sans",Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+main{padding:16px;}
+form{display:grid;gap:14px;}
+button,input,textarea,select{font:inherit;color:inherit;}
+button{cursor:pointer;}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+.page{display:flex;align-items:center;gap:10px;min-width:0;}
+.page img{width:20px;height:20px;flex:none;border-radius:4px;}
+.page span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--soft);font-size:13px;}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--field);}
+.kinds label{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:10px;font-weight:500;font-size:13px;color:var(--soft);cursor:pointer;}
+.kinds input{position:absolute;opacity:0;}
+.kinds svg{width:18px;height:18px;}
+.kinds label:hover{background:var(--hover);}
+.kinds label:has(:checked){background:var(--primary-container);color:var(--on-primary-container);}
+.kinds label:has(:focus-visible){outline:2px solid var(--primary);}
+.kinds label:has(:disabled){opacity:.4;pointer-events:none;}
+.field{display:grid;gap:6px;font-size:12px;color:var(--soft);}
+.field>:last-child{width:100%;min-height:42px;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:var(--field);color:var(--text);font-size:14px;}
+.field>:last-child:focus{outline:none;border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);}
+textarea{resize:none;field-sizing:content;max-height:180px;line-height:1.45;}
+select{padding-block:0!important;}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.actions button,.empty button{min-height:40px;padding:0 18px;border:0;border-radius:999px;font-weight:500;background:transparent;color:var(--primary);}
+.actions button:hover{background:var(--hover);}
+.actions button.primary,.empty button{background:var(--primary);color:var(--on-primary);}
+.actions button.primary:hover{filter:brightness(.94);}
+.actions button:first-child{margin-inline-start:-10px;padding-inline:10px;}
+.error{margin:0;color:var(--error);font-size:13px;}
+.error:empty{display:none;}
+.done{display:grid;justify-items:center;gap:8px;padding:26px 0 22px;text-align:center;}
+.done svg{width:44px;height:44px;padding:10px;border-radius:50%;background:var(--primary-container);color:var(--on-primary-container);animation:pop .3s cubic-bezier(.2,0,0,1);}
+.done strong{font-weight:500;font-size:15px;}
+.done span{color:var(--soft);font-size:13px;}
+.empty{display:grid;justify-items:start;gap:14px;}
+.empty p{margin:0;}
+@keyframes pop{from{transform:scale(.6);opacity:0;}}
+@media(prefers-reduced-motion:reduce){.done svg{animation:none;}}
+textarea[rows="3"]{min-height:84px;}

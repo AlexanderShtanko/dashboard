@@ -130,7 +130,6 @@ export const HE = {
   'Import': 'ייבוא',
   'Board imported.': 'הלוח יובא.',
   'Could not read the file: {message}': 'לא ניתן לקרוא את הקובץ: {message}',
-  'Board updated from another device.': 'הלוח עודכן ממכשיר אחר.',
   'Could not load the changes: {message} Reload the page.': 'לא ניתן לטעון את השינויים: {message} יש לרענן את הדף.',
   'Not saved': 'לא נשמר',
   'Not saved: {message}': 'לא נשמר: {message}',
@@ -1034,4 +1033,20 @@ export const HE = {
   'Choose': 'בחירה',
   // ── A bookmark folder (0.64.0) ──
   'Folder': 'תיקייה',
+  // ── Saving from any page (0.65.0) ──
+  'This page cannot be saved as a link.': 'אי אפשר לשמור את הדף הזה כקישור.',
+  'Enter some text.': 'הזינו טקסט.',
+  'This note has no room left.': 'אין עוד מקום בפתק הזה.',
+  'Open the board first: it has not been created yet.': 'פתחו קודם את הלוח: הוא עדיין לא נוצר.',
+  'Open the board': 'פתיחת הלוח',
+  'Link': 'קישור',
+  'Where': 'לאן',
+  'Saved to the board': 'נשמר בלוח',
+  'Save to the board': 'שמירה בלוח',
+  'Save the page to the board': 'שמירת הדף בלוח',
+  'Save the link to the board': 'שמירת הקישור בלוח',
+  'Save as a note': 'שמירה כפתק',
+  'Save as a task': 'שמירה כמשימה',
+  'Save the open page to the board': 'שמירת הדף הפתוח בלוח',
+  'The board has been updated.': 'הלוח עודכן.',
 };

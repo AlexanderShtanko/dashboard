@@ -129,7 +129,6 @@ export const DE = {
   'Import': 'Importieren',
   'Board imported.': 'Board importiert.',
   'Could not read the file: {message}': 'Die Datei konnte nicht gelesen werden: {message}',
-  'Board updated from another device.': 'Board von einem anderen Gerät aktualisiert.',
   'Could not load the changes: {message} Reload the page.': 'Die Änderungen konnten nicht geladen werden: {message} Lade die Seite neu.',
   'Not saved': 'Nicht gespeichert',
   'Not saved: {message}': 'Nicht gespeichert: {message}',
@@ -1033,4 +1032,20 @@ export const DE = {
   'Choose': 'Auswählen',
   // ── A bookmark folder (0.64.0) ──
   'Folder': 'Ordner',
+  // ── Saving from any page (0.65.0) ──
+  'This page cannot be saved as a link.': 'Diese Seite lässt sich nicht als Link speichern.',
+  'Enter some text.': 'Geben Sie einen Text ein.',
+  'This note has no room left.': 'In dieser Notiz ist kein Platz mehr.',
+  'Open the board first: it has not been created yet.': 'Öffnen Sie zuerst das Board: Es gibt noch keines.',
+  'Open the board': 'Board öffnen',
+  'Link': 'Link',
+  'Where': 'Wohin',
+  'Saved to the board': 'Auf dem Board gespeichert',
+  'Save to the board': 'Auf dem Board speichern',
+  'Save the page to the board': 'Seite auf dem Board speichern',
+  'Save the link to the board': 'Link auf dem Board speichern',
+  'Save as a note': 'Als Notiz speichern',
+  'Save as a task': 'Als Aufgabe speichern',
+  'Save the open page to the board': 'Offene Seite auf dem Board speichern',
+  'The board has been updated.': 'Das Board wurde aktualisiert.',
 };

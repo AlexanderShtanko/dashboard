@@ -7,7 +7,8 @@ import {GOOGLE_CLIENT_ID} from './config.js';
 import {KEY} from './core/store.js';
 import {PIN_KEY} from './core/pin.js';
 import {registry} from './widgets/index.js';
-import {setLang} from './core/i18n.js';
+import {setLang, getLang, t, tk} from './core/i18n.js';
+import {saveToBoard} from './core/capture.js';
 import {scheduleReminders, ringReminder, openFromNotification} from './core/reminders.js';
 import {BACKUP_KEY, HOUR, parseBackups, withBackup, storeBackups} from './core/backups.js';
 
@@ -70,7 +71,7 @@ hearClicks();
 chrome.permissions?.onAdded?.addListener(() => { hearClicks(); planReminders(); });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && KEY in changes) { backupBefore(changes[KEY].oldValue); planReminders(); }
+  if (area === 'local' && KEY in changes) { backupBefore(changes[KEY].oldValue); planReminders(); buildMenu(); }
   if (area === 'local' && (KEY in changes || PIN_KEY in changes)) syncAll(3000);
   if (area === 'local' && DRIVE_SETTINGS_KEY in changes) driveEnabled().then(on => on && drive.schedule(0));
   if (area === 'sync') chromeSync.schedule(1000);
@@ -83,3 +84,41 @@ chrome.runtime.onStartup.addListener(() => syncAll(0));
 chrome.runtime.onInstalled.addListener(() => syncAll(0));
 syncAll(0);
 planReminders();
+
+// The context menu of any page (0.65.0): a page or a link joins the shortcuts, selected text becomes a note or a task.
+const MENU = [
+  ['page', tk('Сохранить страницу на доску'), ['page']],
+  ['link', tk('Сохранить ссылку на доску'), ['link']],
+  ['note', tk('Сохранить как заметку'), ['selection']],
+  ['task', tk('Сохранить как задачу'), ['selection']],
+];
+let menuLang = null, menuQueue = Promise.resolve();
+function buildMenu() {
+  menuQueue = menuQueue.then(async () => {
+    await followLang();
+    if (menuLang === getLang()) return;
+    await chrome.contextMenus.removeAll();
+    for (const [id, title, contexts] of MENU) await new Promise(done => chrome.contextMenus.create({id, title: t(title), contexts}, () => done(chrome.runtime.lastError)));
+    await chrome.action.setTitle({title: t('Сохранить на доску')});
+    menuLang = getLang();
+  }).catch(() => {});
+}
+function whatOf({menuItemId, linkUrl, selectionText, pageUrl}, tab) {
+  const page = {title: tab?.title ?? '', url: tab?.url ?? pageUrl ?? ''};
+  if (menuItemId === 'page') return {kind: 'links', ...page};
+  if (menuItemId === 'link') return {kind: 'links', title: selectionText ?? '', url: linkUrl};
+  if (menuItemId === 'note') return {kind: 'note', text: selectionText, ...page};
+  return {kind: 'tasks', text: selectionText, url: page.url};
+}
+function badge(text, color) {
+  chrome.action.setBadgeBackgroundColor({color});
+  chrome.action.setBadgeTextColor?.({color: '#ffffff'});
+  chrome.action.setBadgeText({text});
+  setTimeout(() => chrome.action.setBadgeText({text: ''}), 2500);
+}
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  followLang().then(() => saveToBoard({local, registry, what: whatOf(info, tab)})).then(result => {
+    if (result) badge('✓', '#0b57d0'); else chrome.tabs.create({url: BOARD_URL});
+  }).catch(() => badge('!', '#b3261e'));
+});
+buildMenu();
