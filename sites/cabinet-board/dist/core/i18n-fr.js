@@ -917,4 +917,18 @@ export const FR = {
   'Remove from history: {text}': 'Retirer de l’historique : {text}',
   'Remove from history': 'Retirer de l’historique',
   'Clear history': 'Effacer l’historique',
+  // ── 0.61.0: several cards at once, tidy up ──
+  'Tidy up': 'Ranger',
+  'Select several': 'Sélectionner plusieurs',
+  'Selected cards': 'Cartes sélectionnées',
+  'Select cards': 'Sélectionnez des cartes',
+  'Select all cards': 'Sélectionner toutes les cartes',
+  'Clear selection': 'Annuler la sélection',
+  'Moved: {cards} → {title}': 'Déplacé : {cards} → {title}',
+  'Deleted: {cards}.': 'Supprimé : {cards}.',
+  'There have been other changes since. Undo step by step in the menu.': 'D\'autres modifications ont eu lieu depuis. Annulez pas à pas dans le menu.',
+  'Already tidy.': 'C\'est déjà rangé.',
+  'Cards tidied up.': 'Cartes rangées.',
+  'Add a card': 'Ajouter une carte',
+  'New note': 'Nouvelle note',
 };

@@ -1,6 +1,6 @@
 import {registry} from './widgets/index.js';
 import {BoardStore,KEY,isSpace} from './core/store.js';
-import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
+import {CARD_COLORS,BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
 import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,nearView,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
@@ -14,10 +14,11 @@ import {BACKUP_KEY,DAY,HOUR,backup,parseBackups} from './core/backups.js';
 import {pageReminders} from './core/reminders.js';
 import {PHOTO_KEY,isPhoto,preparePhoto} from './core/photo.js';
 import {SYNC_STATUS_KEY} from './core/sync.js';
-import {openDialog,field,coarsePointer} from './core/ui.js';
+import {openDialog,openMenu,closeMenu,field,coarsePointer} from './core/ui.js';
 import {CAMERA_KEY,createCameraMemory} from './core/camera.js';
 import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
+import {tidy} from './core/tidy.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {createSnow} from './core/snow.js';
 import {createRain} from './core/rain.js';
@@ -134,13 +135,14 @@ function beginEditing(id,{showInspector=true}={}){
   frame?.querySelector('[data-drag]')?.focus({preventScroll:true});
 }
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
-for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
+for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit',tidy:'tidy','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
 for(const [id,name] of Object.entries({'board-menu':'menu',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
 for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload',backups:'history',templates:'template'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(!store.get(id)||lockFor(id))return;
   if(action==='color'){attempt(()=>store.setColor(id,cardColor(value)));return;}
+  if(action==='pick'){startPicking([id]);return;}
   if(action==='lock'){lockCards(id);return;}
   if(action==='header'){const node=store.get(id);attempt(()=>store.setHeader(id,!headerShown(node),!registry.get(node.type)?.bare));return;}
   if(action==='protect'){
@@ -390,7 +392,7 @@ function paintGuides(guides){
   next.forEach((node,i)=>{if(layer.children[i]!==node)layer.insertBefore(node,layer.children[i]??null);});
 }
 /** While a card is carried it is only shifted (translate): the page is not laid out again on every pointer move. */
-function paintDrag(){if(drag.kind==='move')drag.frame.style.translate=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;else paintLayout(drag.frame,drag.preview);}
+function paintDrag(){if(drag.kind==='move'){const by=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;for(const frame of drag.frames)frame.style.translate=by;}else paintLayout(drag.frame,drag.preview);}
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
 function cardMenu(button,id,at=null){
   const node=store.get(id);if(!node||lockFor(id))return;
@@ -499,7 +501,7 @@ const sightSoon=()=>{if(!sightFrame)sightFrame=requestAnimationFrame(sight);};
 function renderBoard(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();const scrolled=list?board.scrollTop:0;const children=store.children(currentParent);
   if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
-  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
+  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#tidy').hidden=list||children.length<2;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
   const next=new Map();let previous=null;
   for(const [index,node] of children.entries()){
     const locked=!!lockFor(node.id),sig=cardSignature(node,locked);
@@ -517,7 +519,7 @@ function renderBoard(){
   }
   for(const [id,card] of cards)if(!next.has(id))disposeCard(card);
   cards=next;sight();drawLater();
-  seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintCamera();saved();
+  seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintPicked();paintCamera();saved();
   // Redrawing the list must not throw the reader back to the top.
   if(list&&scrolled&&renderedParent===currentParent)board.scrollTop=scrolled;
   renderedParent=currentParent;
@@ -543,7 +545,7 @@ function navigate(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();inspectorVisible=false;editingId=null;seenCards.clear();
   const opening=!hasNavigated;
   if(hasNavigated)rememberCamera();hasNavigated=true;
-  disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
+  stopPicking();closeMenu();disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
   const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState({nest:(Array.isArray(history.state?.nest)?history.state.nest.slice(0,-1):[]).concat(ROOT)},'',ROOT);route={kind:'board',id:null};}
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id||isSpace(node);$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
@@ -670,7 +672,8 @@ function fit(max=ZOOM_MAX){
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
 function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=clamp(target,ZOOM_MIN,ZOOM_MAX),wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={z,x:x-wx*z,y:y-wy*z};paintCamera();rememberCamera();}
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
-function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
+let addSpot=null; // where the field's menu was opened: the next card added goes there
+function addType(type,spot=addSpot){addSpot=null;$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:spot??{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
 // The catalog in groups; a widget not named here goes to the last group.
 const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
@@ -778,6 +781,67 @@ function showCard(id){
   const flash=el('span',{class:'search-flash','aria-hidden':'true'});
   flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
 }
+// ───────── Several cards at once (0.61.0) ─────────
+// Shift+click, Shift+drag over the field, Ctrl+A or «Выбрать несколько» in a card's menu pick cards; the bar at the bottom
+// acts on all of them, and dragging one carries the group. Cards closed with a PIN cannot be picked.
+let picked=new Set(),picking=false; // picking: chosen from the menu, so a plain tap picks too
+const pickable=id=>!!store.get(id)&&store.get(id).parentId===currentParent&&!lockFor(id);
+function togglePicked(id){if(!pickable(id))return;if(!picked.delete(id))picked.add(id);if(!picked.size)picking=false;paintPicked();}
+function startPicking(ids){finishEditing();picking=true;picked=new Set(ids.filter(pickable));paintPicked();}
+function stopPicking(){if(!picked.size&&!picking)return;picking=false;picked=new Set();paintPicked();}
+function pickAll(){finishEditing();picked=new Set(store.children(currentParent).map(node=>node.id).filter(pickable));picking=coarsePointer();paintPicked();}
+const shifted=(ids,dx,dy)=>new Map(ids.map(id=>{const l=store.get(id).layout;return [id,{x:clamp(l.x+dx,-100000,100000),y:clamp(l.y+dy,-100000,100000)}];}));
+function movePicked(ids,dest){
+  const target=dest?store.get(dest)?.title:t('Моя доска');
+  if(!attempt(()=>{store.moveMany(ids,dest);return true;}))return;
+  const mark=store.history.at(-1);stopPicking();
+  status(t('Перемещено: {cards} → {title}',{cards:cardCount(ids.length),title:target}),undoAct(mark));
+}
+/** «Отменить» in the snackbar, while the change it names is still the last one. */
+const undoAct=mark=>({label:t('Отменить'),run:()=>{if(store.history.at(-1)!==mark){status(t('После этого были другие изменения. Отмена по шагам — в меню.'));return;}store.undo();}});
+function paintPicked(){
+  for(const id of picked)if(!pickable(id))picked.delete(id);
+  for(const [id,card] of cards)card.frame.classList.toggle('picked',picked.has(id));
+  const bar=$('#selection-bar'),on=(picked.size>0||picking)&&!board.hidden;
+  document.body.classList.toggle('picking',on);board.classList.toggle('picking',picking);
+  if(!on){bar.hidden=true;bar.replaceChildren();return;}
+  const n=picked.size,ids=[...picked];
+  const tool=(glyph,label,run,{danger=false,least=1}={})=>{const button=el('button',{type:'button',class:'icon-button'+(danger?' danger':''),'aria-label':label,title:label,disabled:n<least},icon(glyph));button.onclick=()=>run(button);return button;};
+  const focused=bar.contains(document.activeElement)?[...bar.children].indexOf(document.activeElement):-1;
+  bar.replaceChildren(
+    tool('close',t('Снять выделение'),stopPicking,{least:0}),
+    el('span',{class:'selection-count',role:'status'},n?cardCount(n):t('Выберите карточки')),
+    tool('palette',t('Цвет карточек'),button=>openMenu(button,{title:t('Цвет карточек'),items:[],colors:{label:t('Цвет карточек'),current:null,pick:color=>attempt(()=>store.setColors(ids,color))}})),
+    ...(list?[]:[tool('tidy',t('Навести порядок'),()=>tidyBoard(ids),{least:2})]),
+    tool('folder',t('Переместить в папку…'),()=>chooseFolder(ids)),
+    tool('duplicate',t('Дублировать'),()=>{const copies=attempt(()=>store.duplicateMany(ids));if(copies){picked=new Set(copies);paintPicked();}}),
+    tool('trash',t('Удалить'),()=>{
+      if(!attempt(()=>{store.removeMany(ids);return true;}))return;
+      const mark=store.history.at(-1);stopPicking();status(t('Удалено: {cards}.',{cards:cardCount(n)}),undoAct(mark));
+    },{danger:true}));
+  bar.hidden=false;if(focused>=0)bar.children[focused]?.focus({preventScroll:true});
+}
+function marquee(event){
+  const p=point(event),from=drag.from,left=Math.min(p.x,from.x),right=Math.max(p.x,from.x),top=Math.min(p.y,from.y),bottom=Math.max(p.y,from.y);
+  if(!drag.box){drag.box=el('div',{class:'marquee','aria-hidden':'true'});world.append(drag.box);}
+  Object.assign(drag.box.style,{left:left+'px',top:top+'px',width:right-left+'px',height:bottom-top+'px'});
+  picked=new Set([...drag.base,...store.children(currentParent).filter(node=>{const b=boundsOf([node]);return b.left<right&&b.right>left&&b.top<bottom&&b.bottom>top;}).map(node=>node.id).filter(pickable)]);
+  for(const [id,card] of cards)card.frame.classList.toggle('picked',picked.has(id));
+}
+/** «Навести порядок»: even columns, equal gaps (core/tidy.js). The cards glide to their new places. */
+function tidyBoard(ids=null){
+  if(list||board.hidden)return;
+  const nodes=store.children(currentParent).filter(node=>!ids||ids.includes(node.id));if(nodes.length<2)return;
+  finishEditing();
+  const layouts=tidy(nodes.map(node=>({id:node.id,layout:node.layout,min:registry.minSizeOf(node)})),{aspect:ids?1.4:boardSize.w/Math.max(1,boardSize.h)});
+  const before=store.state;
+  glide(world);attempt(()=>store.arrange(layouts));
+  if(store.state===before){status(t('Здесь уже порядок.'));return;}
+  if(!ids){world.classList.add('camera-glide');clearTimeout(showCard.timer);showCard.timer=setTimeout(()=>world.classList.remove('camera-glide'),450);fit(1);}
+  const mark=store.history.at(-1);
+  status(t('Карточки выровнены.'),{label:t('Отменить'),run:()=>{glide(world);undoAct(mark).run();}});
+}
+function glide(node){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;node.classList.add('tidying');clearTimeout(glide.timer);glide.timer=setTimeout(()=>node.classList.remove('tidying'),520);}
 // The dock rests as a small pill: a mouse opens it by hovering (CSS), a finger or pen by a first tap that only opens it.
 {const dock=$('.workspace-dock');let swallow=false;
   const open=()=>dock.classList.add('open'),shut=()=>dock.classList.remove('open');
@@ -787,7 +851,9 @@ function showCard(id){
   document.addEventListener('pointerdown',event=>{if(!dock.contains(event.target)&&!event.target.closest?.('.dock-hotspot'))shut();},true);
   document.addEventListener('keydown',event=>{if(event.key==='Escape')shut();});
 }
-$('#board-menu').onclick=()=>{showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();};
+$('#catalog').addEventListener('close',()=>{addSpot=null;});
+$('#board-menu').onclick=openBoardMenu;
+function openBoardMenu(){showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();}
 $('#pin-settings').onclick=()=>requirePin(t('Изменить PIN'),()=>status(t('PIN сохранён.')),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
 $('#detail-lock').replaceChildren(icon('lock'));
@@ -805,7 +871,7 @@ $('#zoom-in').onclick=()=>zoom(1.2);
 {const field=$('#zoom-value'),show=()=>{field.value=Math.round(camera.z*100)+'%';},apply=()=>{const z=parseZoom(field.value);if(z===null){show();status(t('Масштаб — число от {min} до {max} %.',{min:ZOOM_MIN*100,max:ZOOM_MAX*100}));return;}zoomTo(z);show();};
 field.onfocus=()=>{field.value=String(Math.round(camera.z*100));field.select();};
 field.onchange=apply;field.onblur=show;
-field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
+field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#tidy').onclick=()=>{$('#board-options').close();tidyBoard();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
 $('#undo').onclick=()=>{attempt(()=>store.undo());if(selected&&!store.get(selected)){selected=null;inspect();}$('#board-options').close();status(t('Последнее изменение отменено.'));};
 $('#close-inspector').onclick=finishEditing;
 $('#item-title').onchange=e=>attempt(()=>store.update(selected,{title:e.target.value}));
@@ -824,7 +890,20 @@ $('#delete').onclick=()=>{
     store.undo();
   }});
 };
-$('#move').onclick=()=>{const node=store.get(selected);if(!node)return;const holder=$('#move-destinations');holder.replaceChildren();const destinations=[{id:null,title:t('Моя доска')},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(node.id,n.id))];for(const dest of destinations){const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{const id=node.id;attempt(()=>store.move(id,dest.id));$('#move-dialog').close();selected=null;renderBoard();status(t('Карточка перемещена: {title}.',{title:dest.title}));},'destination');button.disabled=dest.id===node.parentId;holder.append(button);}$('#move-dialog').showModal();};
+$('#move').onclick=()=>{if(store.get(selected))chooseFolder([selected]);};
+function chooseFolder(ids){
+  const holder=$('#move-destinations'),here=store.get(ids[0])?.parentId;
+  const destinations=[{id:null,title:t('Моя доска')},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&ids.every(id=>store.canMove(id,n.id)))];
+  holder.replaceChildren(...destinations.map(dest=>{
+    const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{
+      $('#move-dialog').close();
+      if(ids.length>1){movePicked(ids,dest.id);return;}
+      attempt(()=>store.move(ids[0],dest.id));selected=null;renderBoard();status(t('Карточка перемещена: {title}.',{title:dest.title}));
+    },'destination');
+    button.disabled=dest.id===here;return button;
+  }));
+  $('#move-dialog').showModal();
+}
 $('#back').onclick=()=>go(backTarget());
 $('#detail-options').replaceChildren(icon('more'));
 $('#detail-options').onclick=event=>screenMenu(event.currentTarget);
@@ -895,24 +974,55 @@ document.addEventListener('pointercancel',event=>{
   if(pendingMouseDrag?.pointerId===event.pointerId)pendingMouseDrag=null;
   hold.cancel();
 },true);
+// Shift+click picks a card; while cards are being picked on a touch screen, any tap on a card does.
+board.addEventListener('click',event=>{
+  const frame=event.target.closest('.widget');
+  if(!frame||performance.now()<suppressClickUntil||!(picking||event.shiftKey&&!event.target.closest('a[href],input,textarea,select')))return;
+  event.preventDefault();event.stopImmediatePropagation();togglePicked(frame.dataset.id);
+},true);
 board.addEventListener('click',event=>{if(performance.now()<suppressClickUntil){suppressClickUntil=0;event.preventDefault();event.stopImmediatePropagation();}},true);
-board.addEventListener('contextmenu',event=>{if(event.target.closest('.widget')&&!event.target.closest('input,textarea'))event.preventDefault();});
+board.addEventListener('contextmenu',event=>{
+  const frame=event.target.closest('.widget');
+  if(!frame){if(!event.target.closest('button')){event.preventDefault();if(event.pointerType!=='touch')boardMenu(event);}return;}
+  if(!event.target.closest('input,textarea'))event.preventDefault();
+});
+/** The field's own menu: a right click where there is no card. */
+function boardMenu(event){
+  const at={x:event.clientX,y:event.clientY},spot=list?null:point(event),count=store.children(currentParent).length;
+  openMenu(board,{at,title:t('Доска'),items:[
+    {label:t('Добавить карточку'),icon:'plus',run:()=>{addSpot=spot;openCatalog();}},
+    {label:t('Новая заметка'),icon:'note',run:()=>addType('note',spot)},
+    count>1&&!list?{label:t('Навести порядок'),icon:'tidy',run:()=>tidyBoard()}:null,
+    count?{label:t('Выбрать все карточки'),icon:'select',run:()=>pickAll()}:null,
+    count&&!list?{label:t('Показать всё'),icon:'fit',run:()=>fit()}:null,
+    {label:t('Фон доски'),icon:'image',run:()=>{openBoardMenu();$('#bg-picker').scrollIntoView({block:'center'});}},
+  ]});
+}
 board.addEventListener('dragstart',event=>{if(event.target.closest('.widget'))event.preventDefault();});
 board.addEventListener('scroll',()=>hold.cancel(),true);
 function startCardDrag(frame,event,handle=null){
   const node=store.get(frame.dataset.id),locked=!!lockFor(frame.dataset.id);if(!node||drag||locked&&handle)return;
   const p=point(event);if(!locked)selected=node.id;
   drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,p,kind:handle?(handle.dataset.rotate!==undefined?'rotate':'resize'):'move',id:node.id,frame,locked,original:{...node.layout},preview:{...node.layout}};
+  // A picked card carries the whole group with it.
+  drag.group=drag.kind==='move'&&picked.size>1&&picked.has(node.id)?[...picked].filter(id=>store.get(id)):[node.id];
+  drag.frames=drag.group.map(frameOf).filter(Boolean);
   if(drag.kind==='resize'){drag.sx=handle.dataset.corner.includes('e')?1:-1;drag.sy=handle.dataset.corner.includes('s')?1:-1;}
   if(drag.kind==='rotate')drag.startAngle=Math.atan2(p.y-node.layout.y,p.x-node.layout.x)*180/Math.PI;
   try{board.setPointerCapture(event.pointerId);}catch{drag=null;return;}
-  frame.classList.add('dragging-card');board.classList.add('dragging');document.body.classList.toggle('carrying-card',drag.kind==='move'&&!!currentParent);
+  for(const item of drag.frames)item.classList.add('dragging-card');board.classList.add('dragging');document.body.classList.toggle('carrying-card',drag.kind==='move'&&!!currentParent);
   (handle||frame.querySelector('[data-drag]'))?.focus({preventScroll:true});highlight();$('#inspector').hidden=true;
   return true;
 }
 board.addEventListener('pointerdown',event=>{
   if(list||drag||!event.isPrimary||event.button>1||!canGrab(event.target)||event.target.closest('.board-empty'))return;
   const frame=event.target.closest('.widget'),handle=event.target.closest('.transform-handle');
+  if(!frame&&event.shiftKey&&event.pointerType==='mouse'&&event.button===0){
+    // Shift and drag over the empty field: a frame that picks the cards it touches.
+    board.setPointerCapture(event.pointerId);
+    drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,kind:'marquee',base:new Set(picked),from:point(event)};
+    event.preventDefault();return;
+  }
   if(!frame||hand||space||event.button===1){
     board.setPointerCapture(event.pointerId);
     drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,kind:'pan',camera:{...camera}};
@@ -942,6 +1052,7 @@ document.addEventListener('pointermove',event=>{
   }
   if(!drag||drag.pointer!==event.pointerId)return;
   if(drag.kind==='pan'){camera.x=drag.camera.x+event.clientX-drag.startX;camera.y=drag.camera.y+event.clientY-drag.startY;paintCamera();return;}
+  if(drag.kind==='marquee'){marquee(event);return;}
   if(dragCard(event))dropTargets(event);
 },{passive:true});
 /** Anchors (snapping to other cards' edges and centres) work only while Ctrl (⌘ on a Mac) is held. */
@@ -950,7 +1061,7 @@ const snapping=event=>event.ctrlKey||event.metaKey;
 function dragCard(event){
   const p=point(event),l=drag.original,node=store.get(drag.id);if(!node)return false;
   drag.last={clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey};
-  const others=()=>store.children(currentParent).filter(n=>n.id!==drag.id).map(n=>n.layout);
+  const others=()=>store.children(currentParent).filter(n=>!drag.group.includes(n.id)).map(n=>n.layout);
   let guides=[];
   if(drag.kind==='move'){
     drag.preview={...l,x:clamp(l.x+p.x-drag.p.x,-100000,100000),y:clamp(l.y+p.y-drag.p.y,-100000,100000)};
@@ -976,19 +1087,27 @@ document.addEventListener('keydown',resnap);document.addEventListener('keyup',re
 function dropTargets(event){
   const p=point(event);
   paintDrag();if(drag.marked){drag.marked.classList.remove('drop-target');drag.marked=null;}drag.target=null;drag.crumb=undefined;
-  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(drag.id,n.id)&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;drag.marked=frameOf(target.id)||null;drag.marked?.classList.add('drop-target');}
+  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&!drag.group.includes(n.id)&&drag.group.every(id=>store.canMove(id,n.id))&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;drag.marked=frameOf(target.id)||null;drag.marked?.classList.add('drop-target');}
     // Inside a folder the path at the top takes cards too: drop one on «Моя доска» to carry it out.
     const crumb=currentParent?all('#breadcrumbs .crumb[data-dest]').find(button=>{const r=button.getBoundingClientRect();return event.clientX>=r.left-8&&event.clientX<=r.right+8&&event.clientY>=r.top-8&&event.clientY<=r.bottom+8;}):null;
-    if(crumb&&store.canMove(drag.id,crumb.dataset.dest||null)){drag.marked?.classList.remove('drop-target');drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');drag.marked=crumb;}}
+    if(crumb&&drag.group.every(id=>store.canMove(id,crumb.dataset.dest||null))){drag.marked?.classList.remove('drop-target');drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');drag.marked=crumb;}}
 }
 function endDrag(event,cancel=false){
   if(!drag||drag.pointer!==event.pointerId)return;const d=drag;drag=null;
   paintGuides([]);
-  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');d.marked?.classList.remove('drop-target');if(d.frame)d.frame.style.translate='';
+  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');for(const frame of d.frames??[]){frame.classList.remove('dragging-card');frame.style.translate='';}d.marked?.classList.remove('drop-target');
   if(board.hasPointerCapture(event.pointerId))board.releasePointerCapture(event.pointerId);
-  if(d.kind==='pan'){if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
+  if(d.kind==='marquee'){d.box?.remove();if(cancel){picked=d.base;}paintPicked();return;}
+  if(d.kind==='pan'){if(!cancel&&picked.size&&Math.hypot(camera.x-d.camera.x,camera.y-d.camera.y)<4)stopPicking();if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
   const changed=Object.keys(d.original).some(key=>d.original[key]!==d.preview[key]);
   suppressClickUntil=performance.now()+600;
+  if(!cancel&&changed&&d.group.length>1){
+    all('.drop-target').forEach(frame=>frame.classList.remove('drop-target'));
+    if(d.crumb!==undefined)movePicked(d.group,d.crumb);
+    else if(d.target)movePicked(d.group,d.target);
+    else{const dx=d.preview.x-d.original.x,dy=d.preview.y-d.original.y;attempt(()=>store.arrange(shifted(d.group,dx,dy)));}
+    return;
+  }
   if(!cancel&&changed&&d.crumb!==undefined){
     all('.drop-target').forEach(frame=>frame.classList.remove('drop-target'));
     const folder=store.get(currentParent),near=folder&&folder.parentId===d.crumb?{x:folder.layout.x+36,y:folder.layout.y+folder.layout.h/2+d.original.h/2+28}:undefined;
@@ -1025,10 +1144,15 @@ document.addEventListener('keydown',event=>{
   if(event.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return;
   if(event.code==='Space'&&route.kind==='board'&&!list&&!event.target.closest('button,a')){event.preventDefault();space=true;paintCamera();}
   if(event.key==='Escape'&&route.kind==='widget'){event.preventDefault();$('#back').click();return;}
-  if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
+  if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);stopPicking();selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
   // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y puts it back. Keys by code, so they work in any keyboard layout.
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&route.kind==='board'&&(event.code==='KeyZ'||event.code==='KeyY')){event.preventDefault();const back=event.code==='KeyY'||event.shiftKey;attempt(()=>{if(back?store.redo():store.undo())status(t(back?'Изменение возвращено.':'Последнее изменение отменено.'));});return;}
   if(event.altKey&&!event.ctrlKey&&!event.metaKey&&/^Digit[1-9]$/.test(event.code)){const boards=[null,...store.spaces().filter(space=>!lockFor(space.id)).map(space=>space.id)],target=boards[Number(event.code.slice(5))-1];if(target!==undefined&&boards.length>1){event.preventDefault();go(target);return;}}
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.code==='KeyA'&&route.kind==='board'){event.preventDefault();pickAll();return;}
+  if(picked.size&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('#selection-bar,.widget-menu')){
+    if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();$('#selection-bar .danger').click();return;}
+    if(!list&&event.key.startsWith('Arrow')){event.preventDefault();const step=event.shiftKey?1:10,by={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[event.key];attempt(()=>store.arrange(shifted([...picked],...by)));return;}
+  }
   // N adds a widget, F shows the whole board (the buttons name these keys in their tooltips).
   if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&route.kind==='board'&&!event.target.closest('[contenteditable]')){
     if(event.code==='KeyN'){event.preventDefault();$('#add-widget').click();return;}

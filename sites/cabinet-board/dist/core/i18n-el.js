@@ -917,4 +917,18 @@ export const EL = {
   'Remove from history: {text}': 'Αφαίρεση από το ιστορικό: {text}',
   'Remove from history': 'Αφαίρεση από το ιστορικό',
   'Clear history': 'Εκκαθάριση ιστορικού',
+  // ── 0.61.0: several cards at once, tidy up ──
+  'Tidy up': 'Τακτοποίηση',
+  'Select several': 'Επιλογή πολλών',
+  'Selected cards': 'Επιλεγμένες κάρτες',
+  'Select cards': 'Επιλέξτε κάρτες',
+  'Select all cards': 'Επιλογή όλων των καρτών',
+  'Clear selection': 'Κατάργηση επιλογής',
+  'Moved: {cards} → {title}': 'Μετακινήθηκαν: {cards} → {title}',
+  'Deleted: {cards}.': 'Διαγράφηκαν: {cards}.',
+  'There have been other changes since. Undo step by step in the menu.': 'Έγιναν κι άλλες αλλαγές στο μεταξύ. Αναίρεση βήμα βήμα από το μενού.',
+  'Already tidy.': 'Είναι ήδη τακτοποιημένα.',
+  'Cards tidied up.': 'Οι κάρτες τακτοποιήθηκαν.',
+  'Add a card': 'Προσθήκη κάρτας',
+  'New note': 'Νέα σημείωση',
 };

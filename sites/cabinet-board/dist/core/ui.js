@@ -29,11 +29,11 @@ export function closeMenu(restoreFocus=false){
 }
 
 /**
- * items: [{label, icon, run, danger, disabled}] or null for a divider. Clicking the same anchor again closes it.
+ * items: [{label, icon, run, danger, disabled}]; null is skipped. at: {x,y} opens the menu there (a right click). Clicking the same anchor again closes it.
  * colors: optional {label, current, pick(key)} shows a row of colour swatches under the title.
  */
-export function openMenu(anchor,{title,items,className='',colors=null}){
-  const reopen=active?.anchor===anchor;
+export function openMenu(anchor,{title,items,className='',colors=null,at=null}){
+  const reopen=active?.anchor===anchor&&!at;
   closeMenu();
   if(reopen)return;
   const entries=items.filter(Boolean);
@@ -45,14 +45,14 @@ export function openMenu(anchor,{title,items,className='',colors=null}){
     ...entries.map(item=>el('button',{type:'button',role:'menuitem',class:'widget-menu-item'+(item.danger?' danger':''),disabled:!!item.disabled,
       onClick:()=>{closeMenu(true);item.run();}},el('span',{'aria-hidden':'true'},glyph(item.icon)),item.label)));
   document.body.append(menu);
-  const rect=anchor.getBoundingClientRect(),box=menu.getBoundingClientRect(),pad=10;
+  const rect=at?{left:at.x,right:at.x,top:at.y,bottom:at.y-4}:anchor.getBoundingClientRect(),box=menu.getBoundingClientRect(),pad=10;
   let top=rect.bottom+6;if(top+box.height>innerHeight-pad)top=Math.max(pad,rect.top-box.height-6);
-  menu.style.left=Math.max(pad,Math.min(rect.right-box.width,innerWidth-box.width-pad))+'px';
+  menu.style.left=Math.max(pad,Math.min(at?at.x:rect.right-box.width,innerWidth-box.width-pad))+'px';
   menu.style.top=top+'px';
   anchor.setAttribute('aria-expanded','true');
   const buttons=[...menu.querySelectorAll('button:not(:disabled)')];
   buttons[0]?.focus({preventScroll:true});
-  const outside=event=>{if(!menu.contains(event.target)&&!anchor.contains(event.target)){swallowTap(event);closeMenu();}};
+  const outside=event=>{if(!menu.contains(event.target)&&(at||!anchor.contains(event.target))){swallowTap(event);closeMenu();}};
   const keys=event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeMenu(true);return;}
     if(event.key==='Tab'){closeMenu();return;}

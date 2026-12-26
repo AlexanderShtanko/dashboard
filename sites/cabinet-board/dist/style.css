@@ -2250,9 +2250,9 @@ html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=fireplace]{--swatch
 .dock-add:active .dock-add-icon svg{rotate:90deg;}
 
 /* Quick actions at the top of the board menu. */
-.quick-actions{display:flex;gap:8px;margin:4px 0 10px;}
-.quick-action{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:72px;padding:12px 6px;border:0;border-radius:18px;
-  background:var(--surface-2,var(--state-hover));color:var(--on-surface);font-size:13px;line-height:1.2;text-align:center;cursor:pointer;box-shadow:none;
+.quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 10px;}
+.quick-action{min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:56px;padding:10px 16px;border:0;border-radius:18px;
+  background:var(--surface-2,var(--state-hover));color:var(--on-surface);font-size:14px;line-height:1.2;text-align:start;cursor:pointer;box-shadow:none;
   transition:background-color .2s ease,translate .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s ease,scale .15s ease;}
 .quick-action[hidden]{display:none;}
 .quick-action-icon{display:grid;place-items:center;color:var(--primary);}
@@ -2275,7 +2275,7 @@ html[data-theme=dark] :is(#bg-live,.ob-live) .swatch[data-bg=fireplace]{--swatch
   .workspace-dock .dock-add:hover,.quick-action:hover{translate:0 0;}
 }
 @media(max-width:600px),(pointer:coarse){
-  .quick-action{flex-direction:row;gap:10px;min-height:52px;padding:10px 14px;border-radius:999px;font-size:15px;}
+  .quick-action{gap:10px;min-height:52px;padding:10px 14px;}
 }
 
 /* ───────── Month calendar and date & time widgets (0.28.0) ─────────
@@ -2703,3 +2703,26 @@ html[data-cards=glass] .workspace-dock{background:var(--glass-sheen),color-mix(i
 .board:not(.list-view) .widget.far:not(.editing):not(.dragging-card):not(:focus-within)>.widget-content{content-visibility:auto;contain-intrinsic-size:auto 200px;}
 /* Their "more below" fade rests too: a scroll-driven animation in a skipped body keeps the page drawing frames. */
 .board:not(.list-view) .widget.far:not(:focus-within) :is(.widget-content,.card-scroll,.kanban-column-body,.sites-body){animation:none;}
+
+/* ───────── Several cards at once (0.61.0): picked cards, the frame drawn with Shift, the bar of actions ───────── */
+html[data-theme] .board .widget.picked.picked{box-shadow:0 0 0 calc(2.5px * var(--inverse,1)) var(--primary),0 0 0 calc(7px * var(--inverse,1)) var(--primary-dots),var(--elev-2) !important;}
+.board.picking .widget{cursor:pointer;}
+.board.picking .widget>*{pointer-events:none;}
+.marquee{position:absolute;z-index:100000;pointer-events:none;border:calc(1.5px * var(--inverse,1)) solid var(--primary);border-radius:calc(8px * var(--inverse,1));background:var(--state-primary);}
+.selection-bar{position:fixed;z-index:2520;left:50%;translate:-50% 0;bottom:max(14px,calc(env(safe-area-inset-bottom) + 8px));display:flex;align-items:center;gap:2px;max-width:calc(100vw - 20px);padding:6px 8px;
+  border-radius:999px;background:var(--inverse-surface);color:var(--inverse-on-surface);box-shadow:var(--elev-4);animation:selection-in .28s var(--ease);}
+.selection-bar[hidden]{display:none;}
+.selection-bar .icon-button{width:42px;height:42px;min-height:0;border:0;background:none;color:inherit;border-radius:50%;box-shadow:none;}
+.selection-bar .icon-button:disabled{opacity:.38;}
+.selection-bar .icon-button.danger{color:#f2b8b5;}
+.selection-bar .icon-button:focus-visible{outline:2px solid var(--inverse-primary);outline-offset:-2px;}
+@media(hover:hover){.selection-bar .icon-button:not(:disabled):hover{background:color-mix(in srgb,currentColor 14%,transparent);}}
+.selection-count{padding-inline:4px 14px;margin-inline-end:4px;font-weight:500;font-size:14px;white-space:nowrap;border-inline-end:1px solid color-mix(in srgb,currentColor 25%,transparent);}
+@keyframes selection-in{from{opacity:0;transform:translateY(14px) scale(.96);}}
+body.picking :is(.workspace-dock,.dock-hotspot){visibility:hidden;}
+body.picking .toast{z-index:3950;}
+.world.tidying .widget{transition:left .48s cubic-bezier(.3,.9,.3,1),top .48s cubic-bezier(.3,.9,.3,1),width .48s cubic-bezier(.3,.9,.3,1),height .48s cubic-bezier(.3,.9,.3,1),transform .48s cubic-bezier(.3,.9,.3,1);}
+@media(prefers-reduced-motion:reduce){.selection-bar{animation:none;}}
+/* A lone quick action takes the whole row. On touch the due chip stays a chip; the finger gets an invisible margin around it. */
+.quick-action:nth-child(1 of :not([hidden])):nth-last-child(1 of :not([hidden])){grid-column:1/-1;}
+@media(pointer:coarse){.task-due{position:relative;min-height:0;padding:3px 10px;}.task-due::after{content:'';position:absolute;inset:-9px -6px;}}

@@ -33,6 +33,7 @@ export function createWidgetMenu(onAction){
       list||screen?null:['settings',t('Размер и поворот'),'sliders'],
       header===null||screen?null:['header',t(header?'Скрыть заголовок':'Показать заголовок'),'header'],
       ['duplicate',t('Дублировать'),'duplicate'],
+      screen?null:['pick',t('Выбрать несколько'),'select'],
       '-',
       outLabel?['out',outLabel,'out']:null,
       ['move',t('Переместить в папку…'),'folder'],

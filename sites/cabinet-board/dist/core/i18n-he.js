@@ -918,4 +918,18 @@ export const HE = {
   'Remove from history: {text}': 'הסרה מההיסטוריה: {text}',
   'Remove from history': 'הסרה מההיסטוריה',
   'Clear history': 'ניקוי ההיסטוריה',
+  // ── 0.61.0: several cards at once, tidy up ──
+  'Tidy up': 'סידור הלוח',
+  'Select several': 'בחירת כמה כרטיסים',
+  'Selected cards': 'כרטיסים שנבחרו',
+  'Select cards': 'בחרו כרטיסים',
+  'Select all cards': 'בחירת כל הכרטיסים',
+  'Clear selection': 'ביטול הבחירה',
+  'Moved: {cards} → {title}': 'הועברו: {cards} ← {title}',
+  'Deleted: {cards}.': 'נמחקו: {cards}.',
+  'There have been other changes since. Undo step by step in the menu.': 'מאז היו שינויים נוספים. ביטול צעד אחר צעד בתפריט.',
+  'Already tidy.': 'הלוח כבר מסודר.',
+  'Cards tidied up.': 'הכרטיסים סודרו.',
+  'Add a card': 'הוספת כרטיס',
+  'New note': 'פתק חדש',
 };
