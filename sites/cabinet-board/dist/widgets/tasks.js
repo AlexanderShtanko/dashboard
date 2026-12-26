@@ -4,6 +4,7 @@ import {addRow,moreButton,contextMenu,sortable,coarsePointer,openDialog,field} f
 import {MAX_TASKS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen,validDue,withDue,dueState,localDayKey} from './tasks-data.js';
 import {t,tk,formatter} from '../core/i18n.js';
 import {askReminderPermission} from '../core/reminders.js';
+import {readQuickDate} from '../core/quick-date.js';
 
 const dayFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short'}));
 const yearFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'}));
@@ -28,9 +29,15 @@ function checklist(ctx,{screen=false}={}){
     render();
     if(message)ctx.feedback?.(message,undo?{label:t('Отменить'),run:undo}:undefined);
   }
+  const remind=(before='',undo)=>askReminderPermission().then(granted=>{if(!granted)ctx.feedback?.(before+t('Браузер не разрешил уведомления: напоминание не появится.'),undo?{label:t('Отменить'),run:undo}:undefined);});
   const add=addRow({label:t('Добавить задачу'),placeholder:t('Новая задача'),maxlength:MAX_TASK_LENGTH,className:'tasks-add',onAdd:text=>{
     if(items().length>=MAX_TASKS){ctx.feedback?.(t('В списке может быть до {n} задач.',{n:MAX_TASKS}));return;}
-    save(addTask(items(),text,crypto.randomUUID()));
+    const id=crypto.randomUUID(),quick=readQuickDate(text);
+    if(quick.due){ // «Позвонить завтра в 18:00»: the date moves from the words to the task, and can be put back
+      const message=t('Срок задачи: {due}',{due:dueLabel(quick)}),undo=()=>save(items().map(item=>item.id===id?{...withDue(item,'',''),text:text.trim().slice(0,MAX_TASK_LENGTH)}:item));
+      save(addTask(items(),quick.text,id).map(item=>item.id===id?withDue(item,quick.due,quick.time):item),{message,undo});
+      if(quick.time)remind(message.replace(/\.?$/,'. '),undo);
+    }else save(addTask(items(),text,id));
     if(!coarsePointer())add.show();
   }});
 
@@ -67,7 +74,7 @@ function checklist(ctx,{screen=false}={}){
       remove:item.due?{label:t('Убрать срок'),run:()=>save(patchDue(item,'',''))}:null,
       onSubmit:()=>{
         if(!date.value)return t('Выберите дату.');
-        if(time.value)askReminderPermission().then(granted=>{if(!granted)ctx.feedback?.(t('Браузер не разрешил уведомления: напоминание не появится.'));});
+        if(time.value)remind();
         save(patchDue(item,date.value,time.value));
       }});
   }

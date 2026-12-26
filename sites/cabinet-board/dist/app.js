@@ -20,6 +20,13 @@ import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
 import {tidy} from './core/tidy.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
+import {findCommands,calculate} from './core/commands.js';
+import {readQuickDate} from './core/quick-date.js';
+import {addTask,withDue,MAX_TASKS} from './widgets/tasks-data.js';
+import {dueLabel} from './widgets/tasks.js';
+import {normalizeUrl,hostOf,MAX_LINKS} from './widgets/links-data.js';
+import {resultsUrl,hasEngineSearch} from './widgets/search-data.js';
+import {askReminderPermission} from './core/reminders.js';
 import {createSnow} from './core/snow.js';
 import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
@@ -712,16 +719,85 @@ function marked(text,query){
   if(at<text.length)out.push(text.slice(at));
   return out;
 }
-function searchOption(result,index,query){
-  const {node,path,text}=result,def=registry.get(node.type);
-  const where=[t('Моя доска'),...path].join(' › ');
+// Besides cards the line knows commands (0.62.0): add a widget, change the look, go somewhere; and it writes things
+// down: the typed text becomes a task (with its date, if one is named), a note, a shortcut or a web search.
+const cardOption=query=>({node,path,text})=>({icon:node.type==='folder'?'folder':registry.get(node.type)?.icon,title:marked(node.title,query),
+  text:text?marked(text,query):null,path:[t('Моя доска'),...path].join(' › '),run:()=>revealCard(node.id)});
+const closing=run=>()=>{$('#search-dialog').close();$('#search-input').value='';run();};
+function commands(){
+  const onBoard=route.kind==='board'&&!board.hidden,many=onBoard&&!list&&store.children(currentParent).length>1,mode=store.state.theme||'auto';
+  const look=(keywords,icon,title,run)=>({icon,title,keywords,run:closing(()=>attempt(run))});
+  return [
+    many?look(t('выровнять сетка упорядочить'),'tidy',t('Навести порядок'),()=>tidyBoard()):null,
+    ...registry.list().map(def=>look(t('виджет карточка')+' '+t(def.description),def.icon,t('Добавить: {name}',{name:t(def.catalogTitle||def.title)}),()=>addType(def.type))),
+    look('','board',t('Моя доска'),()=>go()),
+    look('','plus',t('Новая доска'),newSpace),
+    mode==='dark'?null:look(t('ночь оформление'),'moon',t('Тёмная тема'),()=>store.setTheme('dark')),
+    mode==='light'?null:look(t('день оформление'),'sun',t('Светлая тема'),()=>store.setTheme('light')),
+    mode==='auto'?null:look(t('оформление'),'sliders',t('Тема как в системе'),()=>store.setTheme('')),
+    store.state.cards==='solid'?look(t('оформление'),'template',t('Стеклянные карточки'),()=>store.setCards('glass')):look(t('оформление'),'template',t('Непрозрачные карточки'),()=>store.setCards('solid')),
+    ...[...BOARD_LIVE,...BOARD_BACKGROUNDS,...BOARD_ORNAMENTS,...BOARD_DOODLES].map(([key,label])=>look(BOARD_LIVE.some(([k])=>k===key)?t('живой обои'):t('обои'),'image',t('Фон: {name}',{name:t(label)}),()=>store.setBackground(key))),
+    onBoard&&!list?look('','fit',t('Показать всё'),()=>fit()):null,
+    onBoard?look('','select',t('Выбрать все карточки'),pickAll):null,
+    onBoard?look(t('вид'),list?'board':'tasks',list?t('Показать доской'):t('Показать списком'),()=>$(list?'#view-canvas':'#view-list').click()):null,
+    $('#fullscreen').hidden?null:look('','expand',t('На весь экран'),()=>$('#fullscreen').click()),
+    unlocked.size?look('PIN','lock',t('Заблокировать карточки'),()=>lockCards()):null,
+    look(t('копия экспорт файл'),'download',t('Сохранить копию в файл'),()=>$('#export').click()),
+    look(t('копия восстановить'),'history',t('Резервные копии'),()=>$('#backups').click()),
+    look('','template',t('Шаблоны досок'),()=>$('#templates').click()),
+    look(t('настройки'),'menu',t('Меню'),openBoardMenu),
+    look(t('клавиатура помощь'),'keyboard',t('Горячие клавиши'),showKeys),
+  ].filter(Boolean);
+}
+/** Where a new task goes: the tasks card of this board, else any open one, else a card made for it. */
+function tasksCard(){
+  const open=store.state.nodes.filter(node=>node.type==='tasks'&&!lockFor(node.id)&&node.data.items.length<MAX_TASKS);
+  return open.find(node=>node.parentId===currentParent)??open[0]??null;
+}
+const linksCard=()=>store.state.nodes.find(node=>node.type==='links'&&node.parentId===currentParent&&!lockFor(node.id)&&node.data.items.length<MAX_LINKS)??null;
+const fieldSpot=()=>list||board.hidden?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};
+const homeOf=()=>route.kind==='widget'?store.get(route.id)?.parentId??null:currentParent;
+/** What was written down is shown for a moment, with a way to take it back. */
+function captured(id,text){
+  const mark=store.history.at(-1);
+  if(route.kind==='board'&&store.get(id)?.parentId===currentParent)requestAnimationFrame(()=>showCard(id,{stay:true}));
+  status(text,undoAct(mark));return more=>status(text.replace(/\.?$/,'. ')+more,undoAct(mark));
+}
+function captureTask(quick){
+  let card=tasksCard();const item=withDue({id:crypto.randomUUID(),text:quick.text,done:false},quick.due,quick.time);
+  const allowed=quick.time?askReminderPermission():null;
+  const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[item,...card.data.items]}}),card.id):store.addWith('tasks',homeOf(),fieldSpot(),{data:{items:[item]}}));
+  if(!id)return;
+  const tell=captured(id,item.due?t('Задача добавлена: {due}',{due:dueLabel(item)}):t('Задача добавлена.'));
+  allowed?.then(granted=>{if(!granted)tell(t('Браузер не разрешил уведомления: напоминание не появится.'));});
+}
+function captureNote(text,spot=fieldSpot()){const id=attempt(()=>store.addWith('note',homeOf(),spot,{data:{body:text.slice(0,100000)}}));if(id)captured(id,t('Заметка создана.'));}
+function captureLink(url,title='',spot=fieldSpot()){
+  const card=linksCard(),item={title:(title||hostOf(url)||url).slice(0,200),url};
+  if(card?.data.items.some(entry=>entry.url===url)){showCard(card.id,{stay:true});status(t('Эта ссылка уже есть на доске.'));return;}
+  const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[...card.data.items,item]}}),card.id):store.addWith('links',homeOf(),spot,{data:{items:[item]}}));
+  if(id)captured(id,t('Ссылка сохранена: {title}.',{title:item.title}));
+}
+function captureOptions(text){
+  const quick=readQuickDate(text),card=tasksCard(),url=normalizeUrl(text),sum=calculate(text),options=[];
+  if(sum!==null){const shown=new Intl.NumberFormat(document.documentElement.lang||undefined,{maximumFractionDigits:10}).format(sum);
+    options.push({first:true,icon:'calculator',title:['= '+shown],path:t('Enter — скопировать'),run:closing(()=>navigator.clipboard?.writeText(String(sum)).then(()=>status(t('Скопировано: {text}',{text:shown})),()=>{}))});}
+  if(url)options.push({icon:'open',title:[t('Открыть {site}',{site:hostOf(url)})],path:url,run:closing(()=>location.assign(url))},{icon:'links',title:[t('Сохранить ссылку')],path:url,run:closing(()=>captureLink(url))});
+  else options.push(
+    {icon:'tasks',title:[t('Добавить задачу')],text:[quick.text],path:[quick.due?dueLabel({due:quick.due,time:quick.time||undefined}):'',card?card.title:t('Новая карточка')].filter(Boolean).join(' · '),run:closing(()=>captureTask(quick))},
+    {icon:'note',title:[t('Создать заметку')],text:[text],run:closing(()=>captureNote(text))});
+  options.push({icon:'search',title:[hasEngineSearch()?t('Искать в интернете'):t('Искать в Google')],text:[text],run:closing(()=>{
+    if(hasEngineSearch())chrome.search.query({text,disposition:'CURRENT_TAB'});else location.assign(resultsUrl(text));})});
+  return options;
+}
+function searchOption(option,index){
   return el('div',{class:'search-result',role:'option',id:'search-option-'+index,'aria-selected':String(index===searchActive),
-    onPointerdown:event=>event.preventDefault(),onClick:()=>revealCard(node.id)},
-    symbol(node.type==='folder'?'folder':def?.icon),
+    onPointerdown:event=>event.preventDefault(),onClick:option.run},
+    symbol(option.icon),
     el('span',{class:'search-result-text'},
-      el('strong',{class:'search-result-title'},...marked(node.title,query)),
-      text?el('span',{class:'search-result-snippet'},...marked(text,query)):null,
-      el('span',{class:'search-result-path'},where)));
+      el('strong',{class:'search-result-title'},...option.title),
+      option.text?el('span',{class:'search-result-snippet'},...option.text):null,
+      option.path?el('span',{class:'search-result-path'},option.path):null));
 }
 function paintSearchActive(){
   const input=$('#search-input');
@@ -729,48 +805,70 @@ function paintSearchActive(){
   const active=$('#search-option-'+searchActive);
   if(active){input.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});}else input.removeAttribute('aria-activedescendant');
 }
+const SEARCH_CARDS=6;let searchAll=false;
 function runSearch(){
-  const input=$('#search-input'),query=input.value,note=$('#search-note');
-  searchFound=query.trim()?searchCards(store.state.nodes,query,{skip:node=>!!lockFor(node.id),limit:60}):[];
-  searchActive=0;
-  $('#search-results').replaceChildren(...searchFound.map((result,index)=>searchOption(result,index,query)));
+  const input=$('#search-input'),query=input.value.trim(),groups=[];
+  if(query){
+    const found=searchCards(store.state.nodes,query,{skip:node=>!!lockFor(node.id),limit:60}),shown=searchAll?found:found.slice(0,SEARCH_CARDS),rows=shown.map(cardOption(query));
+    if(found.length>shown.length)rows.push({icon:'chevron-down',title:[t('Показать ещё {n}',{n:found.length-shown.length})],run:()=>{searchAll=true;const at=searchActive;runSearch();searchActive=at;paintSearchActive();}});
+    const known=findCommands(commands(),query).map(command=>({...command,title:marked(command.title,query)})),write=captureOptions(query);
+    groups.push(['',write.filter(option=>option.first)],[t('Карточки'),rows],[t('Команды'),known],[t('Быстрая запись'),write.filter(option=>!option.first)]);
+  }else{
+    const all=commands(),pick=[t('Навести порядок'),t('Добавить: {name}',{name:t('Заметка')}),t('Добавить: {name}',{name:t('Задачи')}),t('Тёмная тема'),t('Светлая тема'),t('Меню'),t('Горячие клавиши')];
+    groups.push([t('Команды'),pick.map(title=>all.find(command=>command.title===title)).filter(Boolean).slice(0,6).map(command=>({...command,title:[command.title]}))]);
+  }
+  searchFound=[];searchActive=0;
+  $('#search-results').replaceChildren(...groups.filter(([,options])=>options.length).flatMap(([title,options])=>[
+    title?el('div',{class:'search-group',role:'presentation'},title):null,
+    ...options.map(option=>{searchFound.push(option);return searchOption(option,searchFound.length-1);})]).filter(Boolean));
   input.setAttribute('aria-expanded',String(searchFound.length>0));
-  note.textContent=query.trim()&&!searchFound.length?t('Ничего не нашлось.'):'';
-  note.hidden=!note.textContent;
+  $('#search-note').textContent='';$('#search-note').hidden=true;
   paintSearchActive();
+}
+/** The keys and mouse gestures of the board, in one small window. */
+function showKeys(){
+  const rows=[[mod+'K, /',t('Найти, выполнить команду, записать мысль')],['N',t('Добавить карточку')],['F',t('Показать всё')],[mod+'Z, '+mod+'Shift+Z',t('Отменить и вернуть')],[mod+'V',t('Вставить на доску текст или ссылку')],
+    ['Shift+'+t('клик'),t('Выбрать несколько карточек')],['Shift+'+t('мышь'),t('Обвести карточки рамкой')],[mod+'A',t('Выбрать все карточки')],['Delete',t('Удалить выбранные')],
+    [t('Пробел')+'+'+t('мышь'),t('Двигать поле')],[mod+t('колесо'),t('Менять масштаб')],['Ctrl',t('Прилипание к соседним карточкам при перемещении')],['Alt+1…9',t('Перейти на другую доску')],['Esc',t('Закрыть, снять выделение, назад')]];
+  openDialog({title:t('Горячие клавиши'),submitLabel:null,className:'keys-dialog',body:[el('dl',{class:'keys-list'},rows.map(([keys,label])=>el('div',{},el('dt',{},...keys.split(', ').flatMap((combo,i)=>[i?' ':null,el('kbd',{},combo)])),el('dd',{},label))))]});
 }
 function openSearch(){
   if(document.querySelector('dialog[open]:not(#search-dialog)'))return;
   const dialog=$('#search-dialog'),input=$('#search-input');
   if(!dialog.open)dialog.showModal();
-  runSearch();input.focus();input.select();
+  searchAll=false;runSearch();input.focus();input.select();
 }
 $('#quick-search').onclick=()=>{$('#board-options').close();openSearch();};
-$('#search-input').oninput=runSearch;
+$('#search-input').oninput=()=>{searchAll=false;runSearch();};
 $('#search-input').onkeydown=event=>{
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){if(!searchFound.length)return;event.preventDefault();searchActive=(searchActive+(event.key==='ArrowDown'?1:-1)+searchFound.length)%searchFound.length;paintSearchActive();}
-  else if(event.key==='Enter'){event.preventDefault();const result=searchFound[searchActive];if(result)revealCard(result.node.id);}
+  else if(event.key==='Enter'){event.preventDefault();searchFound[searchActive]?.run();}
 };
 /** Brings the board that holds the card on screen, centres the card on it and lights it up for a moment. */
 function revealCard(id){
   const node=store.get(id);if(!node||lockFor(id))return;
-  $('#search-dialog').close();
+  $('#search-dialog').close();$('#search-input').value='';
   const parent=node.parentId??null;
   if(route.kind==='board'&&currentParent===parent&&!board.hidden){showCard(id);return;}
   revealAfterNavigate=id;go(parent);
+}
+function seenWhole(frame){
+  const a=board.getBoundingClientRect(),b=frame.getBoundingClientRect(),inset=viewInsets();
+  return camera.z>=.5&&b.left>=a.left&&b.right<=a.right&&b.top>=a.top+inset.top&&b.bottom<=a.bottom-inset.bottom;
 }
 function viewInsets(){
   const area=board.getBoundingClientRect(),h=board.clientHeight,dock=$('.workspace-dock').getBoundingClientRect(),low=dock.top>area.top+h/2;
   const top=['#breadcrumbs','#board-tabs'].map(id=>$(id)).find(item=>!item.hidden),crumbs=top?top.getBoundingClientRect().bottom-area.top:0;
   return {top:Math.min(Math.max(low?0:dock.bottom-area.top,crumbs,0),h/3),bottom:low?Math.min(Math.max(area.bottom-dock.top,0),h/3):0};
 }
-function showCard(id){
+/** With `stay`, the camera keeps still when the card can already be seen whole. */
+function showCard(id,{stay=false}={}){
   const node=store.get(id);if(!node)return;
   selected=id;inspect();highlight();
   const frame=frameOf(id);if(!frame)return;
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(list)frame.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});
-  else{
+  else if(!(stay&&seenWhole(frame))){
     // Show the card whole: at 100–125 %, or smaller when it does not fit.
     const w=board.clientWidth,h=board.clientHeight,phone=w<700;
     const target=fitCamera(boundsOf([node]),{w,h,...viewInsets(),pad:phone?16:48,max:Math.max(Math.min(camera.z,1.25),1)});
@@ -1132,6 +1230,25 @@ function endDrag(event,cancel=false){
   inspect();
 }
 board.addEventListener('pointerup',event=>endDrag(event));board.addEventListener('pointercancel',event=>endDrag(event,true));board.addEventListener('lostpointercapture',event=>endDrag(event,true));
+// Paste or drop on the field (0.62.0): an address joins the shortcuts, any other text becomes a note.
+function takeText(text,title,spot){
+  const clean=String(text??'').trim();if(!clean)return false;
+  const url=/^https?:\/\/\S+$/i.test(clean)?normalizeUrl(clean):null;
+  if(url)captureLink(url,title,spot);else captureNote(clean,spot);
+  return true;
+}
+document.addEventListener('paste',event=>{
+  if(route.kind!=='board'||board.hidden||document.querySelector('dialog[open]')||event.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(takeText(event.clipboardData?.getData('text/plain'),'',undefined))event.preventDefault();
+});
+const carriesText=event=>!event.target.closest?.('input,textarea')&&[...event.dataTransfer?.types??[]].some(type=>type==='text/uri-list'||type==='text/plain');
+board.addEventListener('dragover',event=>{if(carriesText(event)){event.preventDefault();event.dataTransfer.dropEffect='copy';}});
+board.addEventListener('drop',event=>{
+  if(!carriesText(event))return;event.preventDefault();
+  const data=event.dataTransfer,link=data.getData('text/uri-list').split('\n').find(line=>line&&!line.startsWith('#'))?.trim();
+  const name=link?/<a\b[^>]*>([^<]{1,200})/i.exec(data.getData('text/html')||'')?.[1]?.trim()??'':'';
+  takeText(link||data.getData('text/plain'),name&&!/^https?:/i.test(name)?name:'',list?undefined:point(event));
+});
 // While the wheel zooms, .zooming lets glass cards drop their blur (style.css): re-blurring every card each frame is costly.
 let zoomRest=0;
 board.addEventListener('wheel',event=>{if(list||drag||!event.ctrlKey&&!event.metaKey)return;event.preventDefault();board.classList.add('zooming');clearTimeout(zoomRest);zoomRest=setTimeout(()=>board.classList.remove('zooming'),200);const r=board.getBoundingClientRect();zoom(Math.exp(-event.deltaY*.006),event.clientX-r.left,event.clientY-r.top);},{passive:false});

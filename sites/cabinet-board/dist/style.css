@@ -2726,3 +2726,15 @@ body.picking .toast{z-index:3950;}
 /* A lone quick action takes the whole row. On touch the due chip stays a chip; the finger gets an invisible margin around it. */
 .quick-action:nth-child(1 of :not([hidden])):nth-last-child(1 of :not([hidden])){grid-column:1/-1;}
 @media(pointer:coarse){.task-due{position:relative;min-height:0;padding:3px 10px;}.task-due::after{content:'';position:absolute;inset:-9px -6px;}}
+
+/* ───────── Ctrl+K: cards, commands, writing things down (0.62.0) ───────── */
+.search-group{padding:12px 12px 4px;font-size:12px;font-weight:500;color:var(--primary);}
+.search-group:first-child{padding-top:4px;}
+.search-result:has(.search-result-title:only-child){align-items:center;padding-block:7px;}
+.search-result .search-result-snippet{-webkit-line-clamp:2;}
+.keys-list{display:grid;gap:2px;margin:0;}
+.keys-list>div{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);}
+.keys-list>div:last-child{border:0;}
+.keys-list dt,.keys-list dd{margin:0;font-size:14px;line-height:1.4;}
+.keys-list dt{direction:ltr;text-align:start;}
+kbd{display:inline-block;margin:1px 0;padding:2px 8px;border-radius:7px;background:var(--surface-3);color:var(--on-surface);font:500 12px/1.5 var(--font);white-space:nowrap;}

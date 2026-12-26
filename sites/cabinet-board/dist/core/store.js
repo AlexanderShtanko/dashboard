@@ -88,6 +88,8 @@ export class BoardStore {
     this.state=valid;this.#json=json;this.#jsonOf=valid;this.persist();this.emit();
   }
   add(type,parentId=null,position){const def=this.registry.get(type);if(!def)throw new Error(t('Неизвестный тип виджета'));if(parentId!==null&&this.get(parentId)?.type!=='folder')throw new Error(t('Папка не найдена'));const id=crypto.randomUUID(),count=this.children(parentId).length;this.commit(draft=>draft.nodes.push({id,type,version:def.version,title:t(def.title),parentId,data:def.createData(),layout:{x:position?.x??190+(count%3)*340,y:position?.y??170+Math.floor(count/3)*310,w:def.size.w,h:def.size.h,rotation:0}}));return id;}
+  /** A new card that already holds something: a note with its text, a list with its first task. */
+  addWith(type,parentId,position,{title,data}){let id;this.#together([0],()=>{id=this.add(type,parentId,position);this.update(id,{...(title?{title}:{}),data});});return id;}
   update(id,patch){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;if(patch.title!==undefined)n.title=String(patch.title).trim().slice(0,160)||t('Без названия');if(patch.data)n.data=clone(patch.data);if(patch.layout)n.layout={...n.layout,...patch.layout};});}
   setProtection(id,enabled){
     const node=this.get(id);
