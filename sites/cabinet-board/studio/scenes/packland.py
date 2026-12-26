@@ -17,3 +17,6 @@ for s in ('wide','tall'):
     d,m,g=[fill(x[...,:3]) for x in (D,M,G)]
     save(enc(d,2.2),s+'-day',86);m=m.mean(-1);g=g.mean(-1);t=enc(np.stack([g,m,g*0],-1),2.);t[...,2]=f[ix[0],ix[1]]*255;save(t,s+'-light',88)
     k=(mask*255+.5).astype(np.uint8);save(np.stack([k]*3,-1),s+'-mask',90)
+
+# The Milky Way itself.
+if K=='stars' and os.path.exists('out/sky.npy'):save(enc(np.load('out/sky.npy')[...,:3],2.2),'sky',80)

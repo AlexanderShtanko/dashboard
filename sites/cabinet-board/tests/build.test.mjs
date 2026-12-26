@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {bundle, collect} from '../bundle.mjs';
+import {BOARD_LIVE} from '../dist/core/colors.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 
