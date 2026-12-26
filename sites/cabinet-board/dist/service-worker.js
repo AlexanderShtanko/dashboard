@@ -8,6 +8,7 @@
 //
 // Run straight from dist/ (`npm run dev`) the list is empty: every file comes from the network first,
 // and the saved copy is only the fallback when there is no connection.
+// The fireplace background's pictures are not in the list: they are saved the first time a board shows them.
 // Google and currency requests are never cached.
 const BUILD = /*build:start*/{version: 'dev', files: []}/*build:end*/;
 const CACHE = 'cabinet-' + BUILD.version;
@@ -29,6 +30,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.headers.has('range')) return; // Films are asked for in pieces: the browser does that better itself.
   const navigate = request.mode === 'navigate';
   const key = navigate ? './index.html' : request;
   const saved = navigate ? BUILD.files.length > 0 : SAVED.has(url.origin + url.pathname);

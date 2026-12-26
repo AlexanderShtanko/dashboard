@@ -291,44 +291,42 @@ test('clouds background: clouds drift in three layers, near ones faster, and com
   for(const flat of [0,.6])for(const puff of cloudPuffs(rand,flat)){assert.ok(puff.x-puff.r*1.25>-.02&&puff.x+puff.r*1.25<1.02,'fits across');assert.ok(puff.y>0&&puff.y<.5);}
 });
 
-test('fireplace background: a flowing flame, hot at the logs and torn into tongues above; sparks fly up; the light breathes',async()=>{
+test('fireplace background: the room covers every screen, its pictures are all there, sparks fly up, the clock shows the time',async()=>{
   const {boardBackground,BACKGROUND_THEME,BACKGROUND_THEME_DARK}=await import('../dist/core/colors.js');
   assert.equal(boardBackground('fireplace'),'fireplace');assert.ok(BACKGROUND_THEME.fireplace&&BACKGROUND_THEME_DARK.fireplace);
-  const css=await (await import('node:fs/promises')).readFile(new URL('../dist/style.css',import.meta.url),'utf8');
+  const fs=await import('node:fs/promises'),css=await fs.readFile(new URL('../dist/style.css',import.meta.url),'utf8');
   assert.ok(css.includes('html[data-theme=dark][data-bg=fireplace]')&&css.includes(':is(#bg-live,.ob-live) .swatch[data-bg=fireplace]')&&css.includes('.fireplace-layer'));
   const {t,setLang}=await import('../dist/core/i18n.js');
   for(const [lang,word] of [['en','Fireplace'],['fr','Cheminée'],['de','Kamin'],['el','Τζάκι'],['he','אח']]){setLang(lang);assert.equal(t('Камин'),word);}
   setLang('ru');
-  const {hearth,surround,flameHeat,flameColor,makeSpark,stepSpark,flicker}=await import('../dist/core/fireplace.js');
+  const {view,PICTURES,FLAMES,DIAL,CANDLES,makeSpark,stepSpark,sparkGlow,clockHands}=await import('../dist/core/fireplace.js');
+  // Every file the script and the styles ask for is shipped, and all of them together stay a reasonable download.
+  const wanted=[...['wide','tall'].flatMap(name=>['day','fire','mix'].map(kind=>`${name}-${kind}.webp`)),'embers.webp','flames.webp','flames.webm',...[...css.matchAll(/url\(\.\/fireplace\/([^)]+)\)/g)].map(match=>match[1])];
+  assert.ok(wanted.length>=15);
+  let bytes=0;for(const file of new Set(wanted))bytes+=(await fs.stat(new URL('../dist/fireplace/'+file,import.meta.url))).size;
+  assert.ok(bytes<6e6,'weight '+bytes);
+  // On any screen the picture reaches every edge, keeps its proportions, and shows the fire; wide ones show the clock and the candles too.
+  for(const [W,H] of [[1920,1080],[1920,950],[2560,1080],[1366,768],[1280,1024],[1024,768],[1000,1000],[820,1180],[390,844],[360,800]]){
+    const {name,rect:[x,z,w,h]}=view(W,H),[left,bottom,pw,ph]=PICTURES[name],e=1e-9;
+    assert.ok(x>=left-e&&z>=bottom-e&&x+w<=left+pw+e&&z+h<=bottom+ph+e,`covers ${W}×${H}`);
+    assert.ok(Math.abs(w/h-W/H)<1e-6,'not stretched');
+    assert.ok(FLAMES[0]+.1>x&&FLAMES[0]+FLAMES[2]-.1<x+w&&FLAMES[1]>z&&FLAMES[1]+FLAMES[3]<z+h,`the fire is in view on ${W}×${H}`);
+    assert.ok(DIAL.z+DIAL.r<z+h&&CANDLES.every(([cx,cz])=>cz<z+h&&Math.abs(cx)<w/2),`the mantel is in view on ${W}×${H}`);
+  }
+  // The stills in the styles are cut like the live picture.
+  assert.match(css,/var\(--fire-wide\) 50% 34%\/cover/);assert.match(css,/max-aspect-ratio:1199\/1000[^}]*var\(--fire-tall\) 50% 58%\/cover/);
+  assert.equal(view(1200,1000).name,'wide');assert.equal(view(1199,1000).name,'tall');
   let seed=17;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
-  const mean=(u,v)=>{let sum=0,n=0;for(let time=0;time<40;time+=.13){const h=flameHeat(u,v,time);assert.ok(h>=0&&h<=1);sum+=h;n++;}return sum/n;};
-  // Hot at the heart, cooler higher up, nothing at the tip, outside the fire or below the logs.
-  assert.ok(mean(0,.15)>.7,'heart '+mean(0,.15));assert.ok(mean(0,.5)<mean(0,.15)&&mean(0,.5)>.1);assert.ok(mean(0,.97)<.1);
-  assert.equal(mean(.9,.5),0);assert.equal(flameHeat(0,-.1,3),0);assert.equal(flameHeat(0,1.1,3),0);
-  // Alive: half-way up the heat comes and goes as tongues pass.
-  let low=1,high=0;for(let time=0;time<40;time+=.05){const h=flameHeat(.1,.55,time);low=Math.min(low,h);high=Math.max(high,h);}
-  assert.ok(high-low>.4,'tongues '+(high-low));
-  // Flowing, not flickering: from one frame to the next the heat at a point changes only a little.
-  let jump=0;for(let time=0;time<20;time+=1/30)for(const [u,v] of [[0,.1],[.2,.3],[-.1,.6],[0,.8]])jump=Math.max(jump,Math.abs(flameHeat(u,v,time+1/30)-flameHeat(u,v,time)));
-  assert.ok(jump<.3,'smooth '+jump);
-  // Colour: nothing when cold, red then yellow then near white; opacity only grows.
-  assert.equal(flameColor(0)[3],0);const red=flameColor(.3),hot=flameColor(1);assert.ok(red[0]>red[1]*2&&hot[1]>230&&hot[3]===1);
-  for(let h=0,prev=0;h<=1;h+=.02){const a=flameColor(h)[3];assert.ok(a>=prev-1e-9);prev=a;}
-  for(const [W,H] of [[1920,1080],[390,844]]){
-    const fire=hearth(W,H);assert.ok(fire.w<=W&&fire.base<H&&fire.base-fire.reach*1.2>0,'the fire fits the screen');
-    // The fireplace around it: the fire fits inside the firebox, the mantel is above the arch, all of it on screen.
-    const S=surround(W,H);assert.ok(S.x>=0&&S.x+S.w<=W&&S.x-S.pillar>=0&&S.x+S.w+S.pillar<=W,'surround on screen');
-    assert.ok(S.w>fire.w&&S.top<fire.base-fire.reach*1.12&&S.mantel<S.top&&S.mantel>0&&S.floor>fire.base&&S.floor+S.slab<H);
-    const spark=makeSpark(fire,rand),sy=spark.y;let alive=true,steps=0;while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;}
-    assert.ok(!alive&&spark.y<sy&&steps<=95);
+  for(let i=0;i<40;i++){
+    const spark=makeSpark(rand),z=spark.z;assert.ok(sparkGlow(spark)>.9);let alive=true,steps=0;
+    while(alive&&steps<200){alive=stepSpark(spark,1/30);steps++;const glow=sparkGlow(spark);if(alive)assert.ok(glow>=0&&glow<=1);if(spark.z>.9)assert.equal(glow||0,0,'gone below the arch');}
+    assert.ok(!alive&&spark.z>z&&steps<=80);
   }
   // The mantel clock shows the real local time: 3:00, half past nine, the hour hand between the hours.
-  const {clockHands}=await import('../dist/core/fireplace.js'),near=(a,b)=>Math.abs(a-b)<1e-9,Q=Math.PI/2;
+  const near=(a,b)=>Math.abs(a-b)<1e-9,Q=Math.PI/2;
   let h=clockHands(new Date(2026,11,16,15,0,0));assert.ok(near(h.hour,Q)&&near(h.minute,0)&&near(h.second,0));
   h=clockHands(new Date(2026,11,16,9,30,15));assert.ok(near(h.hour,Math.PI*2*9.5/12+Math.PI*2/12*(.25/60))&&near(h.minute,Math.PI+Math.PI*2*(.25/60))&&near(h.second,Q));
   h=clockHands(new Date(2026,11,16,0,0,0));assert.ok(near(h.hour,0));
-  low=1;high=0;for(let time=0;time<20;time+=.03){const f=flicker(time);low=Math.min(low,f);high=Math.max(high,f);}
-  assert.ok(low>=.79&&high<=1.001&&high-low>.08,'breathes within bounds');
 });
 test('a card title bar can be hidden and shown again; the card and its minimum follow',()=>{
   const {store}=setup();

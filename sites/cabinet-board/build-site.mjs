@@ -1,7 +1,8 @@
 // Builds the published web version (GitHub Pages) into site/ from dist/:
 //   - the app's modules joined into one script (see bundle.mjs), so a visit loads a handful of files;
 //   - the service worker gets the list of the site's files and a version made from their contents,
-//     so it can keep the whole site on the device and notice a new publication.
+//     so it can keep the whole site on the device and notice a new publication. The pictures and the film of
+//     the fireplace background are left out of the list: only a board that uses them downloads them.
 import {cp, rm, readFile, writeFile, readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -42,5 +43,5 @@ await writeFile(join(site, 'index.html'), page.replace(ENTRY, '<script type="mod
 
 const worker = await readFile(join(site, 'service-worker.js'), 'utf8');
 if (!BUILD.test(worker)) throw new Error('service-worker.js has lost its build:start / build:end markers.');
-await writeFile(join(site, 'service-worker.js'), worker.replace(BUILD, () => JSON.stringify({version, files: files.map(file => './' + file)})));
+await writeFile(join(site, 'service-worker.js'), worker.replace(BUILD, () => JSON.stringify({version, files: files.filter(file => !file.startsWith('fireplace/')).map(file => './' + file)})));
 console.log(`Site is ready in site/: ${files.length} files, version ${version}.`);
