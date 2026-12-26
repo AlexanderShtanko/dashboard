@@ -12,7 +12,7 @@ import {createLive,clamp} from './live-gl.js';
 /** Metres on a plane six metres in front of the lens, z up from the ground. [left, bottom, width, height] */
 export const PICTURES={wide:[-4.2,-.5125,8.4,4.725],tall:[-2.3,-1.7013,4.6,8.4027]};
 /** How many fireflies, how high the lens is, and how near and far they fly, metres. */
-export const FLIES=30,EYE=1.05,NEAR=1.5,FAR=17;
+export const FLIES=42,EYE=1.05,NEAR=1.5,FAR=17;
 
 /** A firefly: where it hovers, how it wanders and how it flashes. */
 export function makeFlies(rand=Math.random,count=FLIES){
@@ -58,7 +58,7 @@ void main(){
   if(uNight>0.)night+=(stars(far,40.,1.,.55,px/6.)+stars(far,15.,2.,.4,px/6.)*1.7+stars(far,90.,3.,.5,px/6.)*.3)*.60*smoothstep(1.4,3.2,at.y)*(1.-strip*.7);
   vec3 sky=mix(dusk,night,uNight);
   // Land: evening light or the moon, with mist gathering over the grass far off.
-  vec3 land=mix(day*vec3(.92,.86,.84),lit.r*vec3(.052,.083,.158)*1.35,uNight);
+  vec3 land=mix(day*vec3(.92,.86,.84),lit.r*vec3(.052,.083,.150)*3.1,uNight);
   float mist=exp(-pow((at.y-1.12)/.42,2.))*(.45+.8*fbm(vec2(at.x*.5-uTime*.03,at.y*2.2)))*smoothstep(8.,34.,away);
   vec3 haze=mix(vec3(.80,.48,.34)*(.55+.6*side)+vec3(.05,.07,.12),vec3(.024,.041,.074),uNight);
   land=mix(haze,land,pow(air,mix(.34,.5,uNight))*(1.-.72*mist));
@@ -68,16 +68,16 @@ void main(){
     vec4 f=uFlies[i];if(f.w<.02)continue;
     float scale=f.z/6.;vec2 d=at-f.xy;float r=length(d);
     vec3 w=vec3(d*away/6.,away-f.z);
-    land+=lit.g*tint*vec3(1.,1.,.8)*f.w*.085/(dot(w,w)+.05)*mix(.55,1.,uNight);
+    land+=lit.g*tint*vec3(1.,1.,.8)*f.w*.17/(dot(w,w)+.05)*mix(.55,1.,uNight);
     // The light itself: a point in focus six metres away, a soft disc when it is close.
     float open=f.z<3.2?1.:step(f.z-.15,away)*cover+(1.-cover);
     float disc=.0075/scale+px+.115*max(0.,1./f.z-1./5.5)*6./6.*1.6,e=r/disc;
     float sharp=clamp(.018/disc,.0,1.);
-    float core=smoothstep(1.,mix(.86,.2,sharp),e)*mix(.55,3.2,sharp*sharp);
+    float core=smoothstep(1.,mix(.86,.2,sharp),e)*mix(.34,3.2,sharp*sharp);
     glow+=(mix(tint,vec3(1.,1.,.72),.55)*core*open+tint*(.055*exp(-r*r/(disc*disc*9.+.004))+.018*exp(-r*5.))*mix(.35,1.,open))*f.w;
   }
   vec3 x=mix(sky,land,cover)+glow*mix(1.05,.95,uNight);
-  vec2 v=(at-uView.xy)/uView.zw-.5;x*=1.-dot(v,v)*mix(.45,.8,uNight);
+  vec2 v=(at-uView.xy)/uView.zw-.5;x*=1.-dot(v,v)*mix(.45,.55,uNight);
   color=finish(x*mix(.82,1.75,uNight),uTime);
 }`;
 

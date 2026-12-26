@@ -112,7 +112,7 @@ if __name__=='__main__':
     k=sys.argv[1]
     if k=='prev':W,H,spp=map(int,sys.argv[2:5]);ps=sys.argv[5];w,mid=8.4,1.85
     else:W,H=(2560,1440) if k=='wide' else (1200,2192);spp=20;ps='DNATZ';w,mid=(8.4,1.85) if k=='wide' else (4.6,2.5)
-    camera(W,H,w,mid);cam.clip_end=500;print('built',flush=True)
+    ps=sys.argv[2] if k!='prev' and len(sys.argv)>2 else ps;camera(W,H,w,mid);cam.clip_end=500;print('built',flush=True)
     for p in ps:
         if p=='T':sway(f'meadow_{k}_T')
-        else:lc.render(p,f'meadow_{k}_{p}',spp)
+        else:lc.render(p,f'meadow_{k}_{p}',spp if k=='prev' else 14 if p=='D' else 10)

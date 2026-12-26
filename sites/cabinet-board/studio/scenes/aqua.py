@@ -128,4 +128,4 @@ if __name__=='__main__':
     camera(W,H,w,mid);cam.clip_start=.02
     for p in ps:
         if p in 'WU':special(p,f'aqua_{k}_{p}')
-        else:lc.render(p,f'aqua_{k}_{p}',spp)
+        else:lc.render(p,f'aqua_{k}_{p}',spp if k=='prev' else 16 if p=='T' else 10)
