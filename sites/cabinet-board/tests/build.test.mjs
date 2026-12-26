@@ -34,9 +34,11 @@ test('build: the page and the service worker still have what the build scripts r
   assert.match(worker, /\/\*build:start\*\/\{version: 'dev', files: \[\]\}\/\*build:end\*\//);
 });
 
-test('build: the heavy pictures of the fireplace are not downloaded in advance, and films bypass the saved copies', () => {
+test('build: the heavy pictures of the live backgrounds are not downloaded in advance, and films bypass the saved copies', () => {
   const build = fs.readFileSync(path.join(dist, '../build-site.mjs'), 'utf8');
-  assert.ok(build.includes("!file.startsWith('fireplace/')"));
+  const heavy = new RegExp(/const HEAVY = \/(.+)\/;/.exec(build)[1].replaceAll('\\/', '/'));
+  assert.ok(build.includes('!HEAVY.test(file)'));
+  for (const [key] of BOARD_LIVE) assert.ok(heavy.test(key + '/wide-day.webp') && !heavy.test(`core/${key}.js`), key);
   const worker = fs.readFileSync(path.join(dist, 'service-worker.js'), 'utf8');
   assert.ok(worker.indexOf("headers.has('range')") > 0 && worker.indexOf("headers.has('range')") < worker.indexOf('event.respondWith'));
 });

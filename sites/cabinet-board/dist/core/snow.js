@@ -1,136 +1,95 @@
-// Live background "Снегопад": snow falling in several depth layers drawn on one canvas under the board.
-// Far flakes are small, sharp and slow; near ones are big, soft and fast. Panning the board and moving
-// the mouse shift the layers by their depth, so the snow has real parallax.
-// Cheap by design: one canvas, pre-rendered flake sprites, at most 60 frames a second, nothing runs
-// while the tab is hidden, and with "reduce motion" the snow is drawn once and stays still.
+// Live background "Снегопад": snow falling in a forest clearing, as close to a photograph as we could get.
+// The forest is a real 3D scene (firs grown needle by needle with snow lying on every bough, footprints leading to a
+// log cabin, a lantern by the track) rendered with physically based light. Files in snow/:
+//   day.webp    an overcast winter day;
+//   light.webp  the same place by the last blue light of the evening (red) and by the lantern and the windows (green), as shades of grey,
+//               and how far away everything is (blue): air whitens what is distant, and far flakes fall behind the near trees;
+//   mask.webp   where the forest is.
+// Live on top of it: snow in eight depths, from fine powder between the trunks to big soft flakes out of focus right in
+// front of the lens, all carried by one wind; flakes light up near the lantern; smoke rises from the chimney.
+// Panning the board shifts the flakes by their depth, so the snow has real parallax.
+import {createLive} from './live-gl.js';
 
-// depth: how strongly the layer follows a pan; r: radius, px; v: fall speed, px/s; a: opacity;
-// soft: where the sprite starts to fade (1 sharp edge … 0 all blur); n: flakes per million px².
+/** Metres on a plane nine metres in front of the lens, z up from the ground. [left, bottom, width, height] */
+export const PICTURES={wide:[-6.6,-.6625,13.2,7.425],tall:[-3.3,-2.128,6.6,12.056]};
+/** Depths of the snow. away: metres; cell: distance between flakes; size: of a flake, in cells; soft: 0 sharp … 1 out of focus; fall: m/s; glow: how bright. */
 export const SNOW_LAYERS=[
-  {depth:.12,r:[.9,1.6],v:[14,24],a:[.45,.7],soft:.7,n:130},
-  {depth:.3,r:[1.7,2.8],v:[28,44],a:[.65,.9],soft:.55,n:90},
-  {depth:.6,r:[3,4.6],v:[52,78],a:[.8,1],soft:.4,n:40},
-  {depth:1.1,r:[9,16],v:[85,120],a:[.22,.38],soft:0,n:8}
+  {away:38,cell:.42,size:.10,soft:.6,fall:1.0,glow:.50},
+  {away:24,cell:.50,size:.095,soft:.6,fall:1.05,glow:.62},
+  {away:15,cell:.52,size:.085,soft:.5,fall:1.1,glow:.75},
+  {away:9,cell:.50,size:.075,soft:.45,fall:1.15,glow:.88},
+  {away:5.5,cell:.46,size:.070,soft:.5,fall:1.2,glow:.95},
+  {away:3.2,cell:.42,size:.072,soft:.75,fall:1.25,glow:.90},
+  {away:1.7,cell:.42,size:.095,soft:1,fall:1.3,glow:.62},
+  {away:.8,cell:.46,size:.150,soft:1,fall:1.3,glow:.30}
 ];
-const MARGIN=24,MAX_FLAKES=650,MIN_FRAME=1000/62;
-const between=([low,high],rand)=>low+(high-low)*rand();
+/** The lantern, the middle of the cabin's windows, the top of the chimney. */
+export const LAMP=[-.70,1.395],WINDOWS=[1.33,1.75],CHIMNEY=[1.5616,2.98];
 
-// The flakes for a field of the given size, layer by layer (the far ones are drawn first).
-export function makeFlakes(width,height,rand=Math.random,layers=SNOW_LAYERS){
-  const area=width*height/1e6,total=layers.reduce((sum,layer)=>sum+layer.n,0);
-  const scale=Math.min(1,MAX_FLAKES/Math.max(1,total*area));
-  return layers.map(layer=>{
-    // A small phone screen still gets a few flakes of every layer.
-    const count=Math.max(layer.n>10?12:2,Math.round(layer.n*area*scale));
-    return Array.from({length:count},()=>({x:rand()*(width+2*MARGIN),y:rand()*(height+2*MARGIN),
-      r:between(layer.r,rand),v:between(layer.v,rand),a:between(layer.a,rand),
-      sway:6+rand()*16,freq:.4+rand()*.9,phase:rand()*Math.PI*2}));
-  });
-}
-// One step of the fall: down by the flake's speed, sideways by the wind and its own swaying.
-export function stepFlakes(flakes,layers,dt,time,width,height){
-  const fieldW=width+2*MARGIN,fieldH=height+2*MARGIN;
-  const wind=10*Math.sin(time*.05)+5*Math.sin(time*.13+1);
-  flakes.forEach((layer,index)=>{const speed=.4+layers[index].depth;
-    for(const flake of layer){
-      flake.y+=flake.v*dt;
-      flake.x+=(wind*speed+Math.sin(time*flake.freq+flake.phase)*flake.sway)*dt;
-      if(flake.y>fieldH){flake.y-=fieldH;flake.x=Math.random()*fieldW;}
-      flake.x=((flake.x%fieldW)+fieldW)%fieldW;
-    }
-  });
-}
-const wrap=(value,size)=>((value%size)+size)%size;
+/** Speed of the wind, m/s: it turns slowly, with gusts on top. */
+export function wind(time){return .28*Math.sin(time*.05)+.16*Math.sin(time*.13+1)+.22*Math.max(0,Math.sin(time*.21+2))**4;}
+/** The flame in the lantern, 0.8…1.1. */
+export function lampGlow(time){return .96+.07*Math.sin(time*6.1)*Math.sin(time*1.7+1)+.05*Math.sin(time*11.3+2)*Math.sin(time*.9);}
 
-function sprite(soft){
-  const size=64,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
-  const ctx=canvas.getContext('2d'),half=size/2,glow=ctx.createRadialGradient(half,half,0,half,half,half);
-  glow.addColorStop(0,'#fff');glow.addColorStop(soft*.9,'#fff');glow.addColorStop(soft*.9+(1-soft*.9)*.45,'rgba(255,255,255,.55)');glow.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=glow;ctx.fillRect(0,0,size,size);return canvas;
+const LAYERS=SNOW_LAYERS.length,SHADER=`
+uniform sampler2D tDay,tLight,tMask;uniform vec4 uFlakes[${LAYERS}],uLook[${LAYERS}];uniform vec2 uLamp,uWindows,uChimney;uniform float uFlame,uWind,uSmoke;
+// One depth of snow around a screen point p, metres at that depth.
+float flakes(vec2 p,vec4 k,float soft,float seed){
+  float cell=k.y,r0=k.z;p/=cell;p.y+=uTime*k.w/cell;
+  // Every column falls at its own pace; flakes swing as they fall.
+  float col=floor(p.x),pace=hash(vec2(col,seed*3.3));p.y+=pace*31.+uTime*k.w/cell*(pace-.5)*.35;
+  vec2 id=vec2(col,floor(p.y)),f=fract(p);float a=hash(id+seed*7.1),b=hash(id.yx+seed*3.7),c=hash(id+seed*1.3+.5);
+  float r=r0*(.40+1.05*c*c),room=.5-r;
+  vec2 at=.5+vec2((a-.5)*room+sin(uTime*(.5+1.1*b)+a*6.28)*room*.5,(b-.5)*2.*room);
+  vec2 d=(f-at)/r;float t=uTime*(a-.5)*1.5+b*6.;d=mat2(cos(t),sin(t),-sin(t),cos(t))*d;
+  // Clumps of crystals are never round.
+  float lump=1.+(1.-soft)*.26*sin(atan(d.y,d.x)*3.+a*20.)*(.5+.5*sin(atan(d.y,d.x)*5.+b*20.));
+  return smoothstep(1.,1.-max(soft,.62),length(d)*lump)*(.35+.65*b);
 }
+void main(){
+  vec2 p=at,uv=place(uPicture,p);
+  vec3 lit=texture(tLight,uv).rgb;
+  float cover=texture(tMask,uv).r,clear=lit.b,away=cover>.5?-log(max(clear,.0005))*60.:400.;
+  lit*=lit;lit/=1.001-min(lit,vec3(.985));
+  vec3 day=light(tDay,uv);
+  float h=clamp((p.y-1.)/6.,0.,1.),gust=fbm(vec2(p.x*.35-uTime*.10,p.y*.6+uTime*.03));
+  // The sky is one low cloud; it is brighter towards the horizon.
+  float cloud=fbm(vec2(p.x*.16+uTime*.006,p.y*.34));
+  vec3 skyDay=mix(vec3(.86,.90,.97),vec3(.58,.67,.80),h)*(.86+.28*cloud),skyNight=mix(vec3(.034,.060,.130),vec3(.010,.021,.056),h)*(.72+.56*cloud);
+  vec3 sky=mix(skyDay,skyNight,uNight),haze=mix(vec3(.74,.80,.90),vec3(.030,.053,.118),uNight);
+  // The lantern and the windows light the falling snow around them.
+  vec2 a=p-uLamp,b=(p-uWindows)*vec2(.8,1.);float halo=uFlame*(.10/(dot(a,a)*3.+.10)+.05*exp(-dot(a,a)*.45))+.13*exp(-dot(b,b)*.55);
+  vec3 warm=vec3(1.,.50,.18);
+  vec3 dusk=lit.r*vec3(.060,.112,.262)*1.05+lit.g*warm*1.25*mix(1.,uFlame,exp(-dot(a,a)*.12));
+  vec3 land=mix(day*vec3(.60,.61,.635)*(1.-.10*gust)+lit.g*warm*.10,dusk,uNight);
+  float air=pow(clear,.62*(.8+.5*gust));land=mix(haze,land,air);
+  vec3 x=mix(sky,land,cover);
+  // Smoke from the chimney leans with the wind and thins out.
+  float up=p.y-uChimney.y;
+  if(up>0.&&up<3.2){
+    float lean=uSmoke*(.35*up+.10*up*up),w=.07+.17*up;vec2 q=vec2((p.x-uChimney.x-lean-.10*sin(up*3.-uTime*.8)*up)/w,up);
+    float puff=fbm(vec2(q.x*.9+3.,up*2.3-uTime*.62))*1.5-.32;
+    float s=exp(-q.x*q.x*1.2)*clamp(puff,0.,1.)*smoothstep(3.2,.4,up)*smoothstep(0.,.08,up)*.75*(1.-cover*step(away,24.));
+    x=mix(x,mix(vec3(.62,.67,.75),vec3(.050,.070,.125),uNight)+warm*.05*exp(-up*2.)*uNight,s);
+  }
+  // Light hanging in the snowy air.
+  x+=warm*halo*mix(.10,.55,uNight);
+  for(int i=0;i<${LAYERS};i++){
+    vec4 f=uFlakes[i];if(f.x>away+2.)continue;
+    float scale=f.x/9.;vec2 q=vec2(p.x,p.y-1.75)*scale+vec2(-uWind,0)-uPan*vec2(1.,1.)*9.;
+    float s=flakes(q+vec2(float(i)*3.7,float(i)*1.9),f,uLook[i].x,float(i)+1.)*uLook[i].y;
+    vec3 c=mix(vec3(1.02,1.04,1.08)*(.92+.2*h),vec3(.13,.195,.36),uNight)+warm*halo*mix(.1,3.4,uNight);
+    x=mix(x,c,clamp(s,0.,1.)*mix(.92,.85,uNight));
+  }
+  vec2 v=(at-uView.xy)/uView.zw-.5;x*=1.-dot(v,v)*mix(.22,.6,uNight);
+  color=finish(x*mix(1.05,1.55,uNight),uTime);
+}`;
+const pack=list=>({size:4,data:new Float32Array(list.flat())});
+const FLAKES=pack(SNOW_LAYERS.map(layer=>[layer.away,layer.cell,layer.size,layer.fall])),LOOK=pack(SNOW_LAYERS.map(layer=>[layer.soft,layer.glow,0,0]));
 
-export function createSnow({root=document.body}={}){
-  const motion=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
-  let canvas=null,ctx=null,sprites=[],flakes=[],width=0,height=0,ratio=1,frame=0,last=0,time=0;
-  // Parallax: where the layers should be (target) and where they are (eased towards the target).
-  const pan={x:0,y:0},pointer={x:0,y:0},shift={x:0,y:0};
-
-  function resize(){
-    if(!canvas)return;
-    const nextW=innerWidth,nextH=innerHeight;ratio=Math.min(devicePixelRatio||1,coarse.matches?1.5:2);
-    canvas.width=Math.round(nextW*ratio);canvas.height=Math.round(nextH*ratio);
-    ctx.setTransform(ratio,0,0,ratio,0,0);
-    if(!flakes.length||Math.abs(nextW*nextH-width*height)>width*height*.25)flakes=makeFlakes(nextW,nextH);
-    else{const sx=(nextW+2*MARGIN)/(width+2*MARGIN),sy=(nextH+2*MARGIN)/(height+2*MARGIN);
-      flakes.forEach(layer=>layer.forEach(flake=>{flake.x*=sx;flake.y*=sy;}));}
-    width=nextW;height=nextH;draw();
-  }
-  function draw(){
-    if(!ctx)return;
-    ctx.clearRect(0,0,width,height);
-    const fieldW=width+2*MARGIN,fieldH=height+2*MARGIN;
-    flakes.forEach((layer,index)=>{const {depth}=SNOW_LAYERS[index],image=sprites[index];
-      const dx=shift.x*depth,dy=shift.y*depth;
-      for(const flake of layer){
-        const x=wrap(flake.x+dx,fieldW)-MARGIN,y=wrap(flake.y+dy,fieldH)-MARGIN,size=flake.r*2;
-        ctx.globalAlpha=flake.a;ctx.drawImage(image,x-flake.r,y-flake.r,size,size);
-      }
-    });
-    ctx.globalAlpha=1;
-  }
-  function tick(now){
-    frame=requestAnimationFrame(tick);
-    if(now-last<MIN_FRAME)return; // 120 Hz screens: 60 frames are plenty for snow.
-    const dt=Math.min(.05,(now-last)/1000||0);last=now;time+=dt;
-    const ease=Math.min(1,dt*5);
-    shift.x+=(pan.x+pointer.x-shift.x)*ease;shift.y+=(pan.y+pointer.y-shift.y)*ease;
-    stepFlakes(flakes,SNOW_LAYERS,dt,time,width,height);draw();
-  }
-  function play(){
-    cancelAnimationFrame(frame);frame=0;
-    if(!canvas||document.hidden)return;
-    if(motion.matches){shift.x=pan.x;shift.y=pan.y;draw();return;} // Still snow, drawn once.
-    last=performance.now();frame=requestAnimationFrame(tick);
-  }
-  function onPointer(event){
-    if(event.pointerType!=='mouse')return;
-    // The mouse nudges the layers a little: the nearer the layer, the more it moves.
-    pointer.x=(event.clientX/width-.5)*-40;pointer.y=(event.clientY/height-.5)*-24;
-  }
-  // Phone: tilting the device moves the layers (Android gives the angles without asking).
-  function onTilt(event){
-    if(event.gamma==null||event.beta==null)return;
-    const side=Math.max(-30,Math.min(30,event.gamma))/30,tilt=Math.max(-30,Math.min(30,event.beta-40))/30;
-    pointer.x=side*-36;pointer.y=tilt*-24;
-  }
-  // The list view scrolls instead of panning: the snow follows the scroll, each layer at its own pace.
-  function onScroll(event){
-    const target=event.target===document?document.scrollingElement:event.target;
-    if(!target||!(target===document.scrollingElement||target.id==='board'||target.matches?.('.main')))return;
-    pan.y=-target.scrollTop*.5;if(motion.matches){shift.y=pan.y;draw();}
-  }
-  const onReduce=()=>{play();};
-  function start(){
-    if(canvas)return;
-    canvas=document.createElement('canvas');canvas.className='snow-layer';canvas.setAttribute('aria-hidden','true');
-    ctx=canvas.getContext('2d');sprites=SNOW_LAYERS.map(layer=>sprite(layer.soft));
-    root.prepend(canvas);flakes=[];width=height=0;shift.x=pan.x;shift.y=pan.y;
-    addEventListener('resize',resize);document.addEventListener('visibilitychange',play);
-    addEventListener('pointermove',onPointer,{passive:true});addEventListener('deviceorientation',onTilt,{passive:true});
-    document.addEventListener('scroll',onScroll,{capture:true,passive:true});motion.addEventListener('change',onReduce);
-    resize();play();
-  }
-  function stop(){
-    if(!canvas)return;
-    cancelAnimationFrame(frame);frame=0;canvas.remove();canvas=ctx=null;flakes=[];sprites=[];
-    removeEventListener('resize',resize);document.removeEventListener('visibilitychange',play);
-    removeEventListener('pointermove',onPointer);removeEventListener('deviceorientation',onTilt);
-    document.removeEventListener('scroll',onScroll,{capture:true});motion.removeEventListener('change',onReduce);
-  }
-  return {
-    set(on){if(on)start();else stop();},
-    get running(){return !!frame;},
-    // The board camera: a pan of the board moves the far snow a little and the near snow a lot.
-    pan(x,y){pan.x=x*.5;pan.y=y*.5;if(canvas&&motion.matches){shift.x=pan.x;shift.y=pan.y;draw();}}
-  };
-}
+let blown=0; // How far the wind has carried the snow, metres.
+/** Live background: set(true) starts it, set(false) removes the canvas. pan(x, y): the board moved. */
+export const createSnow=createLive({name:'snow',pictures:PICTURES,up:{wide:.12,tall:.45},shader:SHADER,parallax:.012,
+  files:[{name:'tDay',file:'{shape}-day.webp'},{name:'tLight',file:'{shape}-light.webp'},{name:'tMask',file:'{shape}-mask.webp'}],
+  step(dt,{time}){blown=(blown+wind(time)*dt)%1000;},
+  uniforms({time,still}){return {uFlakes:FLAKES,uLook:LOOK,uLamp:LAMP,uWindows:WINDOWS,uChimney:CHIMNEY,uFlame:still?1:lampGlow(time),uWind:blown,uSmoke:.5+wind(time)};}});
