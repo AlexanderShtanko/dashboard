@@ -25,7 +25,7 @@ def dens(x,y,z,t,octv):
     if c>.62:c=.62
     H=350.+2700.*c;h=(z-BASE)/H
     if h<-.03 or h>1.45:return 0.
-    s=c*3.1*(1.-h**1.8 if h>0 else 1.+h*20.)-.30                # bulging towers with flat feet
+    s=c*3.1*(1.-h**1.8 if h>0 else 1.+h*20.)-.30-1.3*max(0.,1.-c/.15)**2 # bulging towers with flat feet, thinning out at the edge
     if s<-.95:return 0.
     a=.52;f=1/520.;zz=z-t*42.;w=0.                             # the air in a cloud boils upwards
     px=x*.8+y*.6+311.;py=y*.8-x*.6+977.;pz=zz
@@ -68,10 +68,18 @@ def frame(W,H,rect,t,steps=90,wind=26.):
     S,A,T,D=[np.zeros((H,W),np.float32) for _ in range(4)];render(W,H,rect[0],rect[0]+rect[2],rect[1],rect[1]+rect[3],t,wind,S,A,T,D,steps,SUN);return S,A,T,D
 RECT=(-.86,.02,1.72,1.40)
 if __name__=='__main__':
+    # The wind moves on 8 seconds from one moment to the next, the clouds themselves change slower than that.
+    AIR=lambda i:36.+i*1.3;WIND=lambda i:26.*(float(START)+i*8.)/AIR(i)
+    START=sys.argv[2] if len(sys.argv)>2 else -60
     if sys.argv[1]=='final':
         W=2048;H=int(W*RECT[3]/RECT[2])
         for i in range(8):
-            t0=time.time();a=frame(W,H,RECT,20.+i*8.,110);np.save(f'out/cloud{i}.npy',np.stack(a).astype(np.float32));print('DONE cloud',i,time.time()-t0,flush=True)
+            t0=time.time();a=frame(W,H,RECT,AIR(i),110,WIND(i));np.save(f'out/cloud{i}.npy',np.stack(a).astype(np.float32));print('DONE cloud',i,time.time()-t0,flush=True)
+    if sys.argv[1]=='sheet':
+        rows=[]
+        for i in(0,1,4,7):
+            S,A,T,D=frame(400,325,RECT,AIR(i),70,WIND(i));x=(S*1.+A*.4)[...,None]*np.array([1.,.97,.93])+T[...,None]*np.array([.12,.27,.6]);rows.append((np.clip(x/(1+x)*1.5,0,1)**(1/2.2)*255).astype(np.uint8))
+        Image.fromarray(np.vstack([np.hstack(rows[:2]),np.hstack(rows[2:])])).save(f'out/cs{START}.jpg',quality=90)
     if sys.argv[1]=='test':
         r=(-.7,.02,1.4,.7875);frame(16,9,r,0.);t0=time.time();S,A,T,D=frame(800,450,r,float(sys.argv[2]) if len(sys.argv)>2 else 0.);print('s',time.time()-t0,[round(float(np.percentile(x,97)),2) for x in(S,A)],(1-T).mean())
         y=(r[1]+r[3]*(1-(np.arange(450)+.5)/450))[:,None,None];sky=np.array([.115,.27,.66])*(1-np.exp(-y*2.4)*.0)*.9+np.array([.50,.56,.50])*np.exp(-y*4.6);S,A,T,D=[x[...,None] for x in(S,A,T,D)]

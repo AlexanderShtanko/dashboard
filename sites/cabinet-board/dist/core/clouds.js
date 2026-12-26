@@ -17,13 +17,17 @@ export function momentsAt(time){const at=(time/PACE)%MOMENTS,first=Math.floor(at
 const PAIR=Array.from({length:MOMENTS},(_,i)=>`if(k==${i})return textureLod(tSky${i},uv,0.).rgb;`).join('');
 const SHADER=`
 uniform sampler2D ${Array.from({length:MOMENTS},(_,i)=>'tSky'+i).join(',')};uniform vec4 uCover;uniform vec3 uMoments;
-vec3 moment(int k,vec2 p){vec2 uv=place(uCover,p);${PAIR}return vec3(0);}
+vec3 stored(int k,vec2 uv){${PAIR}return vec3(0);}
+vec3 moment(int k,vec2 p){vec3 c=stored(k,place(uCover,p));c.rg*=c.rg;c.rg/=1.001-min(c.rg,vec2(.98));return c;}
 void main(){
   float px=uView.z/uSize.x,h=max(at.y,0.),t=uMoments.z;
   vec2 p=at+uPan*.9;float drift=${DRIFT.toFixed(5)}*max(p.y,0.);
   // Both moments, moved to where the wind has them now.
-  vec3 a=moment(int(uMoments.x),vec2(p.x-drift*t,p.y)),b=moment(int(uMoments.y),vec2(p.x+drift*(1.-t),p.y)),c=mix(a,b,t);
-  vec2 lit=c.rg*c.rg;lit/=1.001-min(lit,vec2(.98));float hide=c.b;
+  vec3 a=moment(int(uMoments.x),vec2(p.x-drift*t,p.y)),b=moment(int(uMoments.y),vec2(p.x+drift*(1.-t),p.y));
+  // From the last moment back to the first the sky is a different one: old clouds melt away in patches, new ones gather.
+  float turn=int(uMoments.x)==${MOMENTS-1}?smoothstep(-.30,.30,t*1.6-.3-fbm(vec2(p.x-drift*t,p.y)*3.4+7.)):t;
+  vec3 c=mix(a,b,turn);
+  vec2 lit=c.rg;float hide=c.b;
   // Clear sky: deep overhead, pale at the horizon, brighter towards the sun on the right.
   float side=.5+.5*tanh(at.x*1.4);
   vec3 day=mix(vec3(.085,.215,.56),vec3(.035,.115,.40),smoothstep(.1,1.2,h))+vec3(.47,.53,.50)*exp(-h*5.2)+vec3(.09,.085,.07)*side*exp(-h*1.3);
@@ -32,7 +36,8 @@ void main(){
   vec3 night=mix(vec3(.0165,.026,.060),vec3(.0050,.0095,.0270),smoothstep(0.,.9,h))+vec3(.020,.026,.040)*exp(-h*5.)+vec3(.012,.016,.024)*side;
   vec2 far=at-uPan*.5;
   if(uNight>0.)night+=(stars(far,34.,1.,.55,px)+stars(far,13.,2.,.4,px)*1.6+stars(far,80.,3.,.5,px)*.3)*.55*smoothstep(.02,.3,h)*(1.-hide);
-  vec3 sun=mix(vec3(1.30,1.22,1.09),vec3(.135,.165,.225),uNight),blue=mix(vec3(.335,.450,.66),vec3(.0135,.0205,.042),uNight);
+  lit.x*=mix(mix(.66,1.,smoothstep(.10,.95,lit.x)),1.,uNight); // By day the shaded sides stay a little darker.
+  vec3 sun=mix(vec3(1.06,.99,.88),vec3(.135,.165,.225),uNight),blue=mix(vec3(.265,.365,.560),vec3(.0135,.0205,.042),uNight);
   vec3 cloud=lit.x*sun+lit.y*blue;
   // The further a cloud, the more air lies in front of it.
   float air=exp(-1700./max(p.y,.02)/26000.);
