@@ -129,10 +129,6 @@ import land_common as lc
 if __name__=='__main__':
     print('lantern',project(LAN),'chimney',project(CHIM),'windows',[project((cx+w,cy-WY/2,cz+1.28)) for w in(-1.05,1.15)],flush=True)
     k=sys.argv[1]
-    if k=='patch':
-        camera(2560,1440,13.2,3.05,(.51,.70,.47,.72));cam.clip_end=400
-        for p in 'DNWZ':lc.render(p,f'forest_patch_{p}',18)
-        sys.exit()
     if k in('prev','fast'):W,H,spp=map(int,sys.argv[2:5]);ps=sys.argv[5];w,mid=13.2,3.05
     else:W,H=(2560,1440) if k=='wide' else (1200,2192);spp=18;ps='DNWZ';w,mid=(13.2,3.05) if k=='wide' else (6.6,3.9)
     camera(W,H,w,mid);cam.clip_end=400
