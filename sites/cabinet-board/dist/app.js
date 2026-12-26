@@ -22,7 +22,7 @@ import {tidy} from './core/tidy.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {findCommands,calculate} from './core/commands.js';
 import {readQuickDate} from './core/quick-date.js';
-import {addTask,withDue,MAX_TASKS} from './widgets/tasks-data.js';
+import {withDue,localDayKey,MAX_TASKS} from './widgets/tasks-data.js';
 import {dueLabel,repeatLabel} from './widgets/tasks.js';
 import {normalizeUrl,hostOf,MAX_LINKS} from './widgets/links-data.js';
 import {resultsUrl,hasEngineSearch} from './widgets/search-data.js';
@@ -289,6 +289,9 @@ function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
   // The rest of the board, for cards that show what other cards hold (the calendar shows due tasks).
   // Cards closed with a PIN are left out. watchBoard(listener) returns a stop function.
   board:()=>store.state.nodes.filter(entry=>!lockFor(entry.id)),watchBoard:listener=>store.subscribe(listener),
+  // Changes what other cards hold (Map id → data) in one undo step, and says so.
+  updateCards:(changes,message)=>attempt(()=>{store.updateMany(changes);if(!store.error)status(message,undoAct(store.history.at(-1)));}),
+  addTask:text=>{const quick=readQuickDate(text);captureTask(quick.due?quick:{...quick,due:localDayKey()},{show:false});},
   openCard:id=>{if(lockFor(id))unlockCard(id);else openNode(id);}};}
 function sidebar(){
   const navigation=$('#navigation');
@@ -683,7 +686,7 @@ let addSpot=null; // where the field's menu was opened: the next card added goes
 function addType(type,spot=addSpot){addSpot=null;$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:spot??{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
 // The catalog in groups; a widget not named here goes to the last group.
-const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
+const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','day','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','countdown','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','bookmarks','folder']]];
 let catalogHeads=[];
 function buildCatalog(){
   const defs=registry.list(),groupOf=def=>{const i=CATALOG_GROUPS.findIndex(([,types])=>types.includes(def.type));return i<0?CATALOG_GROUPS.length-1:i;};
@@ -758,17 +761,17 @@ const linksCard=()=>store.state.nodes.find(node=>node.type==='links'&&node.paren
 const fieldSpot=()=>list||board.hidden?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};
 const homeOf=()=>route.kind==='widget'?store.get(route.id)?.parentId??null:currentParent;
 /** What was written down is shown for a moment, with a way to take it back. */
-function captured(id,text){
+function captured(id,text,{show=true}={}){
   const mark=store.history.at(-1);
-  if(route.kind==='board'&&store.get(id)?.parentId===currentParent)requestAnimationFrame(()=>showCard(id,{stay:true}));
+  if(show&&route.kind==='board'&&store.get(id)?.parentId===currentParent)requestAnimationFrame(()=>showCard(id,{stay:true}));
   status(text,undoAct(mark));return more=>status(text.replace(/\.?$/,'. ')+more,undoAct(mark));
 }
-function captureTask(quick){
+function captureTask(quick,options){
   let card=tasksCard();const item=withDue({id:crypto.randomUUID(),text:quick.text,done:false},quick.due,quick.time,quick.repeat);
   const allowed=quick.time?askReminderPermission():null;
   const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[item,...card.data.items]}}),card.id):store.addWith('tasks',homeOf(),fieldSpot(),{data:{items:[item]}}));
   if(!id)return;
-  const tell=captured(id,item.due?t('Задача добавлена: {due}',{due:dueLabel(item)}):t('Задача добавлена.'));
+  const tell=captured(id,item.due?t('Задача добавлена: {due}',{due:dueLabel(item)}):t('Задача добавлена.'),options);
   allowed?.then(granted=>{if(!granted)tell(t('Браузер не разрешил уведомления: напоминание не появится.'));});
 }
 function captureNote(text,spot=fieldSpot()){const id=attempt(()=>store.addWith('note',homeOf(),spot,{data:{body:text.slice(0,100000)}}));if(id)captured(id,t('Заметка создана.'));}

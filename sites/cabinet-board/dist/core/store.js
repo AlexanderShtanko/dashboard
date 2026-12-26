@@ -129,6 +129,7 @@ export class BoardStore {
   /** layouts: Map id → layout fields to change. */
   arrange(layouts){this.commit(draft=>{for(const n of draft.nodes){const next=layouts.get(n.id);if(next)n.layout={...n.layout,...next};}});}
   setColors(ids,color){const set=new Set(ids);this.commit(draft=>{for(const n of draft.nodes)if(set.has(n.id)){if(color)n.color=color;else delete n.color;}});}
+  updateMany(changes){this.#together([...changes.keys()],id=>this.update(id,{data:changes.get(id)}));}
   removeMany(ids){this.#together(ids,id=>this.remove(id));}
   duplicateMany(ids){const copies=[];this.#together(ids,id=>copies.push(this.duplicate(id)));return copies.filter(Boolean);}
   moveMany(ids,parentId){
