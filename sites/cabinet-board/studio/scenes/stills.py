@@ -2,7 +2,7 @@
 import os,sys
 from PIL import Image
 key,out,dist=sys.argv[1:4]
-CROP={'newyear':(.5,.45,.62),'snow':(.56,.62,.62),'rain':(.5,.5,.8),'aquarium':(.5,.5,.8),'aurora':(.55,.35,.8),'stars':(.62,.42,.8),'fireflies':(.5,.62,.8),'clouds':(.5,.5,.8)}
+CROP={'newyear':(.5,.45,.62),'snow':(.56,.62,.62),'aurora':(.55,.35,.8),'stars':(.62,.42,.8),'fireflies':(.5,.62,.8),'clouds':(.5,.5,.8)}
 for theme,name in(('light','day'),('dark','night')):
     for shape in('wide','tall'):
         source=f'{out}/still-{key}-{shape}-{theme}.png'

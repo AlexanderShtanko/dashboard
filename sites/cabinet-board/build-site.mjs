@@ -42,7 +42,7 @@ if (!page.includes(ENTRY) || !page.includes('<html ')) throw new Error('index.ht
 await writeFile(join(site, 'index.html'), page.replace(ENTRY, '<script type="module" src="./app.bundle.js"></script>').replace('<html ', `<html data-build="${version}" `));
 
 // The pictures and films of the live backgrounds are heavy: each is downloaded when its background is chosen.
-const HEAVY = /^(?:fireplace|newyear|snow|rain|aquarium|aurora|stars|fireflies|clouds)\//;
+const HEAVY = /^(?:fireplace|newyear|snow|aurora|stars|fireflies|clouds)\//;
 const worker = await readFile(join(site, 'service-worker.js'), 'utf8');
 if (!BUILD.test(worker)) throw new Error('service-worker.js has lost its build:start / build:end markers.');
 await writeFile(join(site, 'service-worker.js'), worker.replace(BUILD, () => JSON.stringify({version, files: files.filter(file => !HEAVY.test(file)).map(file => './' + file)})));

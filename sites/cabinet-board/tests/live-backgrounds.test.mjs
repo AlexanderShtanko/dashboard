@@ -7,14 +7,12 @@ import {t,setLang} from '../dist/core/i18n.js';
 import {frameOf} from '../dist/core/live-gl.js';
 import {createNewYear,PICTURES as ROOM,STAR,CANDLES,BULBS,BULB_COLORS,GARLAND,chainGlow,bulbGlow,garlandGlow,starGlow,candleGlow,sparkles} from '../dist/core/newyear.js';
 import {createSnow,SNOW_LAYERS,LAMP,WINDOWS,CHIMNEY,wind,lampGlow} from '../dist/core/snow.js';
-import {createRain,makeDrops,stepDrops,dropShape,carAway,CARS,LANES,RAIN} from '../dist/core/rain.js';
 import {createClouds,COVER,DRIFT,MOMENTS,PACE,momentsAt,PICTURES as SKY_VIEWS} from '../dist/core/clouds.js';
 import {createStars,createMeteors,turn,SKY,POLE,PICTURES as LAKE} from '../dist/core/stars.js';
 import {createAurora,FILM,PICTURES as FJORD} from '../dist/core/aurora.js';
 import {createFireflies,makeFlies,flyAt,flash,FLIES,NEAR,FAR} from '../dist/core/fireflies.js';
-import {createAquarium,makeShoal,stepShoal,bubbles,KINDS,WATER} from '../dist/core/aquarium.js';
 
-const LIVE={newyear:createNewYear,snow:createSnow,rain:createRain,clouds:createClouds,stars:createStars,aurora:createAurora,fireflies:createFireflies,aquarium:createAquarium};
+const LIVE={newyear:createNewYear,snow:createSnow,clouds:createClouds,stars:createStars,aurora:createAurora,fireflies:createFireflies};
 const NAMES={
   snow:['Снегопад','Snowfall'],rain:['Дождь на стекле','Rain on glass'],aquarium:['Аквариум','Aquarium'],
   aurora:['Северное сияние','Northern lights','Aurore boréale','Polarlicht','Βόρειο σέλας','זוהר צפוני'],stars:['Звёздное небо','Starry sky','Ciel étoilé','Sternenhimmel','Έναστρος ουρανός','שמיים זרועי כוכבים'],
@@ -89,19 +87,6 @@ test('snow: near flakes fall past quicker, the wind turns, the lantern and the c
   for(const [W,H] of SCREENS){const {rect:[x,z,w,h]}=frameOf(pictures,up,W,H);for(const [px,pz] of [LAMP,WINDOWS,CHIMNEY])assert.ok(px>x&&px<x+w&&pz>z&&pz<z+h,`${W}×${H}`);}
 });
 
-test('rain: drops land, slide down, merge and leave a trail; no two drops have one shape; cars pass',()=>{
-  const rand=seeded(5),drops=makeDrops(1280,800,rand);assert.ok(drops.length>=6&&drops.length<=110);
-  let trails=0,wipes=0;const heavy={x:400,y:50,r:26,vy:60,vx:0,moving:true,trail:0,sticky:0};drops.push(heavy);
-  for(let i=0;i<60;i++)stepDrops(drops,1/30,1280,800,rand,{trail(){trails++;},wipe(){wipes++;}});
-  assert.ok(heavy.y>90,'slides');assert.ok(trails>0&&wipes>0);
-  const pair=[{x:100,y:100,r:20,vy:0,vx:0,moving:false,trail:0,sticky:0},{x:110,y:104,r:9,vy:0,vx:0,moving:false,trail:0,sticky:0}];
-  stepDrops(pair,1/30,1280,800,()=>.999);assert.ok(pair.some(drop=>drop.r>20)&&!pair.some(drop=>drop.r===9),'merged');
-  for(let i=0;i<600;i++)stepDrops(drops,1/30,1280,800,rand);
-  assert.ok(drops.length<=112&&drops.every(drop=>drop.r<=RAIN.maxR));
-  assert.ok(dropShape(0,0,1)>.9&&dropShape(1,0,1)===0&&dropShape(.5,.5,1)!==dropShape(.5,.5,2));
-  for(let i=0;i<CARS;i++)for(let time=0;time<60;time+=5){const now=carAway(i,time),next=carAway(i,time+.1);assert.ok(now>=12&&now<=170);if(Math.abs(next-now)<20)assert.equal(Math.sign(next-now),LANES[i%4][1]);}
-});
-
 test('clouds: one moment turns into the next without a jump, and the wind never runs out of picture',()=>{
   assert.deepEqual(momentsAt(0),[0,1,0]);assert.deepEqual(momentsAt(PACE*(MOMENTS-.5)),[MOMENTS-1,0,.5]);assert.deepEqual(momentsAt(PACE*MOMENTS),[0,1,0]);
   // Just before a change the second moment is fully in view, right after it is the first one.
@@ -135,22 +120,4 @@ test('fireflies: they wander, stay above the ground, flash in turn and are dark 
   }
   assert.ok(Math.min(...flies.map(fly=>fly.away))<NEAR+1.5&&Math.max(...flies.map(fly=>fly.away))>FAR*.8);
   for(const time of [2,11,23]){const lit=flies.filter(fly=>flash(fly,time)>.5).length;assert.ok(lit>0&&lit<flies.length*.7);}
-});
-
-test('aquarium: fish stay in their water, swim forward, turn round without a jump, and the small ones keep together',()=>{
-  const rand=seeded(11),half=1.31,shoal=makeShoal(half,rand),lead=shoal.find(fish=>fish.lead),pack=shoal.filter(fish=>fish.follow===lead);
-  assert.deepEqual([...new Set(shoal.map(fish=>fish.kind))].sort(),Object.keys(KINDS).sort());assert.ok(pack.length>=9);
-  assert.ok(makeShoal(.67,rand).length<shoal.length,'fewer on a phone');
-  let turns=0;const faces=shoal.map(fish=>Math.sign(Math.cos(fish.yaw)));
-  for(let i=0;i<30*90;i++){
-    const before=shoal.map(fish=>({x:fish.x,yaw:fish.yaw}));stepShoal(shoal,1/30,i/30,half,rand);
-    shoal.forEach((fish,k)=>{
-      assert.ok(fish.z>=.2&&fish.z<=1.5&&fish.away>=1&&fish.away<=3.4&&Math.abs(fish.x)<half*3.4/1.5*1.3);
-      assert.ok(Math.abs(fish.yaw-before[k].yaw)<.25,'no jump');
-      if(Math.abs(Math.cos(fish.yaw))>.5)assert.ok((fish.x-before[k].x)*Math.cos(fish.yaw)>=0,'never backwards');
-      const face=Math.sign(Math.cos(fish.yaw));if(face!==faces[k]){turns++;faces[k]=face;}});
-  }
-  assert.ok(turns>5);
-  assert.ok(pack.filter(fish=>Math.hypot(fish.x-lead.x,fish.z-lead.z)<.9).length>pack.length*.8,'a shoal');
-  for(const time of [0,3,9])for(const b of bubbles(time))assert.ok(b.z>=.1&&b.z<2.4&&b.size>0&&b.away>WATER.near);
 });
