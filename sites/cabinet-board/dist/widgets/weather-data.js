@@ -37,17 +37,42 @@ export function dayLabel(date, today) {
 
 const isDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const num = value => (Number.isFinite(value) ? value : null);
-/** Open-Meteo forecast answer → {today, current:{temp,feels,code,isDay,wind,humidity}, days:[{date,code,max,min,rain}]}. */
+const clock = value => (typeof value === 'string' && /T\d{2}:\d{2}/.test(value) ? value.slice(11, 16) : null);
+/** The next 24 hours in the place's own time: [{time:'YYYY-MM-DDTHH:MM', temp, rain, code, isDay}], from the current hour. */
+function parseHours(hourly, now) {
+  if (!Array.isArray(hourly?.time)) return [];
+  const from = typeof now === 'string' ? now.slice(0, 13) : '';
+  return hourly.time.map((time, index) => ({time, temp:hourly.temperature_2m?.[index], rain:num(hourly.precipitation_probability?.[index]), code:num(hourly.weather_code?.[index]), isDay:hourly.is_day?.[index] !== 0}))
+    .filter(hour => clock(hour.time) && Number.isFinite(hour.temp) && hour.time.slice(0, 13) >= from).slice(0, 25);
+}
+/** Even steps over the values for the chart: a scale at least 4° high, so a calm day is not drawn as a mountain. */
+export function temperatureScale(hours) {
+  const values = hours.map(hour => hour.temp), low = Math.min(...values), high = Math.max(...values), spare = Math.max(0, 4 - (high - low)) / 2;
+  return {low:low - spare, high:high + spare};
+}
+/** A smooth line through the points that never overshoots them (monotone cubic), as an SVG path. */
+export function smoothPath(points) {
+  if (points.length < 2) return '';
+  const slope = points.slice(1).map((point, i) => (point[1] - points[i][1]) / (point[0] - points[i][0]));
+  const tangent = points.map((_, i) => i === 0 ? slope[0] : i === points.length - 1 ? slope[i - 1] : slope[i - 1] * slope[i] <= 0 ? 0 : 2 * slope[i - 1] * slope[i] / (slope[i - 1] + slope[i]));
+  const f = value => Number(value.toFixed(1));
+  return points.slice(1).reduce((path, [x, y], i) => {
+    const [px, py] = points[i], third = (x - px) / 3;
+    return path + `C${f(px + third)},${f(py + tangent[i] * third)} ${f(x - third)},${f(y - tangent[i + 1] * third)} ${f(x)},${f(y)}`;
+  }, `M${f(points[0][0])},${f(points[0][1])}`);
+}
+/** Open-Meteo forecast answer → {today, current:{temp,feels,code,isDay,wind,humidity}, days:[{date,code,max,min,rain,sunrise,sunset}], hours}. */
 export function parseForecast(json) {
   const current = json?.current, daily = json?.daily;
   if (!current || !Number.isFinite(current.temperature_2m) || !Number.isFinite(current.weather_code) || !Array.isArray(daily?.time)) {
     throw new Error(t('Не удалось прочитать прогноз.'));
   }
   const days = daily.time.map((date, index) => ({date, code:daily.weather_code?.[index], max:daily.temperature_2m_max?.[index],
-    min:daily.temperature_2m_min?.[index], rain:num(daily.precipitation_probability_max?.[index])}))
+    min:daily.temperature_2m_min?.[index], rain:num(daily.precipitation_probability_max?.[index]),
+    sunrise:clock(daily.sunrise?.[index]), sunset:clock(daily.sunset?.[index])}))
     .filter(day => isDate(day.date) && Number.isFinite(day.code) && Number.isFinite(day.max) && Number.isFinite(day.min)).slice(0, 7);
   const today = typeof current.time === 'string' && isDate(current.time.slice(0, 10)) ? current.time.slice(0, 10) : days[0]?.date ?? null;
-  return {today, days,
+  return {today, days, hours:parseHours(json?.hourly, current.time),
     current:{temp:current.temperature_2m, feels:num(current.apparent_temperature), code:current.weather_code, isDay:current.is_day !== 0,
       wind:num(current.wind_speed_10m), humidity:num(current.relative_humidity_2m)}};
 }

@@ -1048,4 +1048,10 @@ export const DE = {
   'Save as a task': 'Als Aufgabe speichern',
   'Save the open page to the board': 'Offene Seite auf dem Board speichern',
   'The board has been updated.': 'Das Board wurde aktualisiert.',
+  // ── Weather by the hour (0.66.0) ──
+  'Sunrise and sunset': 'Auf- und Untergang',
+  'Next 24 hours': 'Nächste 24 Stunden',
+  'Temperature by the hour: {list}': 'Temperatur nach Stunden: {list}',
+  'Now': 'Jetzt',
+  'precipitation {n}%': 'Niederschlag {n} %',
 };

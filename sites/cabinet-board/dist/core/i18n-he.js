@@ -1049,4 +1049,10 @@ export const HE = {
   'Save as a task': 'שמירה כמשימה',
   'Save the open page to the board': 'שמירת הדף הפתוח בלוח',
   'The board has been updated.': 'הלוח עודכן.',
+  // ── Weather by the hour (0.66.0) ──
+  'Sunrise and sunset': 'זריחה ושקיעה',
+  'Next 24 hours': '24 השעות הקרובות',
+  'Temperature by the hour: {list}': 'טמפרטורה לפי שעות: {list}',
+  'Now': 'עכשיו',
+  'precipitation {n}%': 'משקעים {n}%',
 };

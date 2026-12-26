@@ -45,7 +45,8 @@ export function fetchForecast(place, {force = false} = {}) {
     const url = new URL(forecastUrl);
     url.search = new URLSearchParams({latitude:place.lat.toFixed(2), longitude:place.lon.toFixed(2), timezone:'auto', forecast_days:'7',
       wind_speed_unit:'ms', current:'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m',
-      daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'});
+      daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+      hourly:'temperature_2m,precipitation_probability,weather_code,is_day', forecast_hours:'25'});
     pending.set(key, fetch(url, {...request, signal:AbortSignal.timeout(8000)})
       .then(response => { if (!response.ok) throw new Error(t('Сервис погоды сейчас недоступен.')); return response.json(); })
       .then(json => { const forecast = parseForecast(json); saveForecast(place, forecast); return forecast; })

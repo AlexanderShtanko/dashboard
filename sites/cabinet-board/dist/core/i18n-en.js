@@ -1055,4 +1055,10 @@ export const EN = {
   'Сохранить как задачу': 'Save as a task',
   'Сохранить открытую страницу на доску': 'Save the open page to the board',
   'Доска обновлена.': 'The board has been updated.',
+  // ── Weather by the hour (0.66.0) ──
+  'Восход и закат': 'Sunrise and sunset',
+  'Ближайшие сутки': 'Next 24 hours',
+  'Температура по часам: {list}': 'Temperature by the hour: {list}',
+  'Сейчас': 'Now',
+  'осадки {n}%': 'precipitation {n}%',
 };

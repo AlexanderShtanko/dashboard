@@ -2831,3 +2831,43 @@ kbd{display:inline-block;margin:1px 0;padding:2px 8px;border-radius:7px;backgrou
 .task-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0;}
 .task-link{text-decoration:none;max-width:100%;}
 .task-link:hover{color:var(--primary);}
+
+/* ───────── Weather by the hour (0.66.0) ───────── */
+.weather-facts{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));}
+.weather-facts dd{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.hours{position:relative;min-width:0;border-radius:12px;outline-offset:6px;}
+.hours-plot{position:relative;min-height:60px;touch-action:pan-y;}
+.hours-plot svg{display:block;overflow:visible;}
+.hours-line{fill:none;stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.hours-area{fill:var(--primary);opacity:.1;}
+.hours-now,.hours-cursor circle{fill:var(--primary);stroke:var(--surface-0);stroke-width:2;}
+.hours-rain{fill:var(--primary);opacity:.45;}
+.hours-base{stroke:var(--outline-variant);stroke-width:1;}
+.hours-cursor line{stroke:var(--outline);stroke-width:1;}
+.hours text{fill:var(--on-surface-variant);font:400 11px var(--font);text-anchor:middle;font-variant-numeric:tabular-nums;}
+.hours .is-first{text-anchor:start;}
+.hours .hours-value{fill:var(--on-surface);font-weight:500;font-size:12px;}
+.hours-look{position:absolute;top:0;transform:translateX(-50%);color:var(--on-surface-variant);line-height:0;}
+.hours-look svg{width:20px;height:20px;}
+.hours-look:first-of-type{transform:translateX(-30%);}
+.hours-read{position:absolute;top:-34px;z-index:1;display:flex;align-items:baseline;gap:8px;padding:6px 12px;border-radius:10px;background:var(--inverse-surface);color:var(--inverse-on-surface);font-size:12px;white-space:nowrap;pointer-events:none;box-shadow:var(--elev-2);}
+.hours-read strong{font-weight:500;font-size:14px;}
+/* On a card the hours appear only where there is room for them. */
+.widget-content:has(>.weather-card){container:weather / size;}
+.weather-card .hours{display:none;margin-top:6px;}
+@container weather (min-height:280px) and (min-width:220px){.weather-card .hours{display:block;}}
+.list-view .widget-content:has(>.weather-card){container:none;}
+.list-view .weather-card .hours{display:block;}
+
+/* ───────── Glass goes all the way through (0.66.0) ─────────
+   Surfaces inside a glass card (scrum columns, the search field, habit dots, tiles) are a lighter or darker layer of the
+   same glass, not opaque patches. --solid-2 keeps the opaque tone for what floats over the card. */
+html{--solid-2:var(--surface-2);}
+html[data-cards=glass] .board .widget:is(.widget,[data-color]){--surface-2:#1f2a3d0f;--surface-3:#1f2a3d17;--surface-4:#1f2a3d26;--tile:#ffffff8c;}
+html[data-cards=glass][data-theme=dark] .board .widget:is(.widget,[data-color]){--surface-2:#ffffff14;--surface-3:#ffffff1f;--surface-4:#ffffff2e;--tile:#ffffff1a;}
+html[data-cards=glass][data-theme] .board .kanban{--kanban-col:#1f2a3d0f;--kanban-task:#ffffffb3;}
+html[data-cards=glass][data-theme=dark] .board .kanban{--kanban-col:#ffffff0f;--kanban-task:#ffffff1f;}
+html[data-cards=glass] .board .widget .link-more{--tile:var(--solid-2);}
+html[data-cards=glass][data-theme=dark] .board .gsearch-suggest{background:var(--solid-2);}
+html[data-theme=dark] .widget[data-type=folder][data-color=""] .widget-drag .symbol{color:#e6c88f;background:#e6c88f24;}
+html[data-theme=dark] .selection-bar .danger{color:#b3261e;}

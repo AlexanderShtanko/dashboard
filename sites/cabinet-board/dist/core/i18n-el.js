@@ -1048,4 +1048,10 @@ export const EL = {
   'Save as a task': 'Αποθήκευση ως εργασία',
   'Save the open page to the board': 'Αποθήκευση της ανοιχτής σελίδας στον πίνακα',
   'The board has been updated.': 'Ο πίνακας ενημερώθηκε.',
+  // ── Weather by the hour (0.66.0) ──
+  'Sunrise and sunset': 'Ανατολή και δύση',
+  'Next 24 hours': 'Επόμενες 24 ώρες',
+  'Temperature by the hour: {list}': 'Θερμοκρασία ανά ώρα: {list}',
+  'Now': 'Τώρα',
+  'precipitation {n}%': 'βροχόπτωση {n}%',
 };
