@@ -159,8 +159,8 @@ export function feedsScreen(ctx, {before = null} = {}) {
     });
     const form = el('form', {class:'weather-search rss-add', onSubmit:event => { event.preventDefault();add(input.value); }},
       icon('rss'), input, el('button', {type:'submit', class:'button primary'}, t('Добавить')));
-    root.append(...[before].flat().filter(Boolean), form, formStatus, feedsBox, itemsBox,
-      inExtension() ? null : el('p', {class:'muted weather-credit'}, t('Сайты, которые не дают читать ленту с другой страницы, открываются через публичный посредник.')));
+    root.append(...[before, form, formStatus, feedsBox, itemsBox,
+      inExtension() ? null : el('p', {class:'muted weather-credit'}, t('Сайты, которые не дают читать ленту с другой страницы, открываются через публичный посредник.'))].flat().filter(Boolean));
     paintFeeds();
     data.load();
     return {element:root, dispose:data.dispose};

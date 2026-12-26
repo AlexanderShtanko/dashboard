@@ -15,7 +15,7 @@ function ago(at){
   const hours=Math.round(minutes/60);
   return hours<24?timeFormat().format(-hours,'hour'):timeFormat().format(-Math.round(hours/24),'day');
 }
-function favicon(item){
+export function favicon(item){
   const letter=el('span',{class:'link-letter','aria-hidden':'true'},avatarLetter(item));
   letter.style.setProperty('--avatar',avatarColor(item));
   const circle=el('span',{class:'site-icon'},letter);

@@ -14,9 +14,10 @@ const dist=path.join(path.dirname(new URL(import.meta.url).pathname),'..','dist'
 // Every translation key: Cyrillic '…'/"…" literals in the app's JS, and Cyrillic text / title / aria-label / placeholder in index.html.
 const SKIP=new Set(['е','ё','Холь','Холь ха-моэд ','Рош Ходеш ','Шаббат ','Русский','Х. ха-моэд ']);
 const DICTS={fr:FR,de:DE,el:EL,he:HE};
+// quick-date.js holds the words dates are typed with in every language, not texts of the interface.
 function collectKeys(dist){
   const keys=new Set();
-  const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):e.name.endsWith('.js')&&!/^i18n-\w+\.js$/.test(e.name)?[path.join(dir,e.name)]:[]);
+  const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):e.name.endsWith('.js')&&!/^(?:i18n-\w+|quick-date)\.js$/.test(e.name)?[path.join(dir,e.name)]:[]);
   for(const f of walk(dist)){
     const src=fs.readFileSync(f,'utf8');let i=0,mode=null;
     while(i<src.length){

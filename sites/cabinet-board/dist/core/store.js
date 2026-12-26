@@ -88,6 +88,8 @@ export class BoardStore {
     this.state=valid;this.#json=json;this.#jsonOf=valid;this.persist();this.emit();
   }
   add(type,parentId=null,position){const def=this.registry.get(type);if(!def)throw new Error(t('Неизвестный тип виджета'));if(parentId!==null&&this.get(parentId)?.type!=='folder')throw new Error(t('Папка не найдена'));const id=crypto.randomUUID(),count=this.children(parentId).length;this.commit(draft=>draft.nodes.push({id,type,version:def.version,title:t(def.title),parentId,data:def.createData(),layout:{x:position?.x??190+(count%3)*340,y:position?.y??170+Math.floor(count/3)*310,w:def.size.w,h:def.size.h,rotation:0}}));return id;}
+  /** A new card that already holds something: a note with its text, a list with its first task. */
+  addWith(type,parentId,position,{title,data}){let id;this.#together([0],()=>{id=this.add(type,parentId,position);this.update(id,{...(title?{title}:{}),data});});return id;}
   update(id,patch){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;if(patch.title!==undefined)n.title=String(patch.title).trim().slice(0,160)||t('Без названия');if(patch.data)n.data=clone(patch.data);if(patch.layout)n.layout={...n.layout,...patch.layout};});}
   setProtection(id,enabled){
     const node=this.get(id);
@@ -123,6 +125,29 @@ export class BoardStore {
   move(id,parentId,position){if(!this.canMove(id,parentId))throw new Error(t('Нельзя переместить папку внутрь самой себя.'));if(this.get(id).parentId===parentId)return;const count=this.children(parentId).length;this.commit(draft=>{const i=draft.nodes.findIndex(n=>n.id===id),n=draft.nodes[i];n.parentId=parentId;n.layout.x=position?.x??190+(count%3)*340;n.layout.y=position?.y??170+Math.floor(count/3)*310;draft.nodes.push(...draft.nodes.splice(i,1));});}
   remove(id){this.commit(draft=>{const n=draft.nodes.find(n=>n.id===id);if(!n)return;draft.nodes.filter(child=>child.parentId===id).forEach((child,i)=>{child.parentId=n.parentId;if(n.pinProtected)child.pinProtected=true;child.layout.x=n.layout.x+35*(i+1);child.layout.y=n.layout.y+35*(i+1);});draft.nodes=draft.nodes.filter(n=>n.id!==id);});}
   duplicate(id){const original=this.get(id);if(!original)return;const descendants=this.state.nodes.filter(node=>this.ancestors(node.id).some(n=>n.id===id));const map=new Map(descendants.map(node=>[node.id,crypto.randomUUID()]));this.commit(draft=>{for(const node of descendants){const n=clone(node);n.id=map.get(node.id);n.parentId=node.id===id?node.parentId:map.get(node.parentId);if(node.id===id){n.title=(n.title+t(' — копия')).slice(0,160);n.layout.x+=35;n.layout.y+=35;}draft.nodes.push(n);}});return map.get(id);}
+  // Several cards at once (0.61.0): one change, so one undo takes it back.
+  /** layouts: Map id → layout fields to change. */
+  arrange(layouts){this.commit(draft=>{for(const n of draft.nodes){const next=layouts.get(n.id);if(next)n.layout={...n.layout,...next};}});}
+  setColors(ids,color){const set=new Set(ids);this.commit(draft=>{for(const n of draft.nodes)if(set.has(n.id)){if(color)n.color=color;else delete n.color;}});}
+  updateMany(changes){this.#together([...changes.keys()],id=>this.update(id,{data:changes.get(id)}));}
+  removeMany(ids){this.#together(ids,id=>this.remove(id));}
+  duplicateMany(ids){const copies=[];this.#together(ids,id=>copies.push(this.duplicate(id)));return copies.filter(Boolean);}
+  moveMany(ids,parentId){
+    const set=ids.filter(id=>this.get(id)&&this.get(id).parentId!==parentId);
+    if(set.some(id=>!this.canMove(id,parentId)))throw new Error(t('Нельзя переместить папку внутрь самой себя.'));
+    this.#together(set,id=>this.move(id,parentId));
+  }
+  // Runs single operations as one change: nothing is saved or drawn in between, and the history gets one step.
+  #together(ids,run){
+    const before=this.state,{history,future,listeners}=this;
+    this.history=[...history];this.listeners=new Set();this.persist=()=>{};
+    try{for(const id of ids)run(id);}
+    catch(error){this.state=before;this.history=history;this.future=future;this.#forgetJson();throw error;}
+    finally{this.listeners=listeners;delete this.persist;}
+    if(this.state===before){this.history=history;return;}
+    this.history=[...history,before].slice(-40);
+    this.persist();this.emit();
+  }
   front(id){this.commit(draft=>{const i=draft.nodes.findIndex(n=>n.id===id);if(i>=0)draft.nodes.push(...draft.nodes.splice(i,1));});}
   /** Moves a card one step among its siblings: the order in the list view and the stacking on the canvas. */
   shift(id,step){this.commit(draft=>{const node=draft.nodes.find(n=>n.id===id);if(!node)return;const siblings=draft.nodes.filter(n=>n.parentId===node.parentId),other=siblings[siblings.indexOf(node)+Math.sign(step)];if(!other)return;const a=draft.nodes.indexOf(node),b=draft.nodes.indexOf(other);draft.nodes[a]=other;draft.nodes[b]=node;});}

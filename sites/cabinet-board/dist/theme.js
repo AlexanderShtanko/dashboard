@@ -26,4 +26,13 @@
   // Card material: the board decides (app.js); this copy only paints the first frame.
   try { document.documentElement.dataset.cards = localStorage.getItem('cabinet-board:cards') === 'solid' ? 'solid' : 'glass'; }
   catch { document.documentElement.dataset.cards = 'glass'; }
+  // Fonts are asked for before the stylesheet is read: when they arrive with the cards, the page is laid out once, not twice.
+  let lang = '';
+  try { lang = localStorage.getItem('cabinet-board:lang') || (navigator.language || '').slice(0, 2); } catch {}
+  for (const name of ['latin-400', 'latin-500', ...(lang === 'ru' ? ['cyrillic-400', 'cyrillic-500'] : [])]) {
+    const link = document.createElement?.('link');
+    if (!link) break;
+    Object.assign(link, {rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: '', href: `./fonts/google-sans-${name}-normal.woff2`});
+    document.head.append(link);
+  }
 })();

@@ -1,9 +1,11 @@
-import {el} from '../core/dom.js';
+import {el,safeUrl} from '../core/dom.js';
+import {hostOf} from './links-data.js';
 import {icon} from '../core/icons.js';
 import {addRow,moreButton,contextMenu,sortable,coarsePointer,openDialog,field} from '../core/ui.js';
-import {MAX_TASKS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen,validDue,withDue,dueState,localDayKey} from './tasks-data.js';
+import {MAX_TASKS,REPEATS,MAX_TASK_LENGTH,openTasks,doneTasks,addTask,patchTask,removeTask,restoreTask,reorderOpen,moveOpen,validDue,withDue,dueState,localDayKey,completeTask} from './tasks-data.js';
 import {t,tk,formatter} from '../core/i18n.js';
 import {askReminderPermission} from '../core/reminders.js';
+import {readQuickDate} from '../core/quick-date.js';
 
 const dayFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short'}));
 const yearFormat=formatter(locale=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'}));
@@ -14,6 +16,11 @@ export function dueLabel(item,now=new Date()){
   const today=localDayKey(now),yesterday=localDayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
   const day=item.due===today?t('Сегодня'):state==='tomorrow'?t('Завтра'):item.due===yesterday?t('Вчера'):y===now.getFullYear()?dayFormat().format(date):yearFormat().format(date);
   return item.time?day+', '+item.time:day;
+}
+
+/** «Каждую неделю», the way a repeating task comes round. */
+export function repeatLabel(repeat){
+  return {day:t('Каждый день'),'mon-fri':t('По будням, пн–пт'),'sun-thu':t('По будням, вс–чт'),week:t('Каждую неделю'),month:t('Каждый месяц'),year:t('Каждый год')}[repeat]??'';
 }
 
 // A checklist in the spirit of Google Tasks: add right on the card, click a task to edit,
@@ -28,9 +35,15 @@ function checklist(ctx,{screen=false}={}){
     render();
     if(message)ctx.feedback?.(message,undo?{label:t('Отменить'),run:undo}:undefined);
   }
+  const remind=(before='',undo)=>askReminderPermission().then(granted=>{if(!granted)ctx.feedback?.(before+t('Браузер не разрешил уведомления: напоминание не появится.'),undo?{label:t('Отменить'),run:undo}:undefined);});
   const add=addRow({label:t('Добавить задачу'),placeholder:t('Новая задача'),maxlength:MAX_TASK_LENGTH,className:'tasks-add',onAdd:text=>{
     if(items().length>=MAX_TASKS){ctx.feedback?.(t('В списке может быть до {n} задач.',{n:MAX_TASKS}));return;}
-    save(addTask(items(),text,crypto.randomUUID()));
+    const id=crypto.randomUUID(),quick=readQuickDate(text);
+    if(quick.due){ // «Позвонить завтра в 18:00»: the date moves from the words to the task, and can be put back
+      const message=t('Срок задачи: {due}',{due:dueLabel(quick)}),undo=()=>save(items().map(item=>item.id===id?{...withDue(item,'',''),text:text.trim().slice(0,MAX_TASK_LENGTH)}:item));
+      save(addTask(items(),quick.text,id).map(item=>item.id===id?withDue(item,quick.due,quick.time,quick.repeat):item),{message,undo});
+      if(quick.time)remind(message.replace(/\.?$/,'. '),undo);
+    }else save(addTask(items(),text,id));
     if(!coarsePointer())add.show();
   }});
 
@@ -39,8 +52,11 @@ function checklist(ctx,{screen=false}={}){
     save(result.items,{message:t('Задача удалена.'),undo:()=>save(restoreTask(items(),result.removed,result.index))});
   }
   function toggle(item,done){
-    save(patchTask(items(),item.id,{done}));
-    root.querySelector(`[data-id="${CSS.escape(item.id)}"] input`)?.focus({preventScroll:true});
+    const {items:list,next}=completeTask(items(),item.id,done),{due,day}=item;
+    save(list,next?{message:t('Выполнено. Следующий раз: {due}',{due:dueLabel({due:next,time:item.time})}),undo:()=>save(patchTask(items(),item.id,{due,day}))}:{});
+    const row=root.querySelector(`[data-id="${CSS.escape(item.id)}"]`);
+    if(next)row?.classList.add('just-done');
+    row?.querySelector('input')?.focus({preventScroll:true});
   }
   function menu(item,openIndex){
     const count=openTasks(items()).length;
@@ -58,20 +74,21 @@ function checklist(ctx,{screen=false}={}){
   function dueDialog(item){
     const date=el('input',{type:'date',value:item.due||'',required:true});
     const time=el('input',{type:'time',value:item.time||''});
+    const repeat=el('select',{},el('option',{value:''},t('Не повторять')),REPEATS.map(key=>el('option',{value:key,selected:key===item.repeat},repeatLabel(key))));
     const quick=(label,offset)=>el('button',{type:'button',class:'chip-button',onClick:()=>{const d=new Date();d.setDate(d.getDate()+offset);date.value=localDayKey(d);}},label);
     openDialog({title:t('Срок и напоминание'),
       body:[el('p',{class:'due-dialog-task'},item.text),
         el('div',{class:'due-quick'},quick(t('Сегодня'),0),quick(t('Завтра'),1),quick(t('Через неделю'),7)),
-        field(t('Дата'),date),field(t('Время напоминания'),time,t('Без времени — только срок, без напоминания.'))],
+        field(t('Дата'),date),field(t('Время напоминания'),time,t('Без времени — только срок, без напоминания.')),field(t('Повтор'),repeat)],
       submitLabel:t('Сохранить'),
       remove:item.due?{label:t('Убрать срок'),run:()=>save(patchDue(item,'',''))}:null,
       onSubmit:()=>{
         if(!date.value)return t('Выберите дату.');
-        if(time.value)askReminderPermission().then(granted=>{if(!granted)ctx.feedback?.(t('Браузер не разрешил уведомления: напоминание не появится.'));});
-        save(patchDue(item,date.value,time.value));
+        if(time.value)remind();
+        save(patchDue(item,date.value,time.value,repeat.value));
       }});
   }
-  const patchDue=(item,due,time)=>items().map(entry=>entry.id===item.id?withDue(entry,due,time):entry);
+  const patchDue=(item,due,time,repeat)=>items().map(entry=>entry.id===item.id?withDue(entry,due,time,repeat):entry);
 
   function row(item,openIndex){
     const check=el('input',{type:'checkbox',class:'task-check',checked:item.done,'aria-label':t(item.done?'Снять отметку: {text}':'Выполнено: {text}',{text:item.text}),
@@ -101,11 +118,13 @@ function checklist(ctx,{screen=false}={}){
     const more=moreButton(t('Действия с задачей: {text}',{text:item.text}),()=>menu(item,openIndex));
     contextMenu(li,more,()=>menu(item,openIndex));
     const state=dueState(item);
+    const source=item.url&&safeUrl(item.url)?el('a',{class:'task-due task-link',href:safeUrl(item.url),rel:'noopener noreferrer',title:item.url,draggable:'false','data-no-card-drag':true},icon('links'),hostOf(item.url)):null;
     if(state){
-      const chip=el('button',{type:'button',class:'task-due is-'+state,'data-no-card-drag':true,title:t('Срок и напоминание'),onClick:()=>dueDialog(item)},
-        item.time?icon('bell'):null,dueLabel(item));
-      li.append(el('span',{class:'task-main'},text,chip),more);
-    }else li.append(text,more);
+      const chip=el('button',{type:'button',class:'task-due is-'+state,'data-no-card-drag':true,title:item.repeat&&!item.done?repeatLabel(item.repeat):t('Срок и напоминание'),onClick:()=>dueDialog(item)},
+        item.time?icon('bell'):null,dueLabel(item),item.repeat&&!item.done?icon('repeat'):null);
+      li.append(el('span',{class:'task-main'},text,el('span',{class:'task-chips'},chip,source)),more);
+    }else if(source)li.append(el('span',{class:'task-main'},text,el('span',{class:'task-chips'},source)),more);
+    else li.append(text,more);
     return li;
   }
 

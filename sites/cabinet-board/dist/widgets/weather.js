@@ -2,11 +2,14 @@ import {el} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import {isWeather, describe, temperature, dayLabel, placeKey} from './weather-data.js';
 import {cachedForecast, fetchForecast, searchPlaces, FRESH_FOR} from './weather-api.js';
+import {hourChart} from './weather-chart.js';
 import {t,tk} from '../core/i18n.js';
 
 // Weather for one chosen city: now and the days ahead. The city is saved with the board,
 // the forecast is fetched from Open-Meteo and kept only in this device's cache.
 
+// replaceChildren would write a missing part out as the word "null".
+const fill = (node, ...parts) => node.replaceChildren(...parts.filter(Boolean));
 const failure = problem => problem?.code === 'EXTENSION_RELOAD_REQUIRED' ? problem.message
   : problem?.name === 'TimeoutError' || problem instanceof TypeError ? t('Нет связи с сервисом погоды.') : problem?.message || t('Не удалось загрузить погоду.');
 
@@ -64,14 +67,15 @@ export const weather = {
     }
     const data = loader(ctx, ({place, forecast, error}) => {
       if (!forecast) {
-        element.replaceChildren(el('strong', {class:'weather-place'}, place.name),
+        fill(element, el('strong', {class:'weather-place'}, place.name),
           el('p', {class:'muted weather-note', role:'status'}, error || t('Загружаем погоду…')),
           error ? el('button', {type:'button', class:'text-button', onClick:() => data.load(true)}, t('Повторить')) : null);
         return;
       }
       const feels = forecast.current.feels === null ? '' : t('Ощущается как {t}', {t: temperature(forecast.current.feels)});
-      element.replaceChildren(nowBlock(place, forecast),
+      fill(element, nowBlock(place, forecast),
         el('p', {class:'muted weather-note', role:'status'}, error ? t('Не обновилось: {error}', {error}) : feels),
+        hourChart(forecast.hours, {compact:true}),
         el('ul', {class:'weather-days'}, forecast.days.slice(1, 5).map(day => dayItem(day, forecast.today))));
     });
     data.load();
@@ -85,17 +89,19 @@ export const weather = {
     let searching = null;
     const data = loader(ctx, ({place, forecast, loading, error}) => {
       if (!forecast) {
-        body.replaceChildren(el('h2', {class:'weather-place'}, place.name), el('p', {class:'muted', role:'status'}, error || t('Загружаем погоду…')),
+        fill(body, el('h2', {class:'weather-place'}, place.name), el('p', {class:'muted', role:'status'}, error || t('Загружаем погоду…')),
           error ? el('button', {type:'button', class:'button', onClick:() => data.load(true)}, t('Повторить')) : null);
         return;
       }
       const now = forecast.current;
       const facts = [now.feels === null ? null : [t('Ощущается'), temperature(now.feels)],
         now.wind === null ? null : [t('Ветер'), t('{n} м/с', {n: Math.round(now.wind)})],
-        now.humidity === null ? null : [t('Влажность'), Math.round(now.humidity) + '%']].filter(Boolean);
-      body.replaceChildren(nowBlock(place, forecast),
+        now.humidity === null ? null : [t('Влажность'), Math.round(now.humidity) + '%'],
+        forecast.days[0]?.sunrise && forecast.days[0].sunset ? [t('Восход и закат'), forecast.days[0].sunrise + ' – ' + forecast.days[0].sunset] : null].filter(Boolean);
+      fill(body, nowBlock(place, forecast),
         place.region ? el('p', {class:'muted weather-region'}, place.region) : null,
         el('dl', {class:'weather-facts'}, facts.map(([name, value]) => el('div', {}, el('dt', {class:'muted'}, name), el('dd', {}, value)))),
+        forecast.hours?.length > 3 ? el('h2', {}, t('Ближайшие сутки')) : null, hourChart(forecast.hours),
         el('h2', {}, t('На неделю')),
         el('ul', {class:'weather-days weather-days-list'}, forecast.days.map(day => dayItem(day, forecast.today))),
         el('p', {class:'muted weather-note', role:'status'}, error ? t('Не обновилось: {error}', {error}) : loading ? t('Обновляем…') : ''),

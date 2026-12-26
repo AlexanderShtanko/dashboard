@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Personal board",
   "description": "Личная доска на новой вкладке: поиск в интернете, заметки, задачи, скрам-доска, ссылки, погода, курсы валют, RSS-ленты и бегущая строка новостей, часы, накопления и папки. Синхронизация через Chrome и Google Диск.",
-  "version": "0.59.0",
+  "version": "0.66.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqn50CdPJY6ij/OKE48q1hfh9tLboq4e4fhIbPR0Zu7oCXPWV//LVfLjCDR0wMMdcSVbMWM3lF8h6AZpiL2E6HdAStneH7Xmx28dctjEiTR9wVZE+1b1H9s+PeqUU9LJ9AHGSaKwnSX0aDoQK7pZp+AG8cjWAWFnC3jP13Zesz5f0m+OSKOiVdZj6N5egENCGrmQNuCW7nJOmIZuGQNjLHAD4AAv57Pr689rRCDrS8Q6CJCqd6yi+Xny5RJWpIZtg/r9d9GUikQEr+OSW00ucC7b6AZRoXgmSjMuq2bjgTHtqB2Zq46cVJFqI6SWR7XE4u6ov3s3DR4iLSeRxAi3HAwIDAQAB",
   "permissions": [
     "storage",
@@ -10,7 +10,9 @@
     "identity",
     "alarms",
     "favicon",
-    "search"
+    "search",
+    "contextMenus",
+    "activeTab"
   ],
   "host_permissions": [
     "https://suggestqueries.google.com/*"
@@ -18,6 +20,22 @@
   "background": {
     "service_worker": "board/background.js",
     "type": "module"
+  },
+  "action": {
+    "default_popup": "board/save.html",
+    "default_title": "Personal board",
+    "default_icon": {
+      "16": "board/icons/icon-16.png",
+      "32": "board/icons/icon-32.png",
+      "48": "board/icons/icon-48.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      }
+    }
   },
   "chrome_url_overrides": {
     "newtab": "board/index.html"
@@ -35,6 +53,7 @@
     "topSites",
     "sessions",
     "tabs",
+    "bookmarks",
     "notifications"
   ],
   "optional_host_permissions": [

@@ -1,8 +1,8 @@
 import {registry} from './widgets/index.js';
 import {BoardStore,KEY,isSpace} from './core/store.js';
-import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
+import {CARD_COLORS,BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
-import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
+import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,nearView,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
 import {TEMPLATES,buildTemplate} from './core/templates.js';
 import {createWidgetMenu} from './core/widget-menu.js';
@@ -14,11 +14,20 @@ import {BACKUP_KEY,DAY,HOUR,backup,parseBackups} from './core/backups.js';
 import {pageReminders} from './core/reminders.js';
 import {PHOTO_KEY,isPhoto,preparePhoto} from './core/photo.js';
 import {SYNC_STATUS_KEY} from './core/sync.js';
-import {openDialog,field,coarsePointer} from './core/ui.js';
+import {openDialog,openMenu,closeMenu,field,coarsePointer} from './core/ui.js';
 import {CAMERA_KEY,createCameraMemory} from './core/camera.js';
 import {setupCloud,CLOUD_KEYS} from './core/cloud.js';
 import {DRIVE_STATUS_KEY,DRIVE_SETTINGS_KEY} from './core/drive.js';
+import {tidy} from './core/tidy.js';
 import {searchCards,filterCatalog,matchRanges} from './core/search.js';
+import {findCommands,calculate} from './core/commands.js';
+import {readQuickDate} from './core/quick-date.js';
+import {withDue,localDayKey,MAX_TASKS} from './widgets/tasks-data.js';
+import {dueLabel,repeatLabel} from './widgets/tasks.js';
+import {normalizeUrl,hostOf,MAX_LINKS} from './widgets/links-data.js';
+import {resultsUrl,hasEngineSearch} from './widgets/search-data.js';
+import {askReminderPermission} from './core/reminders.js';
+import {inExtension} from './core/chrome-sites.js';
 import {createSnow} from './core/snow.js';
 import {createRain} from './core/rain.js';
 import {createAquarium} from './core/aquarium.js';
@@ -134,13 +143,14 @@ function beginEditing(id,{showInspector=true}={}){
   frame?.querySelector('[data-drag]')?.focus({preventScroll:true});
 }
 function finishEditing(){hold.cancel();editingId=null;inspectorVisible=false;selected=null;inspect();highlight();}
-for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
+for(const [id,name] of Object.entries({'quick-search':'search',fit:'fit',tidy:'tidy','add-widget':'plus'}))$('#'+id).querySelector('span').replaceChildren(icon(name));
 for(const [id,name] of Object.entries({'board-menu':'menu',duplicate:'duplicate',front:'front',delete:'trash','pan-mode':'move','zoom-out':'minus','zoom-in':'plus'}))$('#'+id).replaceChildren(icon(name));
 for(const [id,name] of Object.entries({undo:'undo','pin-settings':'lock','pin-lock-all':'lock','drive-connect':'cloud','drive-signin':'cloud','drive-disconnect':'cloud',export:'download',import:'upload',backups:'history',templates:'template'}))$('#'+id+' .menu-item-icon').replaceChildren(icon(name));
 all('[data-close].icon-button').forEach(button=>button.replaceChildren(icon('close')));
 const widgetMenu=createWidgetMenu((action,id,value)=>{
   if(!store.get(id)||lockFor(id))return;
   if(action==='color'){attempt(()=>store.setColor(id,cardColor(value)));return;}
+  if(action==='pick'){startPicking([id]);return;}
   if(action==='lock'){lockCards(id);return;}
   if(action==='header'){const node=store.get(id);attempt(()=>store.setHeader(id,!headerShown(node),!registry.get(node.type)?.bare));return;}
   if(action==='protect'){
@@ -280,6 +290,9 @@ function ctx(node){return {node,registry,latest:()=>store.get(node.id)||node,
   // The rest of the board, for cards that show what other cards hold (the calendar shows due tasks).
   // Cards closed with a PIN are left out. watchBoard(listener) returns a stop function.
   board:()=>store.state.nodes.filter(entry=>!lockFor(entry.id)),watchBoard:listener=>store.subscribe(listener),
+  // Changes what other cards hold (Map id → data) in one undo step, and says so.
+  updateCards:(changes,message)=>attempt(()=>{store.updateMany(changes);if(!store.error)status(message,undoAct(store.history.at(-1)));}),
+  addTask:text=>{const quick=readQuickDate(text);captureTask(quick.due?quick:{...quick,due:localDayKey()},{show:false});},
   openCard:id=>{if(lockFor(id))unlockCard(id);else openNode(id);}};}
 function sidebar(){
   const navigation=$('#navigation');
@@ -364,7 +377,7 @@ function heading(){
 // the same as the browser's Back.
 function backTarget(){const locked=lockFor(route.id);return (locked||store.get(route.id))?.parentId??null;}
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.minSizeOf(node);$('#item-width').min=min.w;$('#item-height').min=min.h;}
-function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
+function paintCamera(){if(cards.size)sightSoon();world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
 /**
  * Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held).
@@ -390,7 +403,7 @@ function paintGuides(guides){
   next.forEach((node,i)=>{if(layer.children[i]!==node)layer.insertBefore(node,layer.children[i]??null);});
 }
 /** While a card is carried it is only shifted (translate): the page is not laid out again on every pointer move. */
-function paintDrag(){if(drag.kind==='move')drag.frame.style.translate=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;else paintLayout(drag.frame,drag.preview);}
+function paintDrag(){if(drag.kind==='move'){const by=`${drag.preview.x-drag.original.x}px ${drag.preview.y-drag.original.y}px`;for(const frame of drag.frames)frame.style.translate=by;}else paintLayout(drag.frame,drag.preview);}
 function paintLayout(frame,layout){frame.style.left=layout.x-layout.w/2+'px';frame.style.top=layout.y-layout.h/2+'px';frame.style.width=layout.w+'px';frame.style.height=layout.h+'px';frame.style.transform=`rotate(${layout.rotation}deg)`;}
 function cardMenu(button,id,at=null){
   const node=store.get(id);if(!node||lockFor(id))return;
@@ -399,6 +412,9 @@ function cardMenu(button,id,at=null){
   widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node),at,header:list?null:headerShown(node)});
 }
 let renderedParent;
+// The board's size, read when it changes and not while cards are being drawn: reading it then would lay the page out twice.
+let boardSize={w:innerWidth,h:innerHeight};
+function measureBoard(){if(!board.hidden)boardSize={w:board.clientWidth,h:board.clientHeight};}
 /** Everything a card's face depends on. Its place, size and turn are not part of it: those are only repainted. */
 const CARD_CONTROLS='a[href],button,input,textarea,select,label,summary,details,dialog,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=link],[role=menuitem],[role=switch],[role=tab],[role=slider],[tabindex]:not([tabindex="-1"]),.transform-handle';
 /** Whether the card shows its title bar: the card's own choice, else the widget's default (bare widgets start without). */
@@ -407,9 +423,9 @@ function cardSignature(node,locked){
   const inside=node.type==='folder'?store.children(node.id).map(child=>[child.id,child.type,child.title,child.color,!!lockFor(child.id)]):0;
   return JSON.stringify([locked,node.type,node.version,node.title,node.color,node.header,node.data,inside]);
 }
-function buildCard(node,index,locked){
+function buildCard(node,index,locked,later=false){
   cardCleanup=[];
-  let frame;
+  let frame,fill=null;
   if(locked){
     // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
     // no screen reader, no page search. A lock on top opens it with the PIN.
@@ -452,22 +468,57 @@ function buildCard(node,index,locked){
     // A card without its title bar (menu → «Скрыть заголовок»; the ticker starts so). While it is being edited
     // (a long press on touch) the ⋯ and ✓ buttons float in its corner. The header stays for keyboard and screen readers.
     if(!headerShown(node))frame.classList.add('bare');
-    const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
+    const content=el('div',{class:'widget-content'});
+    const draw=()=>{try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}};
+    // A card beyond the edge of the screen gets its body a moment later (see drawLater); its frame is in place at once.
+    if(later)fill=draw;else draw();
+    frame.append(content);
     const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));
   }
   const dispose=cardCleanup;cardCleanup=[];
-  return {frame,dispose};
+  return {frame,dispose,fill};
 }
+// Cards out of sight (0.60.0). Opening a big board draws the cards on the screen first; the ones beyond its edges get
+// their bodies in the browser's idle time, or at once when the board is moved towards them. Cards that stay
+// out of sight are marked .far, and the browser skips their layout and painting (content-visibility in style.css).
+const FAR=400; // screen pixels around the board that count as "in sight"
+let idleDraw=0,sightFrame=0;
+const whenIdle=globalThis.requestIdleCallback?run=>requestIdleCallback(run,{timeout:1500}):run=>setTimeout(()=>run({timeRemaining:()=>0}),40);
+const inSight=(layout,margin=FAR)=>list||nearView(layout,camera,{w:boardSize.w,h:boardSize.h,margin});
+function fillCard(card){
+  const fill=card.fill;if(!fill)return;
+  card.fill=null;cardCleanup=[];fill();card.dispose.push(...cardCleanup);cardCleanup=[];
+}
+function drawLater(){
+  if(idleDraw||![...cards.values()].some(card=>card.fill))return;
+  idleDraw=whenIdle(deadline=>{
+    idleDraw=0;
+    if(drag||pinch){setTimeout(drawLater,300);return;} // Not while something is being moved.
+    for(const card of cards.values())if(card.fill){fillCard(card);if(deadline.timeRemaining()<3)break;}
+    drawLater();
+  });
+}
+/** Marks the cards that are out of sight and draws the bodies of those that have come into it. */
+function sight(){
+  cancelAnimationFrame(sightFrame);sightFrame=0;
+  for(const [id,card] of cards){
+    const node=store.get(id);if(!node)continue;
+    const near=inSight(node.layout);
+    if(near)fillCard(card);
+    if(card.far===near||card.far===undefined){card.far=!near;card.frame.classList.toggle('far',!near);}
+  }
+}
+const sightSoon=()=>{if(!sightFrame)sightFrame=requestAnimationFrame(sight);};
 function renderBoard(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();const scrolled=list?board.scrollTop:0;const children=store.children(currentParent);
   if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
-  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
+  board.classList.toggle('list-view',list);$('#canvas-controls').hidden=list;$('#fit').hidden=list||!children.length;$('#tidy').hidden=list||children.length<2;$('#view-canvas').setAttribute('aria-pressed',String(!list));$('#view-list').setAttribute('aria-pressed',String(list));$('#undo').disabled=!store.history.length;$('#count').textContent=cardCount(children.length);$('#board-empty').hidden=!!children.length;
   const next=new Map();let previous=null;
   for(const [index,node] of children.entries()){
     const locked=!!lockFor(node.id),sig=cardSignature(node,locked);
     let card=cards.get(node.id);
     if(!card||card.sig!==sig){
-      const fresh=buildCard(node,index,locked);fresh.sig=sig;
+      const fresh=buildCard(node,index,locked,!inSight(node.layout));fresh.sig=sig;
       if(card){card.frame.replaceWith(fresh.frame);disposeCard(card);}
       card=fresh;
     }
@@ -478,8 +529,8 @@ function renderBoard(){
     previous=card.frame;next.set(node.id,card);
   }
   for(const [id,card] of cards)if(!next.has(id))disposeCard(card);
-  cards=next;
-  seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintCamera();saved();
+  cards=next;sight();drawLater();
+  seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintPicked();paintCamera();saved();
   // Redrawing the list must not throw the reader back to the top.
   if(list&&scrolled&&renderedParent===currentParent)board.scrollTop=scrolled;
   renderedParent=currentParent;
@@ -503,12 +554,13 @@ function renderScreen(){
 }
 function navigate(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();inspectorVisible=false;editingId=null;seenCards.clear();
+  const opening=!hasNavigated;
   if(hasNavigated)rememberCamera();hasNavigated=true;
-  disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
+  stopPicking();closeMenu();disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
   const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState({nest:(Array.isArray(history.state?.nest)?history.state.nest.slice(0,-1):[]).concat(ROOT)},'',ROOT);route={kind:'board',id:null};}
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id||isSpace(node);$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
-  if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
+  if(detail)renderScreen();else{currentParent=route.id;if(opening)seenCards=new Set(store.children(currentParent).map(node=>node.id));restoreCamera();}saved(); // A new tab shows its cards at once; moving between boards keeps the entry motion.
   if(revealAfterNavigate){const id=revealAfterNavigate;revealAfterNavigate=null;if(!detail)requestAnimationFrame(()=>requestAnimationFrame(()=>showCard(id)));}
 }
 // The board background is part of the saved board: it follows undo, import and sync.
@@ -545,7 +597,7 @@ function showBgTab(tab){$('#bg-picker').dataset.tab=tab;all('#bg-tabs button').f
 all('#bg-tabs button').forEach(button=>button.onclick=()=>showBgTab(button.dataset.tab));
 // Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
 $('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
-function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
+function paintLang(){try{localStorage.setItem('cabinet-board:lang',getLang());}catch{}all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
 // Keyboard shortcuts are named only in the tooltips of their buttons.
 const mod=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘':'Ctrl+';
 function paintShortcuts(){for(const [id,label,keys,aria] of [['add-widget','Добавить','N','N'],['fit','Показать всё','F','F'],['quick-search','Найти',mod+'K','Control+K /'],['undo','Отменить последнее изменение',mod+'Z','Control+Z']]){const button=$('#'+id);if(!button)continue;button.title=`${t(label)} (${keys})`;button.setAttribute('aria-keyshortcuts',aria);}}
@@ -614,6 +666,7 @@ function refresh(){
 store.subscribe(refresh);
 const nesting=createNesting({win:window,pathOf:hash=>nestPath(hash,id=>store.ancestors(id)),render:navigate});
 function restoreCamera(){
+  measureBoard();
   const saved=list?null:cameras.get(currentParent,board.clientWidth,board.clientHeight);
   // A board or folder seen for the first time opens at 100% around its cards; zoomed out only when they do not fit.
   camera=saved||{x:0,y:0,z:1};renderBoard();if(!saved)requestAnimationFrame(()=>fit(1));
@@ -630,10 +683,11 @@ function fit(max=ZOOM_MAX){
 function zoom(factor,x,y){zoomTo(camera.z*factor,x,y);}
 function zoomTo(target,x=board.clientWidth/2,y=board.clientHeight/2){const z=clamp(target,ZOOM_MIN,ZOOM_MAX),wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={z,x:x-wx*z,y:y-wy*z};paintCamera();rememberCamera();}
 function point(event){const r=board.getBoundingClientRect();return {x:(event.clientX-r.left-camera.x)/camera.z,y:(event.clientY-r.top-camera.y)/camera.z};}
-function addType(type){$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
+let addSpot=null; // where the field's menu was opened: the next card added goes there
+function addType(type,spot=addSpot){addSpot=null;$('#board-options').close();const onScreen=route.kind==='widget',parent=onScreen?(store.get(route.id)?.parentId??null):currentParent;const pos=list||onScreen?undefined:spot??{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};const id=attempt(()=>store.add(type,parent,pos));if(!id)return;selected=id;$('#catalog').close();if(onScreen)go(parent);else renderBoard();if(list)requestAnimationFrame(()=>frameOf(id)?.scrollIntoView({block:'center',behavior:'smooth'}));}
 let catalogItems;
 // The catalog in groups; a widget not named here goes to the last group.
-const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','folder']]];
+const CATALOG_GROUPS=[[tk('Дела и заметки'),['tasks','day','note','kanban','daily','focus']],[tk('Время и даты'),['today','calendar','countdown','clock','analog','hebrew']],[tk('Информация'),['search','weather','currency','rss','ticker','savings']],[tk('Сайты и папки'),['links','sites','bookmarks','folder']]];
 let catalogHeads=[];
 function buildCatalog(){
   const defs=registry.list(),groupOf=def=>{const i=CATALOG_GROUPS.findIndex(([,types])=>types.includes(def.type));return i<0?CATALOG_GROUPS.length-1:i;};
@@ -669,16 +723,85 @@ function marked(text,query){
   if(at<text.length)out.push(text.slice(at));
   return out;
 }
-function searchOption(result,index,query){
-  const {node,path,text}=result,def=registry.get(node.type);
-  const where=[t('Моя доска'),...path].join(' › ');
+// Besides cards the line knows commands (0.62.0): add a widget, change the look, go somewhere; and it writes things
+// down: the typed text becomes a task (with its date, if one is named), a note, a shortcut or a web search.
+const cardOption=query=>({node,path,text})=>({icon:node.type==='folder'?'folder':registry.get(node.type)?.icon,title:marked(node.title,query),
+  text:text?marked(text,query):null,path:[t('Моя доска'),...path].join(' › '),run:()=>revealCard(node.id)});
+const closing=run=>()=>{$('#search-dialog').close();$('#search-input').value='';run();};
+function commands(){
+  const onBoard=route.kind==='board'&&!board.hidden,many=onBoard&&!list&&store.children(currentParent).length>1,mode=store.state.theme||'auto';
+  const look=(keywords,icon,title,run)=>({icon,title,keywords,run:closing(()=>attempt(run))});
+  return [
+    many?look(t('выровнять сетка упорядочить'),'tidy',t('Навести порядок'),()=>tidyBoard()):null,
+    ...registry.list().map(def=>look(t('виджет карточка')+' '+t(def.description),def.icon,t('Добавить: {name}',{name:t(def.catalogTitle||def.title)}),()=>addType(def.type))),
+    look('','board',t('Моя доска'),()=>go()),
+    look('','plus',t('Новая доска'),newSpace),
+    mode==='dark'?null:look(t('ночь оформление'),'moon',t('Тёмная тема'),()=>store.setTheme('dark')),
+    mode==='light'?null:look(t('день оформление'),'sun',t('Светлая тема'),()=>store.setTheme('light')),
+    mode==='auto'?null:look(t('оформление'),'sliders',t('Тема как в системе'),()=>store.setTheme('')),
+    store.state.cards==='solid'?look(t('оформление'),'template',t('Стеклянные карточки'),()=>store.setCards('glass')):look(t('оформление'),'template',t('Непрозрачные карточки'),()=>store.setCards('solid')),
+    ...[...BOARD_LIVE,...BOARD_BACKGROUNDS,...BOARD_ORNAMENTS,...BOARD_DOODLES].map(([key,label])=>look(BOARD_LIVE.some(([k])=>k===key)?t('живой обои'):t('обои'),'image',t('Фон: {name}',{name:t(label)}),()=>store.setBackground(key))),
+    onBoard&&!list?look('','fit',t('Показать всё'),()=>fit()):null,
+    onBoard?look('','select',t('Выбрать все карточки'),pickAll):null,
+    onBoard?look(t('вид'),list?'board':'tasks',list?t('Показать доской'):t('Показать списком'),()=>$(list?'#view-canvas':'#view-list').click()):null,
+    $('#fullscreen').hidden?null:look('','expand',t('На весь экран'),()=>$('#fullscreen').click()),
+    unlocked.size?look('PIN','lock',t('Заблокировать карточки'),()=>lockCards()):null,
+    look(t('копия экспорт файл'),'download',t('Сохранить копию в файл'),()=>$('#export').click()),
+    look(t('копия восстановить'),'history',t('Резервные копии'),()=>$('#backups').click()),
+    look('','template',t('Шаблоны досок'),()=>$('#templates').click()),
+    look(t('настройки'),'menu',t('Меню'),openBoardMenu),
+    look(t('клавиатура помощь'),'keyboard',t('Горячие клавиши'),showKeys),
+  ].filter(Boolean);
+}
+/** Where a new task goes: the tasks card of this board, else any open one, else a card made for it. */
+function tasksCard(){
+  const open=store.state.nodes.filter(node=>node.type==='tasks'&&!lockFor(node.id)&&node.data.items.length<MAX_TASKS);
+  return open.find(node=>node.parentId===currentParent)??open[0]??null;
+}
+const linksCard=()=>store.state.nodes.find(node=>node.type==='links'&&node.parentId===currentParent&&!lockFor(node.id)&&node.data.items.length<MAX_LINKS)??null;
+const fieldSpot=()=>list||board.hidden?undefined:{x:(board.clientWidth/2-camera.x)/camera.z,y:(board.clientHeight/2-camera.y)/camera.z};
+const homeOf=()=>route.kind==='widget'?store.get(route.id)?.parentId??null:currentParent;
+/** What was written down is shown for a moment, with a way to take it back. */
+function captured(id,text,{show=true}={}){
+  const mark=store.history.at(-1);
+  if(show&&route.kind==='board'&&store.get(id)?.parentId===currentParent)requestAnimationFrame(()=>showCard(id,{stay:true}));
+  status(text,undoAct(mark));return more=>status(text.replace(/\.?$/,'. ')+more,undoAct(mark));
+}
+function captureTask(quick,options){
+  let card=tasksCard();const item=withDue({id:crypto.randomUUID(),text:quick.text,done:false},quick.due,quick.time,quick.repeat);
+  const allowed=quick.time?askReminderPermission():null;
+  const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[item,...card.data.items]}}),card.id):store.addWith('tasks',homeOf(),fieldSpot(),{data:{items:[item]}}));
+  if(!id)return;
+  const tell=captured(id,item.due?t('Задача добавлена: {due}',{due:dueLabel(item)}):t('Задача добавлена.'),options);
+  allowed?.then(granted=>{if(!granted)tell(t('Браузер не разрешил уведомления: напоминание не появится.'));});
+}
+function captureNote(text,spot=fieldSpot()){const id=attempt(()=>store.addWith('note',homeOf(),spot,{data:{body:text.slice(0,100000)}}));if(id)captured(id,t('Заметка создана.'));}
+function captureLink(url,title='',spot=fieldSpot()){
+  const card=linksCard(),item={title:(title||hostOf(url)||url).slice(0,200),url};
+  if(card?.data.items.some(entry=>entry.url===url)){showCard(card.id,{stay:true});status(t('Эта ссылка уже есть на доске.'));return;}
+  const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[...card.data.items,item]}}),card.id):store.addWith('links',homeOf(),spot,{data:{items:[item]}}));
+  if(id)captured(id,t('Ссылка сохранена: {title}.',{title:item.title}));
+}
+function captureOptions(text){
+  const quick=readQuickDate(text),card=tasksCard(),url=normalizeUrl(text),sum=calculate(text),options=[];
+  if(sum!==null){const shown=new Intl.NumberFormat(document.documentElement.lang||undefined,{maximumFractionDigits:10}).format(sum);
+    options.push({first:true,icon:'calculator',title:['= '+shown],path:t('Enter — скопировать'),run:closing(()=>navigator.clipboard?.writeText(String(sum)).then(()=>status(t('Скопировано: {text}',{text:shown})),()=>{}))});}
+  if(url)options.push({icon:'open',title:[t('Открыть {site}',{site:hostOf(url)})],path:url,run:closing(()=>location.assign(url))},{icon:'links',title:[t('Сохранить ссылку')],path:url,run:closing(()=>captureLink(url))});
+  else options.push(
+    {icon:'tasks',title:[t('Добавить задачу')],text:[quick.text],path:[quick.due?dueLabel({due:quick.due,time:quick.time||undefined}):'',repeatLabel(quick.repeat),card?card.title:t('Новая карточка')].filter(Boolean).join(' · '),run:closing(()=>captureTask(quick))},
+    {icon:'note',title:[t('Создать заметку')],text:[text],run:closing(()=>captureNote(text))});
+  options.push({icon:'search',title:[hasEngineSearch()?t('Искать в интернете'):t('Искать в Google')],text:[text],run:closing(()=>{
+    if(hasEngineSearch())chrome.search.query({text,disposition:'CURRENT_TAB'});else location.assign(resultsUrl(text));})});
+  return options;
+}
+function searchOption(option,index){
   return el('div',{class:'search-result',role:'option',id:'search-option-'+index,'aria-selected':String(index===searchActive),
-    onPointerdown:event=>event.preventDefault(),onClick:()=>revealCard(node.id)},
-    symbol(node.type==='folder'?'folder':def?.icon),
+    onPointerdown:event=>event.preventDefault(),onClick:option.run},
+    symbol(option.icon),
     el('span',{class:'search-result-text'},
-      el('strong',{class:'search-result-title'},...marked(node.title,query)),
-      text?el('span',{class:'search-result-snippet'},...marked(text,query)):null,
-      el('span',{class:'search-result-path'},where)));
+      el('strong',{class:'search-result-title'},...option.title),
+      option.text?el('span',{class:'search-result-snippet'},...option.text):null,
+      option.path?el('span',{class:'search-result-path'},option.path):null));
 }
 function paintSearchActive(){
   const input=$('#search-input');
@@ -686,48 +809,71 @@ function paintSearchActive(){
   const active=$('#search-option-'+searchActive);
   if(active){input.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});}else input.removeAttribute('aria-activedescendant');
 }
+const SEARCH_CARDS=6;let searchAll=false;
 function runSearch(){
-  const input=$('#search-input'),query=input.value,note=$('#search-note');
-  searchFound=query.trim()?searchCards(store.state.nodes,query,{skip:node=>!!lockFor(node.id),limit:60}):[];
-  searchActive=0;
-  $('#search-results').replaceChildren(...searchFound.map((result,index)=>searchOption(result,index,query)));
+  const input=$('#search-input'),query=input.value.trim(),groups=[];
+  if(query){
+    const found=searchCards(store.state.nodes,query,{skip:node=>!!lockFor(node.id),limit:60}),shown=searchAll?found:found.slice(0,SEARCH_CARDS),rows=shown.map(cardOption(query));
+    if(found.length>shown.length)rows.push({icon:'chevron-down',title:[t('Показать ещё {n}',{n:found.length-shown.length})],run:()=>{searchAll=true;const at=searchActive;runSearch();searchActive=at;paintSearchActive();}});
+    const known=findCommands(commands(),query).map(command=>({...command,title:marked(command.title,query)})),write=captureOptions(query);
+    groups.push(['',write.filter(option=>option.first)],[t('Карточки'),rows],[t('Команды'),known],[t('Быстрая запись'),write.filter(option=>!option.first)]);
+  }else{
+    const all=commands(),pick=[t('Навести порядок'),t('Добавить: {name}',{name:t('Заметка')}),t('Добавить: {name}',{name:t('Задачи')}),t('Тёмная тема'),t('Светлая тема'),t('Меню'),t('Горячие клавиши')];
+    groups.push([t('Команды'),pick.map(title=>all.find(command=>command.title===title)).filter(Boolean).slice(0,6).map(command=>({...command,title:[command.title]}))]);
+  }
+  searchFound=[];searchActive=0;
+  $('#search-results').replaceChildren(...groups.filter(([,options])=>options.length).flatMap(([title,options])=>[
+    title?el('div',{class:'search-group',role:'presentation'},title):null,
+    ...options.map(option=>{searchFound.push(option);return searchOption(option,searchFound.length-1);})]).filter(Boolean));
   input.setAttribute('aria-expanded',String(searchFound.length>0));
-  note.textContent=query.trim()&&!searchFound.length?t('Ничего не нашлось.'):'';
-  note.hidden=!note.textContent;
+  $('#search-note').textContent='';$('#search-note').hidden=true;
   paintSearchActive();
+}
+/** The keys and mouse gestures of the board, in one small window. */
+function showKeys(){
+  const rows=[[mod+'K, /',t('Найти, выполнить команду, записать мысль')],['N',t('Добавить карточку')],['F',t('Показать всё')],[mod+'Z, '+mod+'Shift+Z',t('Отменить и вернуть')],[mod+'V',t('Вставить на доску текст или ссылку')],
+    ['Shift+'+t('клик'),t('Выбрать несколько карточек')],['Shift+'+t('мышь'),t('Обвести карточки рамкой')],[mod+'A',t('Выбрать все карточки')],['Delete',t('Удалить выбранные')],
+    [t('Пробел')+'+'+t('мышь'),t('Двигать поле')],[mod+t('колесо'),t('Менять масштаб')],['Ctrl',t('Прилипание к соседним карточкам при перемещении')],['Alt+1…9',t('Перейти на другую доску')],['Esc',t('Закрыть, снять выделение, назад')]];
+  if(inExtension())rows.push(['Alt+Shift+S',t('Сохранить открытую страницу на доску')]);
+  openDialog({title:t('Горячие клавиши'),submitLabel:null,className:'keys-dialog',body:[el('dl',{class:'keys-list'},rows.map(([keys,label])=>el('div',{},el('dt',{},...keys.split(', ').flatMap((combo,i)=>[i?' ':null,el('kbd',{},combo)])),el('dd',{},label))))]});
 }
 function openSearch(){
   if(document.querySelector('dialog[open]:not(#search-dialog)'))return;
   const dialog=$('#search-dialog'),input=$('#search-input');
   if(!dialog.open)dialog.showModal();
-  runSearch();input.focus();input.select();
+  searchAll=false;runSearch();input.focus();input.select();
 }
 $('#quick-search').onclick=()=>{$('#board-options').close();openSearch();};
-$('#search-input').oninput=runSearch;
+$('#search-input').oninput=()=>{searchAll=false;runSearch();};
 $('#search-input').onkeydown=event=>{
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){if(!searchFound.length)return;event.preventDefault();searchActive=(searchActive+(event.key==='ArrowDown'?1:-1)+searchFound.length)%searchFound.length;paintSearchActive();}
-  else if(event.key==='Enter'){event.preventDefault();const result=searchFound[searchActive];if(result)revealCard(result.node.id);}
+  else if(event.key==='Enter'){event.preventDefault();searchFound[searchActive]?.run();}
 };
 /** Brings the board that holds the card on screen, centres the card on it and lights it up for a moment. */
 function revealCard(id){
   const node=store.get(id);if(!node||lockFor(id))return;
-  $('#search-dialog').close();
+  $('#search-dialog').close();$('#search-input').value='';
   const parent=node.parentId??null;
   if(route.kind==='board'&&currentParent===parent&&!board.hidden){showCard(id);return;}
   revealAfterNavigate=id;go(parent);
+}
+function seenWhole(frame){
+  const a=board.getBoundingClientRect(),b=frame.getBoundingClientRect(),inset=viewInsets();
+  return camera.z>=.5&&b.left>=a.left&&b.right<=a.right&&b.top>=a.top+inset.top&&b.bottom<=a.bottom-inset.bottom;
 }
 function viewInsets(){
   const area=board.getBoundingClientRect(),h=board.clientHeight,dock=$('.workspace-dock').getBoundingClientRect(),low=dock.top>area.top+h/2;
   const top=['#breadcrumbs','#board-tabs'].map(id=>$(id)).find(item=>!item.hidden),crumbs=top?top.getBoundingClientRect().bottom-area.top:0;
   return {top:Math.min(Math.max(low?0:dock.bottom-area.top,crumbs,0),h/3),bottom:low?Math.min(Math.max(area.bottom-dock.top,0),h/3):0};
 }
-function showCard(id){
+/** With `stay`, the camera keeps still when the card can already be seen whole. */
+function showCard(id,{stay=false}={}){
   const node=store.get(id);if(!node)return;
   selected=id;inspect();highlight();
   const frame=frameOf(id);if(!frame)return;
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(list)frame.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});
-  else{
+  else if(!(stay&&seenWhole(frame))){
     // Show the card whole: at 100–125 %, or smaller when it does not fit.
     const w=board.clientWidth,h=board.clientHeight,phone=w<700;
     const target=fitCamera(boundsOf([node]),{w,h,...viewInsets(),pad:phone?16:48,max:Math.max(Math.min(camera.z,1.25),1)});
@@ -738,6 +884,67 @@ function showCard(id){
   const flash=el('span',{class:'search-flash','aria-hidden':'true'});
   flash.addEventListener('animationend',()=>flash.remove());frame.append(flash);
 }
+// ───────── Several cards at once (0.61.0) ─────────
+// Shift+click, Shift+drag over the field, Ctrl+A or «Выбрать несколько» in a card's menu pick cards; the bar at the bottom
+// acts on all of them, and dragging one carries the group. Cards closed with a PIN cannot be picked.
+let picked=new Set(),picking=false; // picking: chosen from the menu, so a plain tap picks too
+const pickable=id=>!!store.get(id)&&store.get(id).parentId===currentParent&&!lockFor(id);
+function togglePicked(id){if(!pickable(id))return;if(!picked.delete(id))picked.add(id);if(!picked.size)picking=false;paintPicked();}
+function startPicking(ids){finishEditing();picking=true;picked=new Set(ids.filter(pickable));paintPicked();}
+function stopPicking(){if(!picked.size&&!picking)return;picking=false;picked=new Set();paintPicked();}
+function pickAll(){finishEditing();picked=new Set(store.children(currentParent).map(node=>node.id).filter(pickable));picking=coarsePointer();paintPicked();}
+const shifted=(ids,dx,dy)=>new Map(ids.map(id=>{const l=store.get(id).layout;return [id,{x:clamp(l.x+dx,-100000,100000),y:clamp(l.y+dy,-100000,100000)}];}));
+function movePicked(ids,dest){
+  const target=dest?store.get(dest)?.title:t('Моя доска');
+  if(!attempt(()=>{store.moveMany(ids,dest);return true;}))return;
+  const mark=store.history.at(-1);stopPicking();
+  status(t('Перемещено: {cards} → {title}',{cards:cardCount(ids.length),title:target}),undoAct(mark));
+}
+/** «Отменить» in the snackbar, while the change it names is still the last one. */
+const undoAct=mark=>({label:t('Отменить'),run:()=>{if(store.history.at(-1)!==mark){status(t('После этого были другие изменения. Отмена по шагам — в меню.'));return;}store.undo();}});
+function paintPicked(){
+  for(const id of picked)if(!pickable(id))picked.delete(id);
+  for(const [id,card] of cards)card.frame.classList.toggle('picked',picked.has(id));
+  const bar=$('#selection-bar'),on=(picked.size>0||picking)&&!board.hidden;
+  document.body.classList.toggle('picking',on);board.classList.toggle('picking',picking);
+  if(!on){bar.hidden=true;bar.replaceChildren();return;}
+  const n=picked.size,ids=[...picked];
+  const tool=(glyph,label,run,{danger=false,least=1}={})=>{const button=el('button',{type:'button',class:'icon-button'+(danger?' danger':''),'aria-label':label,title:label,disabled:n<least},icon(glyph));button.onclick=()=>run(button);return button;};
+  const focused=bar.contains(document.activeElement)?[...bar.children].indexOf(document.activeElement):-1;
+  bar.replaceChildren(
+    tool('close',t('Снять выделение'),stopPicking,{least:0}),
+    el('span',{class:'selection-count',role:'status'},n?cardCount(n):t('Выберите карточки')),
+    tool('palette',t('Цвет карточек'),button=>openMenu(button,{title:t('Цвет карточек'),items:[],colors:{label:t('Цвет карточек'),current:null,pick:color=>attempt(()=>store.setColors(ids,color))}})),
+    ...(list?[]:[tool('tidy',t('Навести порядок'),()=>tidyBoard(ids),{least:2})]),
+    tool('folder',t('Переместить в папку…'),()=>chooseFolder(ids)),
+    tool('duplicate',t('Дублировать'),()=>{const copies=attempt(()=>store.duplicateMany(ids));if(copies){picked=new Set(copies);paintPicked();}}),
+    tool('trash',t('Удалить'),()=>{
+      if(!attempt(()=>{store.removeMany(ids);return true;}))return;
+      const mark=store.history.at(-1);stopPicking();status(t('Удалено: {cards}.',{cards:cardCount(n)}),undoAct(mark));
+    },{danger:true}));
+  bar.hidden=false;if(focused>=0)bar.children[focused]?.focus({preventScroll:true});
+}
+function marquee(event){
+  const p=point(event),from=drag.from,left=Math.min(p.x,from.x),right=Math.max(p.x,from.x),top=Math.min(p.y,from.y),bottom=Math.max(p.y,from.y);
+  if(!drag.box){drag.box=el('div',{class:'marquee','aria-hidden':'true'});world.append(drag.box);}
+  Object.assign(drag.box.style,{left:left+'px',top:top+'px',width:right-left+'px',height:bottom-top+'px'});
+  picked=new Set([...drag.base,...store.children(currentParent).filter(node=>{const b=boundsOf([node]);return b.left<right&&b.right>left&&b.top<bottom&&b.bottom>top;}).map(node=>node.id).filter(pickable)]);
+  for(const [id,card] of cards)card.frame.classList.toggle('picked',picked.has(id));
+}
+/** «Навести порядок»: even columns, equal gaps (core/tidy.js). The cards glide to their new places. */
+function tidyBoard(ids=null){
+  if(list||board.hidden)return;
+  const nodes=store.children(currentParent).filter(node=>!ids||ids.includes(node.id));if(nodes.length<2)return;
+  finishEditing();
+  const layouts=tidy(nodes.map(node=>({id:node.id,layout:node.layout,min:registry.minSizeOf(node)})),{aspect:ids?1.4:boardSize.w/Math.max(1,boardSize.h)});
+  const before=store.state;
+  glide(world);attempt(()=>store.arrange(layouts));
+  if(store.state===before){status(t('Здесь уже порядок.'));return;}
+  if(!ids){world.classList.add('camera-glide');clearTimeout(showCard.timer);showCard.timer=setTimeout(()=>world.classList.remove('camera-glide'),450);fit(1);}
+  const mark=store.history.at(-1);
+  status(t('Карточки выровнены.'),{label:t('Отменить'),run:()=>{glide(world);undoAct(mark).run();}});
+}
+function glide(node){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;node.classList.add('tidying');clearTimeout(glide.timer);glide.timer=setTimeout(()=>node.classList.remove('tidying'),520);}
 // The dock rests as a small pill: a mouse opens it by hovering (CSS), a finger or pen by a first tap that only opens it.
 {const dock=$('.workspace-dock');let swallow=false;
   const open=()=>dock.classList.add('open'),shut=()=>dock.classList.remove('open');
@@ -747,7 +954,9 @@ function showCard(id){
   document.addEventListener('pointerdown',event=>{if(!dock.contains(event.target)&&!event.target.closest?.('.dock-hotspot'))shut();},true);
   document.addEventListener('keydown',event=>{if(event.key==='Escape')shut();});
 }
-$('#board-menu').onclick=()=>{showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();};
+$('#catalog').addEventListener('close',()=>{addSpot=null;});
+$('#board-menu').onclick=openBoardMenu;
+function openBoardMenu(){showBgTab(bgKind(boardBackground(store.state.background)));$('#board-options').showModal();}
 $('#pin-settings').onclick=()=>requirePin(t('Изменить PIN'),()=>status(t('PIN сохранён.')),true);
 $('#pin-lock-all').onclick=$('#detail-lock').onclick=()=>lockCards();
 $('#detail-lock').replaceChildren(icon('lock'));
@@ -756,7 +965,7 @@ $('#fullscreen').hidden=!document.documentElement.requestFullscreen||coarsePoint
 $('#fullscreen').onclick=async()=>{$('#board-options').close();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status(t('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.'));}catch{status(t('Браузер не разрешил полноэкранный режим. Открой доску в отдельном браузере или используй F11.'));}updateFullscreen();};
 document.addEventListener('fullscreenchange',updateFullscreen);updateFullscreen();
 let lastBoardSize;
-new ResizeObserver(()=>{if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
+new ResizeObserver(()=>{measureBoard();sightSoon();if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
 all('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 all('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}}));
 $('#view-canvas').onclick=()=>{list=false;$('#board-options').close();restoreCamera();};$('#view-list').onclick=()=>{list=true;$('#board-options').close();renderBoard();};
@@ -765,7 +974,7 @@ $('#zoom-in').onclick=()=>zoom(1.2);
 {const field=$('#zoom-value'),show=()=>{field.value=Math.round(camera.z*100)+'%';},apply=()=>{const z=parseZoom(field.value);if(z===null){show();status(t('Масштаб — число от {min} до {max} %.',{min:ZOOM_MIN*100,max:ZOOM_MAX*100}));return;}zoomTo(z);show();};
 field.onfocus=()=>{field.value=String(Math.round(camera.z*100));field.select();};
 field.onchange=apply;field.onblur=show;
-field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
+field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();apply();field.select();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();show();field.blur();}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();zoomTo((Math.round(camera.z*100)+(event.key==='ArrowUp'?10:-10))/100);field.value=String(Math.round(camera.z*100));field.select();}};}$('#zoom-out').onclick=()=>zoom(1/1.2);$('#fit').onclick=()=>{fit();$('#board-options').close();};$('#tidy').onclick=()=>{$('#board-options').close();tidyBoard();};$('#pan-mode').hidden=coarsePointer();$('#pan-mode').onclick=()=>{hand=!hand;$('#pan-mode').setAttribute('aria-pressed',String(hand));$('#board-options').close();paintCamera();};
 $('#undo').onclick=()=>{attempt(()=>store.undo());if(selected&&!store.get(selected)){selected=null;inspect();}$('#board-options').close();status(t('Последнее изменение отменено.'));};
 $('#close-inspector').onclick=finishEditing;
 $('#item-title').onchange=e=>attempt(()=>store.update(selected,{title:e.target.value}));
@@ -784,7 +993,20 @@ $('#delete').onclick=()=>{
     store.undo();
   }});
 };
-$('#move').onclick=()=>{const node=store.get(selected);if(!node)return;const holder=$('#move-destinations');holder.replaceChildren();const destinations=[{id:null,title:t('Моя доска')},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(node.id,n.id))];for(const dest of destinations){const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{const id=node.id;attempt(()=>store.move(id,dest.id));$('#move-dialog').close();selected=null;renderBoard();status(t('Карточка перемещена: {title}.',{title:dest.title}));},'destination');button.disabled=dest.id===node.parentId;holder.append(button);}$('#move-dialog').showModal();};
+$('#move').onclick=()=>{if(store.get(selected))chooseFolder([selected]);};
+function chooseFolder(ids){
+  const holder=$('#move-destinations'),here=store.get(ids[0])?.parentId;
+  const destinations=[{id:null,title:t('Моя доска')},...store.state.nodes.filter(n=>n.type==='folder'&&!lockFor(n.id)&&ids.every(id=>store.canMove(id,n.id)))];
+  holder.replaceChildren(...destinations.map(dest=>{
+    const button=action(dest.id?store.ancestors(dest.id).map(n=>n.title).join(' / '):dest.title,()=>{
+      $('#move-dialog').close();
+      if(ids.length>1){movePicked(ids,dest.id);return;}
+      attempt(()=>store.move(ids[0],dest.id));selected=null;renderBoard();status(t('Карточка перемещена: {title}.',{title:dest.title}));
+    },'destination');
+    button.disabled=dest.id===here;return button;
+  }));
+  $('#move-dialog').showModal();
+}
 $('#back').onclick=()=>go(backTarget());
 $('#detail-options').replaceChildren(icon('more'));
 $('#detail-options').onclick=event=>screenMenu(event.currentTarget);
@@ -855,24 +1077,55 @@ document.addEventListener('pointercancel',event=>{
   if(pendingMouseDrag?.pointerId===event.pointerId)pendingMouseDrag=null;
   hold.cancel();
 },true);
+// Shift+click picks a card; while cards are being picked on a touch screen, any tap on a card does.
+board.addEventListener('click',event=>{
+  const frame=event.target.closest('.widget');
+  if(!frame||performance.now()<suppressClickUntil||!(picking||event.shiftKey&&!event.target.closest('a[href],input,textarea,select')))return;
+  event.preventDefault();event.stopImmediatePropagation();togglePicked(frame.dataset.id);
+},true);
 board.addEventListener('click',event=>{if(performance.now()<suppressClickUntil){suppressClickUntil=0;event.preventDefault();event.stopImmediatePropagation();}},true);
-board.addEventListener('contextmenu',event=>{if(event.target.closest('.widget')&&!event.target.closest('input,textarea'))event.preventDefault();});
+board.addEventListener('contextmenu',event=>{
+  const frame=event.target.closest('.widget');
+  if(!frame){if(!event.target.closest('button')){event.preventDefault();if(event.pointerType!=='touch')boardMenu(event);}return;}
+  if(!event.target.closest('input,textarea'))event.preventDefault();
+});
+/** The field's own menu: a right click where there is no card. */
+function boardMenu(event){
+  const at={x:event.clientX,y:event.clientY},spot=list?null:point(event),count=store.children(currentParent).length;
+  openMenu(board,{at,title:t('Доска'),items:[
+    {label:t('Добавить карточку'),icon:'plus',run:()=>{addSpot=spot;openCatalog();}},
+    {label:t('Новая заметка'),icon:'note',run:()=>addType('note',spot)},
+    count>1&&!list?{label:t('Навести порядок'),icon:'tidy',run:()=>tidyBoard()}:null,
+    count?{label:t('Выбрать все карточки'),icon:'select',run:()=>pickAll()}:null,
+    count&&!list?{label:t('Показать всё'),icon:'fit',run:()=>fit()}:null,
+    {label:t('Фон доски'),icon:'image',run:()=>{openBoardMenu();$('#bg-picker').scrollIntoView({block:'center'});}},
+  ]});
+}
 board.addEventListener('dragstart',event=>{if(event.target.closest('.widget'))event.preventDefault();});
 board.addEventListener('scroll',()=>hold.cancel(),true);
 function startCardDrag(frame,event,handle=null){
   const node=store.get(frame.dataset.id),locked=!!lockFor(frame.dataset.id);if(!node||drag||locked&&handle)return;
   const p=point(event);if(!locked)selected=node.id;
   drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,p,kind:handle?(handle.dataset.rotate!==undefined?'rotate':'resize'):'move',id:node.id,frame,locked,original:{...node.layout},preview:{...node.layout}};
+  // A picked card carries the whole group with it.
+  drag.group=drag.kind==='move'&&picked.size>1&&picked.has(node.id)?[...picked].filter(id=>store.get(id)):[node.id];
+  drag.frames=drag.group.map(frameOf).filter(Boolean);
   if(drag.kind==='resize'){drag.sx=handle.dataset.corner.includes('e')?1:-1;drag.sy=handle.dataset.corner.includes('s')?1:-1;}
   if(drag.kind==='rotate')drag.startAngle=Math.atan2(p.y-node.layout.y,p.x-node.layout.x)*180/Math.PI;
   try{board.setPointerCapture(event.pointerId);}catch{drag=null;return;}
-  frame.classList.add('dragging-card');board.classList.add('dragging');document.body.classList.toggle('carrying-card',drag.kind==='move'&&!!currentParent);
+  for(const item of drag.frames)item.classList.add('dragging-card');board.classList.add('dragging');document.body.classList.toggle('carrying-card',drag.kind==='move'&&!!currentParent);
   (handle||frame.querySelector('[data-drag]'))?.focus({preventScroll:true});highlight();$('#inspector').hidden=true;
   return true;
 }
 board.addEventListener('pointerdown',event=>{
   if(list||drag||!event.isPrimary||event.button>1||!canGrab(event.target)||event.target.closest('.board-empty'))return;
   const frame=event.target.closest('.widget'),handle=event.target.closest('.transform-handle');
+  if(!frame&&event.shiftKey&&event.pointerType==='mouse'&&event.button===0){
+    // Shift and drag over the empty field: a frame that picks the cards it touches.
+    board.setPointerCapture(event.pointerId);
+    drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,kind:'marquee',base:new Set(picked),from:point(event)};
+    event.preventDefault();return;
+  }
   if(!frame||hand||space||event.button===1){
     board.setPointerCapture(event.pointerId);
     drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,kind:'pan',camera:{...camera}};
@@ -902,6 +1155,7 @@ document.addEventListener('pointermove',event=>{
   }
   if(!drag||drag.pointer!==event.pointerId)return;
   if(drag.kind==='pan'){camera.x=drag.camera.x+event.clientX-drag.startX;camera.y=drag.camera.y+event.clientY-drag.startY;paintCamera();return;}
+  if(drag.kind==='marquee'){marquee(event);return;}
   if(dragCard(event))dropTargets(event);
 },{passive:true});
 /** Anchors (snapping to other cards' edges and centres) work only while Ctrl (⌘ on a Mac) is held. */
@@ -910,7 +1164,7 @@ const snapping=event=>event.ctrlKey||event.metaKey;
 function dragCard(event){
   const p=point(event),l=drag.original,node=store.get(drag.id);if(!node)return false;
   drag.last={clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey};
-  const others=()=>store.children(currentParent).filter(n=>n.id!==drag.id).map(n=>n.layout);
+  const others=()=>store.children(currentParent).filter(n=>!drag.group.includes(n.id)).map(n=>n.layout);
   let guides=[];
   if(drag.kind==='move'){
     drag.preview={...l,x:clamp(l.x+p.x-drag.p.x,-100000,100000),y:clamp(l.y+p.y-drag.p.y,-100000,100000)};
@@ -936,19 +1190,27 @@ document.addEventListener('keydown',resnap);document.addEventListener('keyup',re
 function dropTargets(event){
   const p=point(event);
   paintDrag();if(drag.marked){drag.marked.classList.remove('drop-target');drag.marked=null;}drag.target=null;drag.crumb=undefined;
-  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&store.canMove(drag.id,n.id)&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;drag.marked=frameOf(target.id)||null;drag.marked?.classList.add('drop-target');}
+  if(drag.kind==='move'&&!drag.locked&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>8){const target=store.children(currentParent).filter(n=>n.type==='folder'&&!lockFor(n.id)&&!drag.group.includes(n.id)&&drag.group.every(id=>store.canMove(id,n.id))&&containsPoint(n.layout,p)).at(-1);if(target){drag.target=target.id;drag.marked=frameOf(target.id)||null;drag.marked?.classList.add('drop-target');}
     // Inside a folder the path at the top takes cards too: drop one on «Моя доска» to carry it out.
     const crumb=currentParent?all('#breadcrumbs .crumb[data-dest]').find(button=>{const r=button.getBoundingClientRect();return event.clientX>=r.left-8&&event.clientX<=r.right+8&&event.clientY>=r.top-8&&event.clientY<=r.bottom+8;}):null;
-    if(crumb&&store.canMove(drag.id,crumb.dataset.dest||null)){drag.marked?.classList.remove('drop-target');drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');drag.marked=crumb;}}
+    if(crumb&&drag.group.every(id=>store.canMove(id,crumb.dataset.dest||null))){drag.marked?.classList.remove('drop-target');drag.target=null;drag.crumb=crumb.dataset.dest||null;crumb.classList.add('drop-target');drag.marked=crumb;}}
 }
 function endDrag(event,cancel=false){
   if(!drag||drag.pointer!==event.pointerId)return;const d=drag;drag=null;
   paintGuides([]);
-  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');d.frame?.classList.remove('dragging-card');d.marked?.classList.remove('drop-target');if(d.frame)d.frame.style.translate='';
+  hold.cancel();board.classList.remove('panning','dragging','snapping');document.body.classList.remove('carrying-card');for(const frame of d.frames??[]){frame.classList.remove('dragging-card');frame.style.translate='';}d.marked?.classList.remove('drop-target');
   if(board.hasPointerCapture(event.pointerId))board.releasePointerCapture(event.pointerId);
-  if(d.kind==='pan'){if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
+  if(d.kind==='marquee'){d.box?.remove();if(cancel){picked=d.base;}paintPicked();return;}
+  if(d.kind==='pan'){if(!cancel&&picked.size&&Math.hypot(camera.x-d.camera.x,camera.y-d.camera.y)<4)stopPicking();if(cancel)camera=d.camera;paintCamera();rememberCamera();return;}
   const changed=Object.keys(d.original).some(key=>d.original[key]!==d.preview[key]);
   suppressClickUntil=performance.now()+600;
+  if(!cancel&&changed&&d.group.length>1){
+    all('.drop-target').forEach(frame=>frame.classList.remove('drop-target'));
+    if(d.crumb!==undefined)movePicked(d.group,d.crumb);
+    else if(d.target)movePicked(d.group,d.target);
+    else{const dx=d.preview.x-d.original.x,dy=d.preview.y-d.original.y;attempt(()=>store.arrange(shifted(d.group,dx,dy)));}
+    return;
+  }
   if(!cancel&&changed&&d.crumb!==undefined){
     all('.drop-target').forEach(frame=>frame.classList.remove('drop-target'));
     const folder=store.get(currentParent),near=folder&&folder.parentId===d.crumb?{x:folder.layout.x+36,y:folder.layout.y+folder.layout.h/2+d.original.h/2+28}:undefined;
@@ -973,6 +1235,25 @@ function endDrag(event,cancel=false){
   inspect();
 }
 board.addEventListener('pointerup',event=>endDrag(event));board.addEventListener('pointercancel',event=>endDrag(event,true));board.addEventListener('lostpointercapture',event=>endDrag(event,true));
+// Paste or drop on the field (0.62.0): an address joins the shortcuts, any other text becomes a note.
+function takeText(text,title,spot){
+  const clean=String(text??'').trim();if(!clean)return false;
+  const url=/^https?:\/\/\S+$/i.test(clean)?normalizeUrl(clean):null;
+  if(url)captureLink(url,title,spot);else captureNote(clean,spot);
+  return true;
+}
+document.addEventListener('paste',event=>{
+  if(route.kind!=='board'||board.hidden||document.querySelector('dialog[open]')||event.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(takeText(event.clipboardData?.getData('text/plain'),'',undefined))event.preventDefault();
+});
+const carriesText=event=>!event.target.closest?.('input,textarea')&&[...event.dataTransfer?.types??[]].some(type=>type==='text/uri-list'||type==='text/plain');
+board.addEventListener('dragover',event=>{if(carriesText(event)){event.preventDefault();event.dataTransfer.dropEffect='copy';}});
+board.addEventListener('drop',event=>{
+  if(!carriesText(event))return;event.preventDefault();
+  const data=event.dataTransfer,link=data.getData('text/uri-list').split('\n').find(line=>line&&!line.startsWith('#'))?.trim();
+  const name=link?/<a\b[^>]*>([^<]{1,200})/i.exec(data.getData('text/html')||'')?.[1]?.trim()??'':'';
+  takeText(link||data.getData('text/plain'),name&&!/^https?:/i.test(name)?name:'',list?undefined:point(event));
+});
 // While the wheel zooms, .zooming lets glass cards drop their blur (style.css): re-blurring every card each frame is costly.
 let zoomRest=0;
 board.addEventListener('wheel',event=>{if(list||drag||!event.ctrlKey&&!event.metaKey)return;event.preventDefault();board.classList.add('zooming');clearTimeout(zoomRest);zoomRest=setTimeout(()=>board.classList.remove('zooming'),200);const r=board.getBoundingClientRect();zoom(Math.exp(-event.deltaY*.006),event.clientX-r.left,event.clientY-r.top);},{passive:false});
@@ -985,10 +1266,15 @@ document.addEventListener('keydown',event=>{
   if(event.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return;
   if(event.code==='Space'&&route.kind==='board'&&!list&&!event.target.closest('button,a')){event.preventDefault();space=true;paintCamera();}
   if(event.key==='Escape'&&route.kind==='widget'){event.preventDefault();$('#back').click();return;}
-  if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
+  if(event.key==='Escape'){if(drag)endDrag({pointerId:drag.pointer},true);stopPicking();selected=null;hand=false;space=false;$('#pan-mode').setAttribute('aria-pressed','false');inspect();highlight();paintCamera();}
   // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y puts it back. Keys by code, so they work in any keyboard layout.
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&route.kind==='board'&&(event.code==='KeyZ'||event.code==='KeyY')){event.preventDefault();const back=event.code==='KeyY'||event.shiftKey;attempt(()=>{if(back?store.redo():store.undo())status(t(back?'Изменение возвращено.':'Последнее изменение отменено.'));});return;}
   if(event.altKey&&!event.ctrlKey&&!event.metaKey&&/^Digit[1-9]$/.test(event.code)){const boards=[null,...store.spaces().filter(space=>!lockFor(space.id)).map(space=>space.id)],target=boards[Number(event.code.slice(5))-1];if(target!==undefined&&boards.length>1){event.preventDefault();go(target);return;}}
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.code==='KeyA'&&route.kind==='board'){event.preventDefault();pickAll();return;}
+  if(picked.size&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest('#selection-bar,.widget-menu')){
+    if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();$('#selection-bar .danger').click();return;}
+    if(!list&&event.key.startsWith('Arrow')){event.preventDefault();const step=event.shiftKey?1:10,by={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[event.key];attempt(()=>store.arrange(shifted([...picked],...by)));return;}
+  }
   // N adds a widget, F shows the whole board (the buttons name these keys in their tooltips).
   if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&route.kind==='board'&&!event.target.closest('[contenteditable]')){
     if(event.code==='KeyN'){event.preventDefault();$('#add-widget').click();return;}
@@ -1023,7 +1309,7 @@ function adoptExternal(){
     store.adopt(raw);
     if(onboardingMode==='first'){onboardingMode=null;onboardingBg=null;try{sessionStorage.removeItem(ONBOARDING_BG_KEY);sessionStorage.removeItem(ONBOARDING_TPL_KEY);}catch{}$('#onboarding').close();paintBackground();}
     if(route.id&&!store.get(route.id))navigate();
-    status(t('Доска обновлена с другого устройства.'));
+    status(t('Доска обновлена.'));
   }catch(error){status(t('Не удалось загрузить изменения: {message} Обнови страницу.',{message:error.message}));}
 }
 storage.onExternalChange(event=>{

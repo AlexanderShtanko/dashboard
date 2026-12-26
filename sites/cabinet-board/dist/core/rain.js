@@ -1,14 +1,14 @@
-// Live background "Дождь на стекле": rain on a window above an evening avenue, as close to a photograph as we could get.
-// The avenue is a real 3D scene (houses, wet asphalt, cars, street lamps) rendered with physically based light.
-// Files in rain/, for the day and for the night:
-//   *-soft.webp   the view as a lens focused on the glass sees it: every lamp and headlight becomes a disc;
-//   *-sharp.webp  the same view in focus: that is what each drop, a tiny lens, shows upside down.
-// Live: drops land, grow, run together and slide down, wiping the mist off the glass and leaving beads behind.
-// Their shapes (slopes and thickness) are painted on a canvas, and a shader bends the light of the avenue through them.
-// Cars keep moving behind the glass. Nothing runs while the tab is hidden; with "reduce motion" the glass stands still.
-import {createLive,clamp} from './live-gl.js';
+// Live background "Дождь на стекле": rain drops on a window, with blurred city lights behind it.
+// Three layers, all under the board:
+// - the view: blurred bokeh lights, painted once per size/theme on a small canvas (CSS stretches it);
+// - fine droplets: kept on two offscreen canvases (a mask and their shading), added a little every
+//   frame, wiped where a big drop runs down and slowly drying out;
+// - big drops: objects that grow, merge, slide down, leave a trail and show the lights through
+//   themselves upside down, as a real drop does (a lens flips the picture).
+// Cheap by design: canvas 2D only, at most 60 frames a second, nothing runs while the tab is hidden,
+// and with "reduce motion" the glass is drawn once and stays still.
 
-const DRY_EVERY=.45;
+const MIN_FRAME=1000/62,DRY_EVERY=.45;
 export const RAIN={
   drops:55,      // big drops per million px² (at most MAX_DROPS)
   spawn:2.2,     // new big drops per second per million px²
@@ -36,6 +36,7 @@ export function makeDrops(width,height,rand=Math.random){
  */
 export function stepDrops(drops,dt,width,height,rand=Math.random,on={}){
   const area=width*height/1e6,limit=Math.min(MAX_DROPS,Math.max(8,Math.round(RAIN.drops*area)));
+  // New drops land while the glass has room.
   // New drops keep landing; when the glass is full, the smallest still drops give way to them.
   let landing=RAIN.spawn*area*dt;
   while(landing>0){if(rand()<landing)drops.push(makeDrop(width,height,rand));landing-=1;}
@@ -84,130 +85,157 @@ export function stepDrops(drops,dt,width,height,rand=Math.random,on={}){
   return drops;
 }
 
-// ── The shapes of the drops ──
-// A drop as the shader needs it: red and green are the slope of its surface, blue the thickness, alpha where it is.
-// Real drops are never round: each sprite has its own wavy outline and sags a little.
-export function dropShape(u,v,seed){
-  const angle=Math.atan2(v,u),edge=1-.035*(2+Math.sin(angle*2+seed*2.1)+.55*Math.sin(angle*3+seed*3.7)+.2*Math.sin(angle*4+seed*5.3)),d=Math.hypot(u,v)/edge;
-  return d>=1?0:Math.pow(1-d*d,.62)*(1+.22*v);
+// ── The view behind the glass ──
+// Lights are spread by a seeded generator, so the same window looks the same on every resize.
+function seeded(seed){return()=>(seed=seed*16807%2147483647)/2147483647;}
+const NIGHT={sky:['#070b1a','#141532','#2a1a3a','#1a1426'],glow:'#ff9d5c',
+  colors:['#ffb35c','#ffcf7a','#ff7a45','#ff4d5e','#f5f0e0','#7ec8ff','#59e0c5','#d58cff'],count:70,alpha:[.35,.85],mode:'lighter'};
+const DAY={sky:['#8ea4bc','#b4c3d1','#98ad96','#62806a'],glow:'#fff6e0',
+  colors:['#ffffff','#eef4f8','#d9e6c8','#7fa37a','#5f8a6a','#f3e3b5','#c8d6e6','#e9a7a0'],count:60,alpha:[.3,.7],mode:'source-over'};
+export function sceneLights(dark){
+  const look=dark?NIGHT:DAY,rand=seeded(dark?7919:104729);
+  return Array.from({length:look.count},()=>{
+    // At night most lights are low, like a street; by day the brightness is up in the sky.
+    const low=dark?.12+.88*Math.sqrt(rand()):rand();
+    return {x:rand(),y:dark?low:low*.95,r:.015+rand()**2*.075,color:look.colors[Math.floor(rand()*look.colors.length)],a:between(look.alpha[0],look.alpha[1],rand)};
+  });
 }
-function dropSprite(seed,size=96){
+function paintScene(canvas,dark,soft){
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,look=dark?NIGHT:DAY,unit=Math.max(w,h);
+  const sky=ctx.createLinearGradient(0,0,0,h);look.sky.forEach((color,i)=>sky.addColorStop(i/(look.sky.length-1),color));
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const glow=ctx.createRadialGradient(w*.5,h*1.05,0,w*.5,h*1.05,h*.9);glow.addColorStop(0,look.glow+(dark?'40':'90'));glow.addColorStop(1,look.glow+'00');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+  ctx.globalCompositeOperation=look.mode;
+  for(const light of sceneLights(dark)){
+    const x=light.x*w,y=light.y*h,r=light.r*unit*(soft?1.3:1),g=ctx.createRadialGradient(x,y,0,x,y,r);
+    // Out of focus, a light is a disc with a soft edge; through a drop it is a crisp little disc.
+    g.addColorStop(0,light.color);g.addColorStop(soft?.35:.78,light.color);g.addColorStop(1,light.color+'00');
+    ctx.globalAlpha=light.a*(soft?.85:1);ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+}
+
+// The look of a drop: a dark rim, a bright lower edge where it gathers light, a glint on top.
+function dropShade(size=128){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
-  const ctx=canvas.getContext('2d'),image=ctx.createImageData(size,size),e=2/size,byte=x=>clamp(Math.round(x*255),0,255);
-  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-    const u=((i+.5)/size*2-1)*1.04,v=((j+.5)/size*2-1)*1.04,h=dropShape(u,v,seed),at=(j*size+i)*4;
-    const gx=(dropShape(u-e,v,seed)-dropShape(u+e,v,seed))/(2*e),gy=(dropShape(u,v-e,seed)-dropShape(u,v+e,seed))/(2*e),k=1/Math.sqrt(1+gx*gx+gy*gy);
-    let cover=0;for(const [a,b] of [[-.25,-.25],[.25,-.25],[-.25,.25],[.25,.25]])cover+=dropShape(u+a*e,v+b*e,seed)>0?.25:0;
-    image.data[at]=byte(.5+.5*gx*k);image.data[at+1]=byte(.5+.5*gy*k);image.data[at+2]=byte(h*.8);image.data[at+3]=byte(cover);}
-  ctx.putImageData(image,0,0);return canvas;
+  const ctx=canvas.getContext('2d'),h=size/2;
+  let g=ctx.createRadialGradient(h,h*.92,0,h,h,h);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.62,'rgba(0,0,0,0)');g.addColorStop(.9,'rgba(0,0,0,.28)');g.addColorStop(1,'rgba(0,0,0,.5)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(h,h,h,0,Math.PI*2);ctx.fill();
+  g=ctx.createRadialGradient(h,h*.55,h*.55,h,h*.8,h*1.05);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.85,'rgba(255,255,255,.22)');g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.save();ctx.beginPath();ctx.arc(h,h,h*.97,0,Math.PI*2);ctx.clip();ctx.fillStyle=g;ctx.fillRect(0,h,size,h);ctx.restore();
+  g=ctx.createRadialGradient(h*.72,h*.6,0,h*.72,h*.6,h*.26);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(h*.72,h*.6,h*.26,h*.18,-.5,0,Math.PI*2);ctx.fill();
+  return canvas;
 }
-/** Traffic behind the glass: cars on four lanes, metres to the side and away. Lights: white coming, red going. */
-export const LANES=[[-5.4,-1],[-2.1,-1],[2.1,1],[5.4,1]],CARS=8;
-/** Where car i is at a given time, metres away (12…170). */
-export function carAway(i,time){const lane=LANES[i%4],length=158,run=(time*(8.5+(i%3)*1.6)+i*61.8)%length;return 12+(lane[1]>0?run:length-run);}
+function dropMask(size=32){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d'),h=size/2,g=ctx.createRadialGradient(h,h,0,h,h,h);
+  g.addColorStop(0,'#000');g.addColorStop(.8,'#000');g.addColorStop(1,'#0000');
+  ctx.fillStyle=g;ctx.fillRect(0,0,size,size);return canvas;
+}
 
-/** What the pictures show, in tangents of the angle from the middle of the horizon: [left, bottom, width, height]. */
-export const PICTURES={wide:[-.85,-.608125,1.7,.95625]};
-const SHADER=`
-uniform sampler2D tDay,tDaySharp,tNight,tNightSharp,tDrops,tFog;uniform vec4 uCars[${CARS}];
-vec3 behind(vec2 p){
-  vec2 uv=place(uPicture,p);vec3 x=vec3(0);
-  if(uNight<1.)x+=light(tDay,uv)*(1.-uNight)*.74;
-  if(uNight>0.)x+=light(tNight,uv)*uNight*.92;
-  float px=uView.z/uSize.x*1.5;
-  for(int i=0;i<${CARS};i++){ // Headlights out of focus.
-    vec4 c=uCars[i];vec3 tint=c.w>0.?vec3(1.,.93,.82):vec3(1.,.045,.02);
-    for(float s=-1.;s<2.;s+=2.){
-      vec2 d=p-c.xy-vec2(s*c.z,0);float r=length(d)/.0357,disc=smoothstep(1.+px/.0357,1.-px/.0357,r)*(.72+.38*r*r);
-      vec2 m=(p-vec2(c.x+s*c.z,c.y*1.17))/vec2(1.,1.9);float wet=smoothstep(1.35,.55,length(m)/.0357);
-      x+=tint*(disc*.62+wet*.10)*abs(c.w)*mix(.16,1.,uNight);}}
-  return x;
-}
-vec3 through(vec2 p,float blur){
-  vec2 uv=clamp(place(uPicture,p),.004,.996);vec3 d=vec3(0),n=vec3(0);
-  if(uNight<1.){d=pow(textureLod(tDaySharp,uv,blur).rgb,vec3(2.2));d/=1.001-min(d,vec3(.985));}
-  if(uNight>0.){n=pow(textureLod(tNightSharp,uv,blur).rgb,vec3(2.2));n/=1.001-min(n,vec3(.985));}
-  return d*(1.-uNight)*.78+n*uNight*1.15;
-}
-void main(){
-  vec2 s=(at-uView.xy)/uView.zw,g=vec2(s.x,1.-s.y),one=1./uSize;
-  vec4 d=texture(tDrops,g);float fog=texture(tFog,g).r;
-  vec3 x=behind(at);
-  // Breath of cold on the glass: it veils the view with the light around it.
-  vec2 uv=place(uPicture,at);
-  vec3 veil=mix(pow(textureLod(tDay,uv,6.).rgb,vec3(2.2))*1.25,pow(textureLod(tNight,uv,6.).rgb,vec3(2.2))*1.15,uNight);
-  float grain=.86+.28*noise(gl_FragCoord.xy*.55)*noise(gl_FragCoord.xy*.13);
-  x=mix(x,x*.62+veil*.42*grain,fog*.72);
-  // A drop throws a soft shadow just below itself.
-  x*=1.-.26*texture(tDrops,g-vec2(0,5.*one.y)).a*(1.-d.a);
-  if(d.a>.01){
-    vec2 n=(d.rg*2.-1.)*1.02;n.y=-n.y;float slope=min(1.,length(n)),thick=d.b;
-    // A lens: the whole avenue, upside down.
-    vec2 c=uPicture.xy+uPicture.zw*vec2(.5,.52);
-    vec2 q=c+(at-c)*.30-n*vec2(.62,.40)*(.55+.45*slope);
-    vec3 r=through(q,2.3+slope*1.1);
-    float rim=smoothstep(.70,.995,slope);
-    r*=mix(1.10,.20,rim*rim)*(.90+.25*thick);
-    r+=through(c-n*vec2(.2,.45),5.)*.30*smoothstep(.45,.85,slope)*max(0.,-n.y);  // light gathered at the lower edge
-    vec3 N=vec3(n,sqrt(max(0.,1.-dot(n,n))));
-    float glint=pow(max(0.,dot(N,normalize(vec3(-.42,.60,.68)))),90.);
-    r+=mix(vec3(.95,1.,1.05),vec3(.55,.50,.46),uNight)*glint;
-    x=mix(x,r,d.a);
+export function createRain({root=document.body}={}){
+  const motion=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
+  let view=null,glass=null,ctx=null,sharp=null,mask=null,shade=null,shadeSprite=null,maskSprite=null;
+  let drops=[],width=0,height=0,ratio=1,frame=0,last=0,dry=0,dark=null;
+  const off=()=>{const canvas=document.createElement('canvas');return canvas;};
+  const isDark=()=>document.documentElement.dataset.theme==='dark';
+
+  function paintView(){
+    dark=isDark();
+    // The view on screen is very blurred: a small canvas, blurred, stretched by CSS to the window.
+    const scale=.25;view.width=Math.max(8,Math.round(width*scale));view.height=Math.max(8,Math.round(height*scale));
+    const tmp=off();tmp.width=view.width;tmp.height=view.height;paintScene(tmp,dark,true);
+    const vctx=view.getContext('2d');vctx.drawImage(tmp,0,0);
+    if('filter' in vctx){vctx.filter='blur(6px)';vctx.drawImage(tmp,0,0);vctx.filter='none';}
+    // Through the water the lights are sharp: a sharper copy for the drops to show.
+    sharp.width=Math.max(8,Math.round(width*.5));sharp.height=Math.max(8,Math.round(height*.5));paintScene(sharp,dark,false);
   }
-  vec2 v=s-.5;x*=1.-dot(v,v)*mix(.35,.75,uNight);
-  color=finish(x*mix(1.,1.22,uNight),uTime);
-}`;
-
-// ── The glass ──
-let shapes=null,glass=null,beads=null,fog=null,drops=[],width=0,height=0,ratio=1,dry=0;
-const scaled=(canvas,scale)=>{canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));canvas.getContext('2d').setTransform(scale,0,0,scale,0,0);};
-const shapeOf=drop=>shapes[(drop.kind??=Math.floor(Math.random()*shapes.length))];
-function bead(x,y,r){beads.getContext('2d').drawImage(shapes[Math.floor(Math.random()*shapes.length)],x-r,y-r,r*2,r*2);}
-function addBeads(count){for(let i=0;i<count;i++)bead(Math.random()*width,Math.random()*height,.9+Math.random()**3*3);}
-function rub(canvas,x,y,rx,ry,strength=1){
-  const c=canvas.getContext('2d');c.globalCompositeOperation='destination-out';c.globalAlpha=strength;
-  c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();c.globalAlpha=1;c.globalCompositeOperation='source-over';
-}
-function wipe(x,y,r){rub(beads,x,y-r*.3,r*.95,r*1.25);rub(fog,x,y-r*.4,r*.92,r*1.3,.55);}
-function dryOut(){
-  // Beads fade, and mist settles again where it was wiped.
-  let c=beads.getContext('2d');c.globalCompositeOperation='destination-out';c.globalAlpha=.05;c.fillRect(0,0,width,height);c.globalAlpha=1;c.globalCompositeOperation='source-over';
-  c=fog.getContext('2d');c.globalAlpha=.035;c.fillStyle='#fff';c.fillRect(0,0,width,height);c.globalAlpha=1;
-}
-function paintDrops(){
-  const c=glass.getContext('2d');c.clearRect(0,0,width,height);c.drawImage(beads,0,0,width,height);
-  for(const drop of drops){
-    const {x,y,r}=drop,run=drop.moving?Math.min(.55,drop.vy/520):0,rx=r*(1-.16*run),ry=r*(1.04+run);
-    c.drawImage(shapeOf(drop),x-rx,y-ry,rx*2,ry*2);
+  function addMist(count){
+    const mctx=mask.getContext('2d'),sctx=shade.getContext('2d');
+    for(let i=0;i<count;i++){const x=Math.random()*width,y=Math.random()*height,r=.8+Math.random()**3*2.6,d=r*2;
+      mctx.drawImage(maskSprite,x-r,y-r,d,d);sctx.drawImage(shadeSprite,x-r,y-r,d,d);}
   }
+  function trail(x,y,r){const d=r*2;mask.getContext('2d').drawImage(maskSprite,x-r,y-r,d,d);shade.getContext('2d').drawImage(shadeSprite,x-r,y-r,d,d);}
+  function wipe(x,y,r){
+    for(const canvas of [mask,shade]){const c=canvas.getContext('2d');c.globalCompositeOperation='destination-out';
+      c.beginPath();c.ellipse(x,y-r*.3,r*.95,r*1.25,0,0,Math.PI*2);c.fill();c.globalCompositeOperation='source-over';}
+  }
+  function dryOut(){
+    for(const canvas of [mask,shade]){const c=canvas.getContext('2d');c.globalCompositeOperation='destination-out';
+      c.globalAlpha=.06;c.fillRect(0,0,width,height);c.globalAlpha=1;c.globalCompositeOperation='source-over';}
+  }
+  function resize(){
+    if(!glass)return;
+    const nextW=innerWidth,nextH=innerHeight;ratio=Math.min(devicePixelRatio||1,coarse.matches?1.5:2);
+    const fresh=!drops.length||Math.abs(nextW*nextH-width*height)>width*height*.25;
+    width=nextW;height=nextH;
+    for(const canvas of [glass,mask,shade]){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);canvas.getContext('2d').setTransform(ratio,0,0,ratio,0,0);}
+    ctx=glass.getContext('2d');
+    paintView();
+    if(fresh)drops=makeDrops(width,height);
+    else drops=drops.filter(drop=>drop.x<width+20&&drop.y<height+20);
+    addMist(Math.round(RAIN.mist*width*height/1e6*2.5));
+    draw();
+  }
+  function draw(){
+    if(!ctx)return;
+    ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,width,height);
+    // Fine droplets: clear spots in the blur, each with its own little rim.
+    ctx.drawImage(mask,0,0,width,height);
+    ctx.globalCompositeOperation='source-in';ctx.drawImage(sharp,0,0,width,height);
+    ctx.globalCompositeOperation='source-over';ctx.drawImage(shade,0,0,width,height);
+    const kx=sharp.width/width,ky=sharp.height/height;
+    for(const drop of drops){
+      const {x,y,r}=drop,stretch=drop.moving?1+Math.min(.35,drop.vy/900):1,ry=r*stretch;
+      // A faint shadow under the drop makes it sit on the glass.
+      ctx.globalAlpha=dark?.35:.18;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(x,y+r*.18,r*.98,ry*.98,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+      // Through the drop: a wide piece of the view, upside down and sharp.
+      ctx.save();ctx.beginPath();ctx.ellipse(x,y,r,ry,0,0,Math.PI*2);ctx.clip();
+      const span=r*6;ctx.translate(x,y);ctx.scale(-1,-1);
+      ctx.drawImage(sharp,(x-span/2)*kx,(y-span/2)*ky,span*kx,span*ky,-r,-ry,r*2,ry*2);
+      ctx.restore();
+      ctx.drawImage(shadeSprite,x-r,y-ry,r*2,ry*2);
+    }
+  }
+  function tick(now){
+    frame=requestAnimationFrame(tick);
+    if(now-last<MIN_FRAME)return;
+    const dt=Math.min(.05,(now-last)/1000||0);last=now;
+    addMist(Math.round(RAIN.mist*width*height/1e6*dt+Math.random()*.5));
+    dry+=dt;if(dry>DRY_EVERY){dry=0;dryOut();}
+    stepDrops(drops,dt,width,height,Math.random,{trail,wipe});draw();
+  }
+  function play(){
+    cancelAnimationFrame(frame);frame=0;
+    if(!glass||document.hidden)return;
+    if(motion.matches){draw();return;} // Still rain on the glass, drawn once.
+    last=performance.now();frame=requestAnimationFrame(tick);
+  }
+  function onTheme(){if(glass&&dark!==isDark()){paintView();draw();}}
+  const onReduce=()=>{play();};
+  function start(){
+    if(glass)return;
+    view=off();view.className='rain-layer rain-view';view.setAttribute('aria-hidden','true');
+    glass=off();glass.className='rain-layer';glass.setAttribute('aria-hidden','true');
+    sharp=off();mask=off();shade=off();shadeSprite=dropShade();maskSprite=dropMask();
+    root.prepend(glass);root.prepend(view);drops=[];width=height=0;
+    addEventListener('resize',resize);document.addEventListener('visibilitychange',play);
+    addEventListener('cabinet-theme',onTheme);motion.addEventListener('change',onReduce);
+    resize();play();
+  }
+  function stop(){
+    if(!glass)return;
+    cancelAnimationFrame(frame);frame=0;view.remove();glass.remove();
+    view=glass=ctx=sharp=mask=shade=null;drops=[];
+    removeEventListener('resize',resize);document.removeEventListener('visibilitychange',play);
+    removeEventListener('cabinet-theme',onTheme);motion.removeEventListener('change',onReduce);
+  }
+  return {
+    set(on){if(on)start();else stop();},
+    get running(){return !!frame;}
+  };
 }
-function resizeGlass(state){
-  if(!shapes){shapes=Array.from({length:10},(_,i)=>dropSprite(i*1.7+.4));[glass,beads,fog]=[0,0,0].map(()=>document.createElement('canvas'));}
-  if(state.width===width&&state.height===height&&drops.length)return;
-  const fresh=!drops.length||Math.abs(state.width*state.height-width*height)>width*height*.25;
-  width=state.width;height=state.height;ratio=Math.min(devicePixelRatio||1,1.5,2200/Math.max(width,height));
-  scaled(glass,ratio);scaled(beads,ratio);scaled(fog,.4);
-  const c=fog.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,width,height);
-  if(fresh)drops=makeDrops(width,height);else drops=drops.filter(drop=>drop.x<width+20&&drop.y<height+20);
-  addBeads(Math.round(RAIN.mist*width*height/1e6*3.2));
-  // The glass has been rained on for a while: some drops have already run down it.
-  for(let i=0;i<Math.round(width/70);i++){let x=Math.random()*width;const end=height*(.2+Math.random()*.9),r=5+Math.random()*9;for(let y=-10;y<end;y+=r*.5){x+=(Math.random()-.5)*r*.35;wipe(x,y,r);if(Math.random()<.28)bead(x+(Math.random()-.5)*r*.6,y-r*2,r*(.12+Math.random()*.2));}}
-  paintDrops();
-}
-function rainOn(dt){
-  if(!glass)return;
-  addBeads(Math.round(RAIN.mist*width*height/1e6*dt+Math.random()*.5));
-  if((dry+=dt)>DRY_EVERY){dry=0;dryOut();}
-  stepDrops(drops,dt,width,height,Math.random,{trail:bead,wipe});paintDrops();
-}
-
-/** Live background: set(true) starts it, set(false) removes the canvas. */
-export const createRain=createLive({name:'rain',pictures:PICTURES,up:{wide:.5},shader:SHADER,
-  files:[{name:'tDay',file:'day-soft.webp',mips:true},{name:'tDaySharp',file:'day-sharp.webp',mips:true},{name:'tNight',file:'night-soft.webp',mips:true},{name:'tNightSharp',file:'night-sharp.webp',mips:true}],
-  resized:resizeGlass,step:rainOn,picturesOf:()=>({tDrops:glass,tFog:fog}),
-  uniforms({time,still}){
-    const cars=[];
-    for(let i=0;i<CARS;i++){const [side,to]=LANES[i%4],away=carAway(i,still?0:time)+1,fade=clamp((172-away)/45)*clamp((away-12)/6);
-      cars.push(side/away,-8.78/away,.66/away,(to<0?1:-1)*fade*clamp(26/away,.25,1));}
-    return {uCars:{size:4,data:new Float32Array(cars)}};
-  }});
