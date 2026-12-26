@@ -993,4 +993,19 @@ export const EN = {
   'Быстрая запись': 'Quick capture',
   // ── Dates in words, on the task card (0.62.0) ──
   'Срок задачи: {due}': 'Due: {due}',
+  // ── Notes with lists and boxes, repeating tasks (0.63.0) ──
+  'Пункт': 'Item',
+  'Оформление текста': 'Text formatting',
+  'Список с галочками': 'Checklist',
+  'Заголовок': 'Heading',
+  'Жирный': 'Bold',
+  'Каждый день': 'Every day',
+  'По будням, пн–пт': 'On weekdays, Mon–Fri',
+  'По будням, вс–чт': 'On weekdays, Sun–Thu',
+  'Каждую неделю': 'Every week',
+  'Каждый месяц': 'Every month',
+  'Каждый год': 'Every year',
+  'Не повторять': 'Do not repeat',
+  'Повтор': 'Repeat',
+  'Выполнено. Следующий раз: {due}': 'Done. Next time: {due}',
 };

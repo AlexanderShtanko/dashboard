@@ -48,14 +48,40 @@ const TIME_RE=/^([01]\d|2[0-3]):[0-5]\d$/;
 export const isDueDate=value=>typeof value==='string'&&DATE_RE.test(value);
 export const isDueTime=value=>typeof value==='string'&&TIME_RE.test(value);
 /** The optional due fields of a task are well formed: a time only together with a date. */
-export const validDue=item=>(item.due===undefined||isDueDate(item.due))&&(item.time===undefined||(isDueTime(item.time)&&item.due!==undefined));
-/** The task with a new due date and time; empty values take them away. */
-export function withDue(item,due,time){
-  const next={...item};delete next.due;delete next.time;
-  if(isDueDate(due)){next.due=due;if(isDueTime(time))next.time=time;}
+export const validDue=item=>(item.due===undefined||isDueDate(item.due))&&(item.time===undefined||(isDueTime(item.time)&&item.due!==undefined))
+  &&(item.repeat===undefined||(typeof item.repeat==='string'&&item.due!==undefined))&&(item.day===undefined||Number.isInteger(item.day));
+// Repeating tasks (0.63.0): repeat is one of these, and `day` keeps the 29th…31st of a monthly task through short months.
+export const REPEATS=['day','mon-fri','sun-thu','week','month','year'];
+/** The task with a new due date, time and repetition; empty values take them away. */
+export function withDue(item,due,time,repeat=''){
+  const next={...item};for(const key of ['due','time','repeat','day'])delete next[key];
+  if(isDueDate(due)){
+    next.due=due;if(isDueTime(time))next.time=time;
+    if(REPEATS.includes(repeat)){next.repeat=repeat;const day=Number(due.slice(8));if((repeat==='month'||repeat==='year')&&day>28)next.day=day;}
+  }
   return next;
 }
 const pad=n=>String(n).padStart(2,'0');
+/** The day a repeating task comes round again: the first of its days after both its date and today. */
+export function nextDue(item,now=new Date()){
+  if(!isDueDate(item.due)||!REPEATS.includes(item.repeat))return null;
+  const [y,m,d]=item.due.split('-').map(Number),today=localDayKey(now),after=item.due>today?item.due:today;
+  const monthly=months=>{const last=new Date(y,m-1+months+1,0).getDate();return new Date(y,m-1+months,Math.min(item.day??d,last));};
+  const from=step=>Math.max(1,Math.floor(step)-1); // long overdue tasks do not walk day by day
+  const [ay,am,ad]=after.split('-').map(Number),days=Math.round((Date.UTC(ay,am-1,ad)-Date.UTC(y,m-1,d))/864e5),months=(ay-y)*12+am-m;
+  const at={
+    day:i=>new Date(y,m-1,d+i),week:i=>new Date(y,m-1,d+i*7),month:i=>monthly(i),year:i=>monthly(i*12),
+  }[item.repeat]??(i=>new Date(y,m-1,d+i));
+  const works=date=>item.repeat==='mon-fri'?date.getDay()%6!==0:item.repeat==='sun-thu'?date.getDay()<5:true;
+  for(let i=from(item.repeat==='week'?days/7:item.repeat==='month'?months:item.repeat==='year'?months/12:days);;i++){
+    const date=at(i),key=localDayKey(date);if(key>after&&works(date))return key;
+  }
+}
+/** Ticks a task or takes the tick away. A repeating one stays in the list and moves on to its next day: {items, next}. */
+export function completeTask(items,id,done,now=new Date()){
+  const item=items.find(entry=>entry.id===id),next=done&&item?nextDue(item,now):null;
+  return next?{items:patchTask(items,id,{due:next}),next}:{items:patchTask(items,id,{done}),next:null};
+}
 export const localDayKey=(date=new Date())=>`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
 /** The moment of a task's reminder in this device's time zone, or null without a time. */
 export function dueAt(item){

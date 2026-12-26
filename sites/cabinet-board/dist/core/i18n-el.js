@@ -986,4 +986,19 @@ export const EL = {
   'Quick capture': 'Γρήγορη καταγραφή',
   // ── Dates in words, on the task card (0.62.0) ──
   'Due: {due}': 'Προθεσμία: {due}',
+  // ── Notes with lists and boxes, repeating tasks (0.63.0) ──
+  'Item': 'Στοιχείο',
+  'Text formatting': 'Μορφοποίηση κειμένου',
+  'Checklist': 'Λίστα ελέγχου',
+  'Heading': 'Επικεφαλίδα',
+  'Bold': 'Έντονα',
+  'Every day': 'Κάθε μέρα',
+  'On weekdays, Mon–Fri': 'Τις εργάσιμες, Δευ–Παρ',
+  'On weekdays, Sun–Thu': 'Τις εργάσιμες, Κυρ–Πέμ',
+  'Every week': 'Κάθε εβδομάδα',
+  'Every month': 'Κάθε μήνα',
+  'Every year': 'Κάθε χρόνο',
+  'Do not repeat': 'Χωρίς επανάληψη',
+  'Repeat': 'Επανάληψη',
+  'Done. Next time: {due}': 'Έγινε. Επόμενη φορά: {due}',
 };

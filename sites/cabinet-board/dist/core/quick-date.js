@@ -1,17 +1,23 @@
 import {getLang,locale} from './i18n.js';
 
 // Dates typed as words (0.62.0, tests/commands.test.mjs): «Позвонить завтра в 18:00» becomes the task «Позвонить» due
-// tomorrow at 18:00. Understands today / tomorrow / the day after, week days, "in 3 days", 25.12 or 25 декабря, and a time,
+// tomorrow at 18:00. «Оплатить интернет каждый месяц» repeats (0.63.0). Understands today / tomorrow / the day after, week days, "in 3 days", 25.12 or 25 декабря, and a time,
 // in the interface language. Only words at the very end or the very beginning count, so "Купить «Завтра»" inside a
 // longer text stays as it was typed.
 
 const WORDS={
-  ru:{days:[['послезавтра',2],['сегодня',0],['завтра',1]],at:['в','к'],on:['в','во','на'],inDays:/^через\s+(\d{1,3})\s+(?:день|дня|дней)$/,week:[['через неделю',7]]},
-  en:{days:[['day after tomorrow',2],['today',0],['tomorrow',1],['tonight',0]],at:['at','by'],on:['on','next','by'],inDays:/^in\s+(\d{1,3})\s+days?$/,week:[['in a week',7]]},
-  fr:{days:[['après-demain',2],["aujourd'hui",0],['aujourd’hui',0],['demain',1]],at:['à','a'],on:['le'],inDays:/^dans\s+(\d{1,3})\s+jours?$/,week:[['dans une semaine',7]]},
-  de:{days:[['übermorgen',2],['heute',0],['morgen',1]],at:['um','bis'],on:['am','nächsten'],inDays:/^in\s+(\d{1,3})\s+tag(?:en)?$/,week:[['in einer woche',7]]},
-  el:{days:[['μεθαύριο',2],['σήμερα',0],['αύριο',1]],at:['στις','στη'],on:['την','το','τη'],inDays:/^σε\s+(\d{1,3})\s+(?:ημέρα|ημέρες|μέρα|μέρες)$/,week:[['σε μια εβδομάδα',7]]},
-  he:{days:[['מחרתיים',2],['היום',0],['מחר',1]],at:['בשעה','ב'],on:['ב','ביום'],inDays:/^בעוד\s+(\d{1,3})\s+(?:יום|ימים)$/,week:[['בעוד שבוע',7]]},
+  ru:{days:[['послезавтра',2],['сегодня',0],['завтра',1]],at:['в','к'],on:['в','во','на'],inDays:/^через\s+(\d{1,3})\s+(?:день|дня|дней)$/,week:[['через неделю',7]],
+    every:['каждый','каждую','каждое'],repeats:{'каждый день':'day','ежедневно':'day','по будням':'mon-fri','каждый будний день':'mon-fri','каждую неделю':'week','еженедельно':'week','каждый месяц':'month','ежемесячно':'month','каждый год':'year','ежегодно':'year'}},
+  en:{days:[['day after tomorrow',2],['today',0],['tomorrow',1],['tonight',0]],at:['at','by'],on:['on','next','by'],inDays:/^in\s+(\d{1,3})\s+days?$/,week:[['in a week',7]],
+    every:['every'],repeats:{'every day':'day','daily':'day','every weekday':'mon-fri','on weekdays':'mon-fri','every week':'week','weekly':'week','every month':'month','monthly':'month','every year':'year','yearly':'year'}},
+  fr:{days:[['après-demain',2],["aujourd'hui",0],['aujourd’hui',0],['demain',1]],at:['à','a'],on:['le'],inDays:/^dans\s+(\d{1,3})\s+jours?$/,week:[['dans une semaine',7]],
+    every:['chaque'],repeats:{'chaque jour':'day','tous les jours':'day','en semaine':'mon-fri','chaque semaine':'week','toutes les semaines':'week','chaque mois':'month','tous les mois':'month','chaque année':'year','tous les ans':'year'}},
+  de:{days:[['übermorgen',2],['heute',0],['morgen',1]],at:['um','bis'],on:['am','nächsten'],inDays:/^in\s+(\d{1,3})\s+tag(?:en)?$/,week:[['in einer woche',7]],
+    every:['jeden'],repeats:{'jeden tag':'day','täglich':'day','werktags':'mon-fri','jede woche':'week','wöchentlich':'week','jeden monat':'month','monatlich':'month','jedes jahr':'year','jährlich':'year'}},
+  el:{days:[['μεθαύριο',2],['σήμερα',0],['αύριο',1]],at:['στις','στη'],on:['την','το','τη'],inDays:/^σε\s+(\d{1,3})\s+(?:ημέρα|ημέρες|μέρα|μέρες)$/,week:[['σε μια εβδομάδα',7]],
+    every:['κάθε'],repeats:{'κάθε μέρα':'day','κάθε ημέρα':'day','καθημερινά':'day','τις εργάσιμες':'mon-fri','κάθε εβδομάδα':'week','κάθε μήνα':'month','κάθε χρόνο':'year'}},
+  he:{days:[['מחרתיים',2],['היום',0],['מחר',1]],at:['בשעה','ב'],on:['ב','ביום'],inDays:/^בעוד\s+(\d{1,3})\s+(?:יום|ימים)$/,week:[['בעוד שבוע',7]],
+    every:['כל'],repeats:{'כל יום':'day','מדי יום':'day','בימי חול':'sun-thu','כל שבוע':'week','כל חודש':'month','כל שנה':'year'}},
 };
 // The forms after «в»: «в среду», «в пятницу», «в субботу».
 const RU_WEEKDAYS=['воскресенье','понедельник','вторник','среду','четверг','пятницу','субботу'];
@@ -51,16 +57,24 @@ function dayOf(phrase,now,words,known,first=false){
   if(year===null&&date<plus(now,0))date=new Date(now.getFullYear()+1,month,day);
   return date;
 }
-/** {text, due, time}: the text without the date words. due is '' when there were none; a time alone means today (or tomorrow when it has passed). */
+/** «каждый день», «каждую среду» → {repeat, weekday?}, or null. */
+function repeatOf(phrase,words,known){
+  const text=low(phrase).replace(/[.,]$/,'');
+  if(Object.hasOwn(words.repeats,text))return {repeat:words.repeats[text]};
+  const every=words.every.find(word=>text.startsWith(word+' ')),name=every?text.slice(every.length+1):'';
+  const day=name&&known.weekdays.find(([weekday])=>weekday===name||weekday==='יום '+name);
+  return day?{repeat:'week',weekday:day[1]}:null;
+}
+/** {text, due, time, repeat}: the text without the date words. due is '' when there were none; a time alone means today (or tomorrow when it has passed). */
 export function readQuickDate(input,now=new Date()){
-  const source=String(input??'').trim().replace(/\s+/g,' '),none={text:source,due:'',time:''};
+  const source=String(input??'').trim().replace(/\s+/g,' '),none={text:source,due:'',time:'',repeat:''};
   const words=WORDS[getLang()]??WORDS.en,known=names(getLang()),tokens=source.split(' ');
   if(tokens.length<2)return none;
   const clock=token=>{const m=/^(\d{1,2})[:.](\d{2})$/.exec(token.replace(/[,;]$/,''));if(!m||!token.includes(':')||Number(m[1])>23||Number(m[2])>59)return '';return pad(Number(m[1]))+':'+m[2];};
   const glued=token=>getLang()==='he'?token.replace(/^ב-?(?=\d)/,''):token;
-  let rest=tokens.slice(),time='',due=null;
+  let rest=tokens.slice(),time='',due=null,again=null;
   // Up to three looks at each end: day then time, time then day.
-  for(let round=0;round<3;round++){
+  for(let round=0;round<4;round++){
     let found=false;
     for(const end of [true,false]){
       const take=n=>end?rest.slice(-n):rest.slice(0,n),drop=n=>{rest=end?rest.slice(0,-n):rest.slice(n);found=true;};
@@ -69,12 +83,19 @@ export function readQuickDate(input,now=new Date()){
         if(at&&rest.length>1){time=at;drop(1);if(end&&words.at.includes(low(rest.at(-1)??''))&&rest.length>1)drop(1);continue;}
         if(!end&&words.at.includes(low(rest[0]??''))&&clock(rest[1]??'')&&rest.length>2){time=clock(rest[1]);drop(2);continue;}
       }
+      if(!again)for(let n=Math.min(3,rest.length-1);n>=1;n--){const every=repeatOf(take(n).join(' '),words,known);if(every){again=every;drop(n);break;}}
       if(!due)for(let n=Math.min(4,rest.length-1);n>=1;n--){const day=dayOf(take(n).join(' '),now,words,known,!end);if(day){due=day;drop(n);break;}}
     }
-    if(!found||(time&&due))break;
+    if(!found||(time&&due&&again))break;
   }
-  if(!time&&!due)return none;
+  if(!time&&!due&&!again)return none;
+  if(!due&&again){ // the first of its days, today included unless its time has passed
+    const [h,m]=(time||'23:59').split(':').map(Number),fits=date=>again.weekday!==undefined?date.getDay()===again.weekday
+      :again.repeat==='mon-fri'?date.getDay()%6!==0:again.repeat==='sun-thu'?date.getDay()<5:true;
+    due=plus(now,h*60+m<=now.getHours()*60+now.getMinutes()?1:0);
+    while(!fits(due))due=plus(due,1);
+  }
   if(!due){const [h,m]=time.split(':').map(Number);due=plus(now,h*60+m<=now.getHours()*60+now.getMinutes()?1:0);}
   const text=rest.join(' ').replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g,'');
-  return text?{text,due:key(due),time}:none;
+  return text?{text,due:key(due),time,repeat:again?.repeat??''}:none;
 }

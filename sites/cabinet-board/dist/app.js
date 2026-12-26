@@ -23,7 +23,7 @@ import {searchCards,filterCatalog,matchRanges} from './core/search.js';
 import {findCommands,calculate} from './core/commands.js';
 import {readQuickDate} from './core/quick-date.js';
 import {addTask,withDue,MAX_TASKS} from './widgets/tasks-data.js';
-import {dueLabel} from './widgets/tasks.js';
+import {dueLabel,repeatLabel} from './widgets/tasks.js';
 import {normalizeUrl,hostOf,MAX_LINKS} from './widgets/links-data.js';
 import {resultsUrl,hasEngineSearch} from './widgets/search-data.js';
 import {askReminderPermission} from './core/reminders.js';
@@ -764,7 +764,7 @@ function captured(id,text){
   status(text,undoAct(mark));return more=>status(text.replace(/\.?$/,'. ')+more,undoAct(mark));
 }
 function captureTask(quick){
-  let card=tasksCard();const item=withDue({id:crypto.randomUUID(),text:quick.text,done:false},quick.due,quick.time);
+  let card=tasksCard();const item=withDue({id:crypto.randomUUID(),text:quick.text,done:false},quick.due,quick.time,quick.repeat);
   const allowed=quick.time?askReminderPermission():null;
   const id=attempt(()=>card?(store.update(card.id,{data:{...card.data,items:[item,...card.data.items]}}),card.id):store.addWith('tasks',homeOf(),fieldSpot(),{data:{items:[item]}}));
   if(!id)return;
@@ -784,7 +784,7 @@ function captureOptions(text){
     options.push({first:true,icon:'calculator',title:['= '+shown],path:t('Enter — скопировать'),run:closing(()=>navigator.clipboard?.writeText(String(sum)).then(()=>status(t('Скопировано: {text}',{text:shown})),()=>{}))});}
   if(url)options.push({icon:'open',title:[t('Открыть {site}',{site:hostOf(url)})],path:url,run:closing(()=>location.assign(url))},{icon:'links',title:[t('Сохранить ссылку')],path:url,run:closing(()=>captureLink(url))});
   else options.push(
-    {icon:'tasks',title:[t('Добавить задачу')],text:[quick.text],path:[quick.due?dueLabel({due:quick.due,time:quick.time||undefined}):'',card?card.title:t('Новая карточка')].filter(Boolean).join(' · '),run:closing(()=>captureTask(quick))},
+    {icon:'tasks',title:[t('Добавить задачу')],text:[quick.text],path:[quick.due?dueLabel({due:quick.due,time:quick.time||undefined}):'',repeatLabel(quick.repeat),card?card.title:t('Новая карточка')].filter(Boolean).join(' · '),run:closing(()=>captureTask(quick))},
     {icon:'note',title:[t('Создать заметку')],text:[text],run:closing(()=>captureNote(text))});
   options.push({icon:'search',title:[hasEngineSearch()?t('Искать в интернете'):t('Искать в Google')],text:[text],run:closing(()=>{
     if(hasEngineSearch())chrome.search.query({text,disposition:'CURRENT_TAB'});else location.assign(resultsUrl(text));})});

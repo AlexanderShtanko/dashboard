@@ -16,7 +16,7 @@ test('commands are found by the beginnings of words, titles before keywords',()=
 });
 test('dates typed as words become the due date of a task',()=>{
   const before=getLang(),now=new Date(2026,11,26,14,0); // a Saturday
-  const check=(lang,rows)=>{setLang(lang);for(const [input,text,due,time=''] of rows)assert.deepEqual(readQuickDate(input,now),{text,due,time},lang+': '+input);};
+  const check=(lang,rows)=>{setLang(lang);for(const [input,text,due,time='',repeat=''] of rows)assert.deepEqual(readQuickDate(input,now),{text,due,time,repeat},lang+': '+input);};
   try{
     check('ru',[['Позвонить завтра в 18:00','Позвонить','2026-12-27','18:00'],['сегодня купить хлеб','купить хлеб','2026-12-26'],['Отчёт в пятницу','Отчёт','2027-01-01'],['Отчёт в субботу','Отчёт','2027-01-02'],
       ['Оплатить через 3 дня','Оплатить','2026-12-29'],['Подарки 31.12','Подарки','2026-12-31'],['Врач 15 января 9:30','Врач','2027-01-15','09:30'],['Созвон в 13:00','Созвон','2026-12-27','13:00'],['Созвон 16:15','Созвон','2026-12-26','16:15'],
@@ -26,5 +26,11 @@ test('dates typed as words become the due date of a task',()=>{
     check('de',[['Anrufen morgen um 18:00','Anrufen','2026-12-27','18:00'],['Bericht am Freitag','Bericht','2027-01-01']]);
     check('el',[['Τηλέφωνο αύριο στις 18:00','Τηλέφωνο','2026-12-27','18:00']]);
     check('he',[['להתקשר מחר ב-18:00','להתקשר','2026-12-27','18:00']]);
+    // Repetition (0.63.0).
+    check('ru',[['Зарядка каждый день в 8:00','Зарядка','2026-12-27','08:00','day'],['Стендап по будням 10:00','Стендап','2026-12-28','10:00','mon-fri'],['Бассейн каждую среду','Бассейн','2026-12-30','','week'],['Уборка каждую субботу','Уборка','2026-12-26','','week'],
+      ['Оплатить интернет каждый месяц 5 января','Оплатить интернет','2027-01-05','','month'],['Каждый день','Каждый день','','',''],['Привет каждый раз','Привет каждый раз','','','']]);
+    check('en',[['Water plants every Monday','Water plants','2026-12-28','','week'],['Report every month','Report','2026-12-26','','month']]);
+    check('he',[['אימון כל יום','אימון','2026-12-26','','day'],['ישיבה בימי חול','ישיבה','2026-12-27','','sun-thu']]);
+    check('fr',[['Sport chaque lundi','Sport','2026-12-28','','week']]);check('de',[['Sport jeden Montag','Sport','2026-12-28','','week']]);
   }finally{setLang(before);}
 });

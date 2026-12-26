@@ -986,4 +986,19 @@ export const DE = {
   'Quick capture': 'Schnell notieren',
   // ── Dates in words, on the task card (0.62.0) ──
   'Due: {due}': 'Fällig: {due}',
+  // ── Notes with lists and boxes, repeating tasks (0.63.0) ──
+  'Item': 'Punkt',
+  'Text formatting': 'Textformatierung',
+  'Checklist': 'Checkliste',
+  'Heading': 'Überschrift',
+  'Bold': 'Fett',
+  'Every day': 'Jeden Tag',
+  'On weekdays, Mon–Fri': 'Werktags, Mo–Fr',
+  'On weekdays, Sun–Thu': 'Werktags, So–Do',
+  'Every week': 'Jede Woche',
+  'Every month': 'Jeden Monat',
+  'Every year': 'Jedes Jahr',
+  'Do not repeat': 'Nicht wiederholen',
+  'Repeat': 'Wiederholung',
+  'Done. Next time: {due}': 'Erledigt. Nächstes Mal: {due}',
 };

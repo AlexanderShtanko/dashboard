@@ -987,4 +987,19 @@ export const HE = {
   'Quick capture': 'רישום מהיר',
   // ── Dates in words, on the task card (0.62.0) ──
   'Due: {due}': 'מועד המשימה: {due}',
+  // ── Notes with lists and boxes, repeating tasks (0.63.0) ──
+  'Item': 'פריט',
+  'Text formatting': 'עיצוב טקסט',
+  'Checklist': 'רשימת סימון',
+  'Heading': 'כותרת',
+  'Bold': 'מודגש',
+  'Every day': 'כל יום',
+  'On weekdays, Mon–Fri': 'בימי חול, ב׳–ו׳',
+  'On weekdays, Sun–Thu': 'בימי חול, א׳–ה׳',
+  'Every week': 'כל שבוע',
+  'Every month': 'כל חודש',
+  'Every year': 'כל שנה',
+  'Do not repeat': 'ללא חזרה',
+  'Repeat': 'חזרה',
+  'Done. Next time: {due}': 'בוצע. הפעם הבאה: {due}',
 };
