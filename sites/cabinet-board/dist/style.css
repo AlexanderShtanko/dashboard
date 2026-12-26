@@ -2697,3 +2697,9 @@ html[data-cards=glass] .workspace-dock{background:var(--glass-sheen),color-mix(i
   -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);}
 @media(hover:hover){html .workspace-dock:hover{box-shadow:var(--elev-3);}}
 @media(prefers-reduced-transparency:reduce){html .workspace-dock{background:var(--card,var(--surface-0));-webkit-backdrop-filter:none;backdrop-filter:none;}}
+
+/* Cards out of sight (0.60.0): the browser skips the layout and painting of their bodies until they come back.
+   Still in the page for screen readers and Ctrl+F. */
+.board:not(.list-view) .widget.far:not(.editing):not(.dragging-card):not(:focus-within)>.widget-content{content-visibility:auto;contain-intrinsic-size:auto 200px;}
+/* Their "more below" fade rests too: a scroll-driven animation in a skipped body keeps the page drawing frames. */
+.board:not(.list-view) .widget.far:not(:focus-within) :is(.widget-content,.card-scroll,.kanban-column-body,.sites-body){animation:none;}

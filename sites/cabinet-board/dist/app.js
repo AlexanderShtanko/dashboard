@@ -2,7 +2,7 @@ import {registry} from './widgets/index.js';
 import {BoardStore,KEY,isSpace} from './core/store.js';
 import {BOARD_BACKGROUNDS,BOARD_ORNAMENTS,BOARD_DOODLES,BOARD_LIVE,DEFAULT_BACKGROUND,BACKGROUND_THEME,BACKGROUND_THEME_DARK,cardColor,boardBackground} from './core/colors.js';
 import {el,action,symbol} from './core/dom.js';
-import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
+import {resizeRotated,clamp,normalizeAngle,boundsOf,containsPoint,nearView,fitCamera,parseZoom,snapMove,snapResize,ZOOM_MIN,ZOOM_MAX} from './core/geometry.js';
 import {makeSeed} from './seed.js';
 import {TEMPLATES,buildTemplate} from './core/templates.js';
 import {createWidgetMenu} from './core/widget-menu.js';
@@ -364,7 +364,7 @@ function heading(){
 // the same as the browser's Back.
 function backTarget(){const locked=lockFor(route.id);return (locked||store.get(route.id))?.parentId??null;}
 function inspect(){const node=lockFor(selected)?null:store.get(selected);$('#inspector').hidden=!inspectorVisible||!node||board.hidden;$('#item-title').value=node?.title??'';if(!node)return;$('#item-width').value=Math.round(node.layout.w);$('#item-height').value=Math.round(node.layout.h);$('#item-angle').value=Math.round(node.layout.rotation);const min=registry.minSizeOf(node);$('#item-width').min=min.w;$('#item-height').min=min.h;}
-function paintCamera(){world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
+function paintCamera(){if(cards.size)sightSoon();world.style.transform=list?'':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;world.style.setProperty('--inverse',1/camera.z);board.style.backgroundSize=`${24*camera.z}px ${24*camera.z}px`;board.style.backgroundPosition=`${camera.x}px ${camera.y}px`;if(document.activeElement!==$('#zoom-value'))$('#zoom-value').value=Math.round(camera.z*100)+'%';board.classList.toggle('hand',hand||space);snow.pan(list?0:camera.x,list?0:camera.y);aquarium.pan(list?0:camera.x,list?0:camera.y);stars.pan(list?0:camera.x,list?0:camera.y);fireflies.pan(list?0:camera.x,list?0:camera.y);clouds.pan(list?0:camera.x,list?0:camera.y);}
 const SNAP_PX=8;
 /**
  * Guide lines with anchor dots showing which edges or centres the card has snapped to (Ctrl held).
@@ -399,6 +399,9 @@ function cardMenu(button,id,at=null){
   widgetMenu.show(button,node,{canOpen:node.type==='folder'||!!registry.get(node.type)?.renderScreen,list,first:index===0,last:index===siblings.length-1,outLabel:outLabel(node),at,header:list?null:headerShown(node)});
 }
 let renderedParent;
+// The board's size, read when it changes and not while cards are being drawn: reading it then would lay the page out twice.
+let boardSize={w:innerWidth,h:innerHeight};
+function measureBoard(){if(!board.hidden)boardSize={w:board.clientWidth,h:board.clientHeight};}
 /** Everything a card's face depends on. Its place, size and turn are not part of it: those are only repainted. */
 const CARD_CONTROLS='a[href],button,input,textarea,select,label,summary,details,dialog,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=link],[role=menuitem],[role=switch],[role=tab],[role=slider],[tabindex]:not([tabindex="-1"]),.transform-handle';
 /** Whether the card shows its title bar: the card's own choice, else the widget's default (bare widgets start without). */
@@ -407,9 +410,9 @@ function cardSignature(node,locked){
   const inside=node.type==='folder'?store.children(node.id).map(child=>[child.id,child.type,child.title,child.color,!!lockFor(child.id)]):0;
   return JSON.stringify([locked,node.type,node.version,node.title,node.color,node.header,node.data,inside]);
 }
-function buildCard(node,index,locked){
+function buildCard(node,index,locked,later=false){
   cardCleanup=[];
-  let frame;
+  let frame,fill=null;
   if(locked){
     // The card keeps its look, but blurred past reading and switched off (inert): no focus, no clicks,
     // no screen reader, no page search. A lock on top opens it with the PIN.
@@ -452,12 +455,47 @@ function buildCard(node,index,locked){
     // A card without its title bar (menu → «Скрыть заголовок»; the ticker starts so). While it is being edited
     // (a long press on touch) the ⋯ and ✓ buttons float in its corner. The header stays for keyboard and screen readers.
     if(!headerShown(node))frame.classList.add('bare');
-    const content=el('div',{class:'widget-content'});try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}frame.append(content);
+    const content=el('div',{class:'widget-content'});
+    const draw=()=>{try{if(def)mount(def.renderCard(ctx(node)),content);else content.append(el('p',{class:'muted'},t('Модуль «{type}» не подключён. Данные сохранены.',{type:node.type})));}catch(error){content.append(el('p',{class:'muted'},t('Не удалось открыть виджет.')+' '+error.message));}};
+    // A card beyond the edge of the screen gets its body a moment later (see drawLater); its frame is in place at once.
+    if(later)fill=draw;else draw();
+    frame.append(content);
     const stem=el('span',{class:'rotation-stem','aria-hidden':'true'});frame.append(stem,el('button',{class:'transform-handle rotate-handle','data-rotate':true,'aria-label':t('Повернуть: {title}',{title:node.title})}));for(const corner of ['nw','ne','se','sw'])frame.append(el('button',{class:'transform-handle resize-handle '+corner,'data-corner':corner,'aria-label':t('Изменить размер: {title}',{title:node.title})}));
   }
   const dispose=cardCleanup;cardCleanup=[];
-  return {frame,dispose};
+  return {frame,dispose,fill};
 }
+// Cards out of sight (0.60.0). Opening a big board draws the cards on the screen first; the ones beyond its edges get
+// their bodies in the browser's idle time, or at once when the board is moved towards them. Cards that stay
+// out of sight are marked .far, and the browser skips their layout and painting (content-visibility in style.css).
+const FAR=400; // screen pixels around the board that count as "in sight"
+let idleDraw=0,sightFrame=0;
+const whenIdle=globalThis.requestIdleCallback?run=>requestIdleCallback(run,{timeout:1500}):run=>setTimeout(()=>run({timeRemaining:()=>0}),40);
+const inSight=(layout,margin=FAR)=>list||nearView(layout,camera,{w:boardSize.w,h:boardSize.h,margin});
+function fillCard(card){
+  const fill=card.fill;if(!fill)return;
+  card.fill=null;cardCleanup=[];fill();card.dispose.push(...cardCleanup);cardCleanup=[];
+}
+function drawLater(){
+  if(idleDraw||![...cards.values()].some(card=>card.fill))return;
+  idleDraw=whenIdle(deadline=>{
+    idleDraw=0;
+    if(drag||pinch){setTimeout(drawLater,300);return;} // Not while something is being moved.
+    for(const card of cards.values())if(card.fill){fillCard(card);if(deadline.timeRemaining()<3)break;}
+    drawLater();
+  });
+}
+/** Marks the cards that are out of sight and draws the bodies of those that have come into it. */
+function sight(){
+  cancelAnimationFrame(sightFrame);sightFrame=0;
+  for(const [id,card] of cards){
+    const node=store.get(id);if(!node)continue;
+    const near=inSight(node.layout);
+    if(near)fillCard(card);
+    if(card.far===near||card.far===undefined){card.far=!near;card.frame.classList.toggle('far',!near);}
+  }
+}
+const sightSoon=()=>{if(!sightFrame)sightFrame=requestAnimationFrame(sight);};
 function renderBoard(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();const scrolled=list?board.scrollTop:0;const children=store.children(currentParent);
   if(editingId&&!children.some(node=>node.id===editingId)){editingId=null;inspectorVisible=false;}
@@ -467,7 +505,7 @@ function renderBoard(){
     const locked=!!lockFor(node.id),sig=cardSignature(node,locked);
     let card=cards.get(node.id);
     if(!card||card.sig!==sig){
-      const fresh=buildCard(node,index,locked);fresh.sig=sig;
+      const fresh=buildCard(node,index,locked,!inSight(node.layout));fresh.sig=sig;
       if(card){card.frame.replaceWith(fresh.frame);disposeCard(card);}
       card=fresh;
     }
@@ -478,7 +516,7 @@ function renderBoard(){
     previous=card.frame;next.set(node.id,card);
   }
   for(const [id,card] of cards)if(!next.has(id))disposeCard(card);
-  cards=next;
+  cards=next;sight();drawLater();
   seenCards=new Set(children.map(node=>node.id));highlight();inspect();paintCamera();saved();
   // Redrawing the list must not throw the reader back to the top.
   if(list&&scrolled&&renderedParent===currentParent)board.scrollTop=scrolled;
@@ -503,12 +541,13 @@ function renderScreen(){
 }
 function navigate(){
   pendingMouseDrag=null;hold.cancel();widgetMenu.close();inspectorVisible=false;editingId=null;seenCards.clear();
+  const opening=!hasNavigated;
   if(hasNavigated)rememberCamera();hasNavigated=true;
   disposeScreen();disposeCards();$('#detail-content').replaceChildren();world.replaceChildren();route=parseRoute();selected=null;
   const node=route.id?store.get(route.id):null;if(route.id&&!node||route.kind==='board'&&node&&node.type!=='folder'){status(t('Эта папка или виджет больше не существует.'));history.replaceState({nest:(Array.isArray(history.state?.nest)?history.state.nest.slice(0,-1):[]).concat(ROOT)},'',ROOT);route={kind:'board',id:null};}
   const detail=route.kind==='widget'||!!lockFor(route.id);document.body.classList.toggle('detail-mode',detail);$('#breadcrumbs').hidden=detail||!route.id||isSpace(node);$('#board').hidden=detail;$('#detail').hidden=!detail;$('#board-toolbar').hidden=detail;$('#canvas-controls').hidden=detail||list;$('.workspace-dock').hidden=detail;
   heading();sidebar();inspect();updatePinControls();
-  if(detail)renderScreen();else{currentParent=route.id;restoreCamera();}saved();
+  if(detail)renderScreen();else{currentParent=route.id;if(opening)seenCards=new Set(store.children(currentParent).map(node=>node.id));restoreCamera();}saved(); // A new tab shows its cards at once; moving between boards keeps the entry motion.
   if(revealAfterNavigate){const id=revealAfterNavigate;revealAfterNavigate=null;if(!detail)requestAnimationFrame(()=>requestAnimationFrame(()=>showCard(id)));}
 }
 // The board background is part of the saved board: it follows undo, import and sync.
@@ -545,7 +584,7 @@ function showBgTab(tab){$('#bg-picker').dataset.tab=tab;all('#bg-tabs button').f
 all('#bg-tabs button').forEach(button=>button.onclick=()=>showBgTab(button.dataset.tab));
 // Interface language: saved with the board like the theme, so it follows sync. Names stay in their own language.
 $('#lang-switch').replaceChildren(...LANGS.map(([key,label])=>el('button',{type:'button','data-lang':key,lang:key,'aria-pressed':String(key===getLang()),onClick:()=>attempt(()=>store.setLang(key))},label)));
-function paintLang(){all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
+function paintLang(){try{localStorage.setItem('cabinet-board:lang',getLang());}catch{}all('#lang-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.lang===getLang())));paintShortcuts();}
 // Keyboard shortcuts are named only in the tooltips of their buttons.
 const mod=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘':'Ctrl+';
 function paintShortcuts(){for(const [id,label,keys,aria] of [['add-widget','Добавить','N','N'],['fit','Показать всё','F','F'],['quick-search','Найти',mod+'K','Control+K /'],['undo','Отменить последнее изменение',mod+'Z','Control+Z']]){const button=$('#'+id);if(!button)continue;button.title=`${t(label)} (${keys})`;button.setAttribute('aria-keyshortcuts',aria);}}
@@ -614,6 +653,7 @@ function refresh(){
 store.subscribe(refresh);
 const nesting=createNesting({win:window,pathOf:hash=>nestPath(hash,id=>store.ancestors(id)),render:navigate});
 function restoreCamera(){
+  measureBoard();
   const saved=list?null:cameras.get(currentParent,board.clientWidth,board.clientHeight);
   // A board or folder seen for the first time opens at 100% around its cards; zoomed out only when they do not fit.
   camera=saved||{x:0,y:0,z:1};renderBoard();if(!saved)requestAnimationFrame(()=>fit(1));
@@ -756,7 +796,7 @@ $('#fullscreen').hidden=!document.documentElement.requestFullscreen||coarsePoint
 $('#fullscreen').onclick=async()=>{$('#board-options').close();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status(t('Полноэкранный режим недоступен в этом браузере. На компьютере можно использовать F11.'));}catch{status(t('Браузер не разрешил полноэкранный режим. Открой доску в отдельном браузере или используй F11.'));}updateFullscreen();};
 document.addEventListener('fullscreenchange',updateFullscreen);updateFullscreen();
 let lastBoardSize;
-new ResizeObserver(()=>{if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
+new ResizeObserver(()=>{measureBoard();sightSoon();if(board.hidden||list){lastBoardSize=null;return;}const next={w:board.clientWidth,h:board.clientHeight};if(lastBoardSize){camera.x+=(next.w-lastBoardSize.w)/2;camera.y+=(next.h-lastBoardSize.h)/2;paintCamera();}lastBoardSize=next;}).observe(board);
 all('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 all('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}}));
 $('#view-canvas').onclick=()=>{list=false;$('#board-options').close();restoreCamera();};$('#view-list').onclick=()=>{list=true;$('#board-options').close();renderBoard();};
